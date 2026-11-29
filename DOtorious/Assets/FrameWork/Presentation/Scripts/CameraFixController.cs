@@ -18,9 +18,9 @@ namespace JYW.Game.EventPlay
 
         private readonly Dictionary<Camera, Pin> pins = new Dictionary<Camera, Pin>();
         private readonly List<Camera> destroyedCameras = new List<Camera>();
-        private EventPlayManager owner;
+        private AllinOneManager owner;
 
-        public void Configure(EventPlayManager manager) { owner = manager; }
+        public void Configure(AllinOneManager manager) { owner = manager; }
 
         public bool IsFixed(Camera camera) { return camera != null && pins.ContainsKey(camera); }
 

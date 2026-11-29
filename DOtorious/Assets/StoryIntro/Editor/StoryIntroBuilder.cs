@@ -11,7 +11,7 @@ using UnityEngine.UI;
 
 namespace Dotorious.StoryIntro.Editor
 {
-    public static class StoryIntroBuilder
+    public static partial class StoryIntroBuilder
     {
         public const string ScenePath = "Assets/StoryIntro/Scenes/" + StoryIntroEvents.SceneName + ".unity";
         private const string PixelPath = "Assets/StoryIntro/Art/IntroPixel.png";
@@ -20,7 +20,7 @@ namespace Dotorious.StoryIntro.Editor
         private static readonly Color Snow = R(211, 230, 232);
         private static readonly Color Bark = R(99, 88, 84);
         private static readonly Color Ice = R(134, 168, 180);
-        private static readonly Color Pine = R(57, 92, 101);
+        
 
         [MenuItem("Dotorious/Storyboard/Open Native SB-002 to SB-006")]
         public static void Open()
@@ -96,10 +96,8 @@ namespace Dotorious.StoryIntro.Editor
                 body.useFullKinematicContacts = true;
                 body.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
                 var actorCollider = BoxCollider(actor, new Vector2(.62f, 1.12f), new Vector2(0, .61f));
-                Transform visual = Person("IntroDotVisual", actor, 0, R(201, 153, 100), R(65, 130, 151));
+                Transform visual = HeroVisual(actor);
                 visual.gameObject.SetActive(false);
-                actor.gameObject.AddComponent<AuthorablePlayerInput2D>()
-                    .Configure(visual, StoryIntroEvents.ActualMove, StoryIntroEvents.ActualDash);
                 BuildTerrain(world);
 
                 var camera = Node(StoryIntroEvents.Camera);
@@ -111,10 +109,12 @@ namespace Dotorious.StoryIntro.Editor
                 cameraComponent.clearFlags = CameraClearFlags.SolidColor;
                 cameraComponent.backgroundColor = R(46, 73, 91);
                 camera.gameObject.AddComponent<AudioListener>();
-                camera.gameObject.AddComponent<AuthorableCameraFollow2D>().Configure(actor);
 
+                PaintBackground(cameraComponent);
                 BuildUi();
-                StoryIntroEvents.Build(Node("IntroEventRegions"), actorCollider);
+                var regions = Node("IntroEventRegions");
+                StoryIntroEvents.Build(regions, actorCollider);
+                InstallOpeningBoard(world, regions);
                 if (!EditorSceneManager.SaveScene(target, ScenePath))
                     throw new InvalidOperationException("Could not save " + ScenePath);
                 Debug.Log("Saved native storyboard scene and ten conditional EventSOs: " + ScenePath);
@@ -127,12 +127,135 @@ namespace Dotorious.StoryIntro.Editor
             }
         }
 
+        private const string UpperBoardPath = "Assets/GeneratedMaps/Stage1_Seq1_Middle-Middle/FirstJourney.prefab";
+        private const float BoardOffsetX = 5.833333f, BoardSurfaceY = 17.875f;
+
+        // Applies the authored terrain to the existing scene without recreating cutscenes
+        // or overwriting their graph layouts and dialogue settings.
+        public static void InstallOpeningBoard()
+        {
+            var prior = SceneManager.GetActiveScene();
+            var scene = SceneManager.GetSceneByPath(ScenePath);
+            bool wasOpen = scene.IsValid() && scene.isLoaded;
+            if (!wasOpen) scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
+            try
+            {
+                SceneManager.SetActiveScene(scene);
+                var roots = scene.GetRootGameObjects();
+                InstallOpeningBoard(roots.Single(r => r.name == "IntroWorld").transform,
+                    roots.Single(r => r.name == "IntroEventRegions").transform);
+                StoryIntroEvents.PatchBoardCues();
+                EditorSceneManager.MarkSceneDirty(scene);
+                if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Could not save the opening route.");
+                AssetDatabase.SaveAssets();
+            }
+            finally
+            {
+                if (prior.IsValid() && prior.isLoaded) SceneManager.SetActiveScene(prior);
+                if (!wasOpen && SceneManager.sceneCount > 1) EditorSceneManager.CloseScene(scene, true);
+            }
+        }
+
+        private static void InstallOpeningBoard(Transform world, Transform regions)
+        {
+            if (!world.Find("IntroWellVista"))
+            {
+                // Keep the board's upper wall solid while revealing the original winter landscape beyond the well.
+                var vista = Node("IntroWellVista", world, 96.5f - BoardOffsetX, 25.91f - BoardSurfaceY);
+                vista.localScale = new Vector3(20f, 13.8f, 1f);
+                vista.gameObject.AddComponent<SpriteMask>().sprite = AssetDatabase.LoadAssetAtPath<Sprite>(PixelPath);
+            }
+            if (world.Find("IntroPlayableRoute")) return;
+            var board = AssetDatabase.LoadAssetAtPath<GameObject>(UpperBoardPath);
+            if (!board) throw new InvalidOperationException("Missing first journey board: " + UpperBoardPath);
+            var route = ((GameObject)PrefabUtility.InstantiatePrefab(board, world)).transform;
+            route.name = "IntroPlayableRoute";
+            route.localPosition = new Vector3(170.666667f - BoardOffsetX, 15.4375f - BoardSurfaceY);
+            foreach (var existing in world.Cast<Transform>().Where(t => t.name == "눈 쌓인 둑").ToArray())
+                UnityEngine.Object.DestroyImmediate(existing.gameObject);
+
+            // Original team-painted shelves form the near landscape behind the traced playable snow.
+            void Shelf(string name, float x, float y, float scale)
+            {
+                string path = "Assets/GeneratedMaps/" + name + "/" + name + ".prefab";
+                var source = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                if (!source) throw new InvalidOperationException(path);
+                var layer = ((GameObject)PrefabUtility.InstantiatePrefab(source, world)).transform;
+                layer.localPosition = new Vector3(x, y);
+                layer.localScale = new Vector3(scale, .8f, 1);
+                foreach (var sr in layer.GetComponentsInChildren<SpriteRenderer>(true))
+                {
+                    sr.sortingOrder = -10;
+                    sr.color = new Color(.76f, .85f, .95f);
+                    PrefabUtility.RecordPrefabInstancePropertyModifications(sr);
+                }
+                foreach (var body in layer.GetComponentsInChildren<Rigidbody2D>(true))
+                {
+                    body.simulated = false;
+                    PrefabUtility.RecordPrefabInstancePropertyModifications(body);
+                }
+                foreach (var collider in layer.GetComponentsInChildren<Collider2D>(true))
+                {
+                    collider.enabled = false;
+                    PrefabUtility.RecordPrefabInstancePropertyModifications(collider);
+                }
+                PrefabUtility.RecordPrefabInstancePropertyModifications(layer);
+            }
+            Shelf("Intro_MapA_Middle-Middle", 20, 1.15f, 2.35f);
+            Shelf("Intro_MapB_Middle-Middle", 62, 2.9f, 2.3f);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(route);
+            Physics2D.SyncTransforms();
+
+            float Floor(float x)
+            {
+                var query = new ContactFilter2D { useTriggers = false };
+                var hits = new RaycastHit2D[24];
+                int count = world.gameObject.scene.GetPhysicsScene2D().Raycast(new Vector2(x, 5.5f),
+                    Vector2.down, 7, query, hits);
+                for (int i=0;i<count;i++) if (hits[i].normal.y>.45f && hits[i].transform.IsChildOf(route)) return hits[i].point.y;
+                return 0;
+            }
+            void Lift(Transform item)
+            {
+                var p = item.position;
+                item.position = new Vector3(p.x,p.y + Floor(p.x),p.z);
+            }
+            foreach (Transform item in world)
+            {
+                if (item == route || item.name == "IntroWellVista" || item.name.StartsWith("Intro_Map",StringComparison.Ordinal) || item.name == StoryIntroEvents.Actor) continue;
+                if (item.name == "Stone Well") item.position = new Vector3(80.38f-BoardOffsetX,0,0);
+                if (item.name == StoryIntroEvents.Keeper) item.position = new Vector3(79.46f-BoardOffsetX,0,0);
+                if (item.name == "IntroMachine") item.position = new Vector3(25f-BoardOffsetX,0,0);
+                if (item.name == "IntroOutboundTrail" || item.name == "IntroChangedTrail")
+                    foreach (Transform prop in item) Lift(prop);
+                else Lift(item);
+            }
+            foreach (Transform trigger in regions)
+            {
+                if (trigger.name == "SB005_KeeperTalk_Start") trigger.position = new Vector3(79.46f-BoardOffsetX,.7f);
+                Lift(trigger);
+                if (trigger.name == "SB004_Outskirts_Start" || trigger.name == "SB004_WellApproach_Start" || trigger.name == "SB004_Discovery_Start")
+                {
+                    var pos = trigger.position;
+                    trigger.position = new Vector3(pos.x,1.8f,pos.z);
+                    var area = trigger.GetComponent<BoxCollider2D>();
+                    area.size = new Vector2(area.size.x,5.6f);
+                }
+            }
+            if (!world.Find("점프 안내"))
+            {
+                Transform sign = Node("점프 안내",world,29.2f,Floor(29.2f)+2.25f);
+                var text = sign.gameObject.AddComponent<TextMesh>();
+                text.text = "C  점프"; text.fontSize = 54; text.characterSize=.075f; text.anchor = TextAnchor.MiddleCenter;
+                text.alignment = TextAlignment.Center; text.color=Color.white;
+                var korean=AssetDatabase.FindAssets("t:Font").Select(g => AssetDatabase.LoadAssetAtPath<Font>(AssetDatabase.GUIDToAssetPath(g))).FirstOrDefault(f=> f && f.HasCharacter('점'));
+                if (korean) { text.font=korean; sign.GetComponent<MeshRenderer>().sharedMaterial=korean.material; }
+                sign.GetComponent<MeshRenderer>().sortingOrder = 6;
+            }
+        }
+
         private static void BuildTerrain(Transform world)
         {
-            Box(world, "Ground", 38, -1.6f, 98f, 3.2f, R(57, 74, 84), 0);
-            Box(world, "Snow", 38, -.12f, 98f, .24f, Snow, 1);
-            Box(world, "Snow Edge", 38, -.35f, 98f, .22f, Ice, 1);
-
             foreach (float x in new[] { -2.4f, 78.2f })
                 BoxCollider(Node("Route Boundary", world, x, 1), new Vector2(.3f, 3), Vector2.zero);
             var residentGate = Node("IntroResidentGate", world, 27.6f, .75f);
@@ -140,25 +263,14 @@ namespace Dotorious.StoryIntro.Editor
             Box(residentGate, "Barrier rail", 0, -.15f, .8f, .16f, Bark, 4, 14);
             Box(residentGate, "Barrier post", 0, -.22f, .2f, 1.08f, Bark, 4, -8);
 
-            for (int n = 0; n < 31; n++)
+            for (int i = 0; i < 17; i++)
             {
-                float x = -13 + 3.45f * n;
-                float h = 8.5f + n % 5 * 1.5f;
-                Box(world, "Pine trunk", x, h * .44f, .34f, h * .89f, Bark, -3);
-                bool destroyed = x > 31 && x < 45;
-                if (destroyed)
+                float x = i * 5.6f - 4;
+                if (x > 30 && x < 47)
                 {
-                    Box(world, "Broken pine", x, .28f, .6f, .67f, Bark, 2, -11);
-                    Box(world, "Fallen branch", x + .6f, .18f, 1.1f, .21f, Bark, 2, 18);
-                    Box(world, "Machine fragments", x + 1.23f, .14f, .44f, .17f, Ice, 3, -17);
+                    Box(world, "Fallen branch", x, .25f, 1.75f, .19f, Bark, 2, -13);
+                    Box(world, "Machine fragment", x + .6f, .17f, .44f, .26f, R(99, 111, 123), 3, 18);
                 }
-                for (int j = 0; j < 4; j++)
-                {
-                    float spread = 2.1f - .35f * j;
-                    Box(world, "Pine crown", x, h * (.31f + .17f * j), spread, spread,
-                        n % 2 == 0 ? Pine : R(62, 106, 111), -2, 45);
-                }
-                Box(world, "Snow-covered roots", x + .43f, .04f, 1.04f, .12f, Ice, 2, 8);
             }
             var house = Node("IntroNormalHouse", world);
             House(house, R(150, 111, 84), false);
@@ -178,30 +290,23 @@ namespace Dotorious.StoryIntro.Editor
             Box(world, "Sign Board", 40.6f, .57f, .74f, .32f, R(174, 131, 85), 4, 15);
             for (int i = 0; i < 3; i++)
             {
-                float x = 48f + i * 4.8f;
-                House(Node("Deserted House", world, x), R(98, 127, 129), i == 2);
+                float x = 46f + i * 6.5f;
+                Transform distant = Node("Deserted House", world, x, .04f);
+                distant.localScale = Vector3.one * (i == 0 ? .67f : i == 1 ? .8f : .72f);
+                House(distant, R(98, 127, 129), i == 2);
                 Box(world, "Abandoned Bucket", x + 1.58f, .22f, .42f, .43f, Bark, 3, -22);
                 Box(world, "Abandoned Basket", x - 1.63f, .15f, .61f, .3f, R(139, 110, 71), 3, 10);
             }
             for (int n = 0; n < 4; n++) Box(world, "Broken Well Tool", 64 + 1.42f * n, .16f, .99f, .12f, Bark, 3, 13);
             var well = Node("Stone Well", world, 72.55f);
-            Box(well, "Stonework", 0, .52f, 1.87f, 1.04f, R(113, 143, 144), 3);
-            Box(well, "Opening", 0, 1.05f, 1.9f, .31f, R(46, 70, 78), 4);
-            Box(well, "Posts", -.81f, 1.82f, .18f, 1.56f, Bark, 3);
-            Box(well, "Posts", .81f, 1.82f, .18f, 1.56f, Bark, 3);
-            Box(well, "Snowy beam", 0, 2.55f, 2.1f, .28f, Snow, 4);
-            Box(well, "Cracked bucket", 1.4f, .19f, .32f, .37f, Bark, 3, 38);
-            var resident = Person(StoryIntroEvents.Resident, world, 29f, R(215, 167, 113), R(176, 109, 84));
-            resident.localScale = new Vector3(-1, 1.17f, 1); resident.gameObject.SetActive(false);
+            PaintedProp(well, "Well", 3.1f, 4);
+            var resident = Hidden(StoryIntroEvents.Resident, world, 29f);
+            resident.localScale = new Vector3(-1, 1, 1);
+            PaintedProp(resident, "Villager", 1.75f, 7);
             var keeper = Hidden(StoryIntroEvents.Keeper, world, 75f);
-            Box(keeper, "Coat", 0, .24f, .96f, .36f, R(100, 113, 144), 6, 8);
-            Box(keeper, "Face", .63f, .26f, .45f, .36f, R(205, 164, 119), 6, 16);
-            Box(keeper, "Scarf", .41f, .23f, .2f, .39f, R(148, 72, 94), 7, 17);
+            PaintedProp(keeper, "Keeper", 1.4f, 7);
             var machine = Hidden("IntroMachine", world, -1.4f);
-            Box(machine, "Chassis", 0, .68f, .9f, 1f, R(55, 67, 78), 6);
-            Box(machine, "Head", 0, 1.38f, .76f, .45f, R(110, 126, 138), 6);
-            Box(machine, "Sensor", -.25f, 1.42f, .18f, .11f, R(234, 143, 90), 7);
-            Box(machine, "Treads", 0, .16f, 1.07f, .33f, R(47, 63, 73), 7);
+            PaintedProp(machine, "Scout", 2.05f, 7);
         }
 
         private static void BuildUi()
@@ -213,25 +318,14 @@ namespace Dotorious.StoryIntro.Editor
             scale.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scale.referenceResolution = new Vector2(960, 540);
             var title = Ui("IntroTitle", root.transform, Vector2.zero, new Vector2(960, 540));
-            TextBox("IntroLogo", title, "DOTORIOUS", 54, new Vector2(0, 103), new Vector2(600, 86));
-            TextBox("IntroOtherMenu", title, "CONTINUE     ·     OPTIONS", 16, new Vector2(0, -105), new Vector2(440, 48));
-            var buttonRect = Ui("IntroNewGame", title, new Vector2(0, -37), new Vector2(248, 56));
-            var image = buttonRect.gameObject.AddComponent<Image>();
-            image.color = R(50, 83, 105);
-            var button = buttonRect.gameObject.AddComponent<Button>();
-            button.targetGraphic = image;
-            TextBox("New Game Label", buttonRect, "NEW GAME", 25, Vector2.zero, buttonRect.sizeDelta);
-            var signal = buttonRect.gameObject.AddComponent<EventBooleanButton>();
-            signal.Configure(StoryIntroEvents.NewGame);
-            UnityEventTools.AddPersistentListener(button.onClick, signal.Publish);
-            Toast("IntroNewGameHighlight", title, "▶  NEW GAME  ◀", 25, -37);
+            var button = BuildTitleMenu(title);
             var eventSystem = new GameObject("IntroUIEventSystem", typeof(EventSystem), typeof(StandaloneInputModule))
                 .GetComponent<EventSystem>();
             eventSystem.firstSelectedGameObject = button.gameObject;
-            Toast("IntroMovePrompt", root.transform, "MOVE  [ ← / → ]", 25, -192);
-            Toast("IntroResidentPrompt", root.transform, "INTERACT  [ E ]", 25, -192);
-            Toast("IntroKeeperPrompt", root.transform, "INTERACT  [ E ]", 25, -192);
-            Toast("IntroDashPrompt", root.transform, "DASH  [ D ]", 25, -192);
+            Toast("IntroMovePrompt", root.transform, "← →  이동     C  점프", 25, -192);
+            Toast("IntroResidentPrompt", root.transform, "Z  말 걸기     Z / X  다음 대사", 25, -192);
+            Toast("IntroKeeperPrompt", root.transform, "Z  말 걸기     Z / X  다음 대사", 25, -192);
+            Toast("IntroDashPrompt", root.transform, "Shift  짧게 구르기 · 길게 대시", 25, -192);
             Toast("IntroReturnObjective", root.transform, "집으로 돌아가기", 25, 200);
             Toast(StoryIntroEvents.Forest, root.transform, "파손된 숲길", 19, 165);
             Toast("IntroOutskirtsCue", root.transform, "마을 외곽", 19, 165);
@@ -275,13 +369,7 @@ namespace Dotorious.StoryIntro.Editor
 
         private static void House(Transform root, Color wall, bool damaged)
         {
-            Color roof = R(72, 89, 99);
-            Box(root, "Wall", damaged ? -.31f : 0f, .94f, damaged ? 1.9f : 2.55f, 1.88f, wall, 2, damaged ? -7 : 0);
-            Box(root, "Roof Left", -.68f, 2.08f, 1.91f, .34f, roof, 3, 29);
-            Box(root, "Snowy Roof", -.71f, 2.22f, 1.82f, .12f, Snow, 4, 29);
-            Box(root, "Roof Right", .67f, damaged ? .77f : 2.08f, 1.91f, .34f, roof, 3, -29);
-            Box(root, "Door", .31f, .64f, .64f, 1.19f, R(67, 76, 79), 3, damaged ? 36 : 0);
-            Box(root, "Window", -.66f, 1.23f, .45f, .45f, damaged ? roof : R(227, 196, 122), 4);
+            PaintedProp(root, damaged ? "HouseDamaged" : "House", 3.8f, 4);
         }
 
         private static void Fence(Transform root, float x, bool broken)
@@ -295,16 +383,6 @@ namespace Dotorious.StoryIntro.Editor
         {
             for (int i = 0; i < count; i++)
                 Box(root, "Footprint", x + i * .57f, .035f + i % 2 * .047f, .29f, .065f, color, 5, i % 2 == 0 ? 17 : -15);
-        }
-
-        private static Transform Person(string name, Transform parent, float x, Color face, Color coat)
-        {
-            var p = Node(name, parent, x);
-            Box(p, "Body", 0, .39f, .53f, .66f, coat, 6);
-            Box(p, "Head", .05f, .91f, .64f, .48f, face, 6);
-            Box(p, "Eye", .22f, .96f, .07f, .08f, R(44, 52, 54), 7);
-            Box(p, "Boots", .05f, .08f, .51f, .16f, R(56, 62, 70), 7);
-            return p;
         }
 
         private static Transform Hidden(string name, Transform parent, float x = 0)

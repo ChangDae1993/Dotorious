@@ -57,6 +57,7 @@ internal static class EventAuthoring
         Grouped("컴포넌트와 효과", "파티클 명령", "파티클을 재생하거나 정지하고 비웁니다. Particle", "Components", "IsParticleEvent", "ParticleEvent"),
         Grouped("대사와 안내", "시간제 대사", "각 줄의 표시 시간에 따라 대사를 진행합니다. Soft Speech", "Speeches", "IsSoftSpeech", "SoftSpeech", "SoftSpeechTexts"),
         Grouped("대사와 안내", "입력 대기 대사", "지정한 키를 누르면 다음 대사로 넘어갑니다. Hard Speech", "Speeches", "IsHardSpeech", "HardSpeech", "HardSpeechTexts"),
+        Grouped("대사와 안내", "기본 대사 (Normal)", "줄마다 최소 표시 시간 이후 지정 키로 진행합니다. Normal Speech", "Speeches", "IsNormalSpeech", "NormalSpeech", "Lines"),
         Grouped("대사와 안내", "초상화 대사", "화자, 초상화와 진행 방식을 지정합니다. Portrait Speech", "Speeches", "IsPortraitSpeech", "PortraitSpeech", "Lines"),
         Grouped("대사와 안내", "말풍선", "대상 오브젝트에 말풍선 대사를 표시합니다. Speech Bubble", "Speeches", "IsSpeechBubble", "SpeechBubble", "SpeechBubbleTexts"),
         Single("대사와 안내", "화면 텍스트", "화면에 텍스트를 표시하고 유지합니다. Text", "IsJustText", "JustText"),

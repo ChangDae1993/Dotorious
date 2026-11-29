@@ -1,0 +1,54 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ae62fcccccff824489cb424ff73c83a1, type: 3}
+  m_Name: "C1_GuardianBelow"
+  m_EditorClassIdentifier: "JYW.Framework::JYW.Game.EventPlay.EventSO"
+  UseCondition: 0
+  Conditions: []
+  ConditionSteps:
+  - GraphNodeTitle: "다리 아래의 수호자"
+    Flags:
+      IsSpeeches: 1
+      IsLock: 1
+    Speeches:
+      IsPortraitSpeech: 1
+      PortraitSpeech:
+        AdvanceMode: 2
+        AdvanceKey: 122
+        AdvanceKeys: 7a00000078000000
+        IsTyping: 1
+        Lines:
+        - Portrait: {fileID: 21300000, guid: 8e5786b378284cfd9d76fb2d5056b4dc, type: 3}
+          SpeakerName: "도트"
+          Text: "위로 돌아갈 길은 없어?"
+          Duration: 0.24
+        - Portrait: {fileID: 21300000, guid: 88c102f3d5f66c24572cc6b3db128db0, type: 3}
+          SpeakerName: "수호자"
+          Text: "다리가 통째로 내려앉았다. 물길을 따라가면 씨앗지기를 만날 거다."
+          Duration: 0.24
+        - Portrait: {fileID: 21300000, guid: 8e5786b378284cfd9d76fb2d5056b4dc, type: 3}
+          SpeakerName: "도트"
+          Text: "물길을 따라서…… 알겠어."
+          Duration: 0.24
+    Lock:
+      IsLockCamera: 0
+      IsLockMove: 1
+  legacy_Condition:
+    IsCheck: 0
+    ConditionInfos: []
+  legacy_steps: []
+  legacy_noSteps: []
+  stepsGroups: []
+  elseSteps: []
+  references:
+    version: 2
+    RefIds: []

@@ -49,7 +49,7 @@ namespace Dotorious.StoryIntro.Tests
                     Assert.That(condition.Conditions.Length, Is.GreaterThan(0));
                     bool needsInteract = region.Event.name.EndsWith("Talk");
                     Assert.That(condition.Checks.HasFlag(EventSO.ConditionChecks.InputKey), Is.EqualTo(needsInteract));
-                    if (needsInteract) Assert.That(condition.InputKeyCode, Is.EqualTo(KeyCode.E));
+                    if (needsInteract) Assert.That(condition.InputKeyCode, Is.EqualTo(KeyCode.Z));
 
                     Assert.That(region.Event.ConditionSteps.Length, Is.EqualTo(region.Event.Conditions.Length + 1));
                     var fallback = region.Event.ConditionSteps.Last();

@@ -9,6 +9,16 @@ namespace JYW.Game.ObjectMaker
         [SerializeField] private AudioSource oneShotSource;
         [SerializeField] private AudioSource behaviorLoopSource;
 
+        private ObjectActor2D actor;
+
+        internal void TakeOwnership(ObjectActor2D owner)
+        {
+            actor = owner;
+            StopBehavior();
+            StopAllCoroutines();
+            if (oneShotSource) oneShotSource.Stop();
+        }
+
         private Coroutine delayedBehavior;
         private int behaviorGeneration;
 
@@ -23,6 +33,7 @@ namespace JYW.Game.ObjectMaker
 
         private void Awake()
         {
+            actor = GetComponent<ObjectActor2D>();
             EnsureSources();
         }
 
@@ -41,6 +52,7 @@ namespace JYW.Game.ObjectMaker
 
         public void PlayOneShot(ObjectSoundCue2D cue)
         {
+            if (actor && actor.ManagedWorld != null) return;
             if (cue == null || cue.audioClip == null)
                 return;
 
@@ -60,6 +72,7 @@ namespace JYW.Game.ObjectMaker
 
         public void PlayBehavior(ObjectSoundCue2D cue)
         {
+            if (actor && actor.ManagedWorld != null) return;
             StopBehavior();
             if (cue == null || cue.audioClip == null)
                 return;
@@ -103,6 +116,7 @@ namespace JYW.Game.ObjectMaker
 
         public void PlayDetachedOneShot(ObjectSoundCue2D cue)
         {
+            if (actor && actor.ManagedWorld != null) return;
             if (cue == null || cue.audioClip == null)
                 return;
 

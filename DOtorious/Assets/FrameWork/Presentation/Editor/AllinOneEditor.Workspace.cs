@@ -16,7 +16,7 @@ public sealed partial class AllinOneEditor
     [SerializeField] private List<EventSO> eventDocuments = new List<EventSO>();
     [SerializeField] private string activeObjectKey;
     [SerializeField] private bool objectActive;
-    [SerializeField] private int assetFilter;
+    [SerializeField] private int assetFilter = 1;
     private ScrollView documentsBar, objectCanvas;
     private VisualElement eventViewBar, eventInspectorTabs;
     private Label inspectorTip;

@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using JYW.FrameWork;
 
@@ -77,6 +78,15 @@ namespace JYW.Game.ObjectMaker
         private bool[] playedHealthReachedEffects = new bool[0];
         private ObjectAIActionParameters activeSettings;
         private ObjectAttackPattern activeAttackPattern;
+        private const float ComboHitInterval = 0.06f;
+        private sealed class PendingCombo
+        {
+            public ObjectAIActionParameters settings;
+            public float untilNextHit = ComboHitInterval;
+            public int remaining = 2;
+        }
+
+        private List<PendingCombo> pendingCombos;
 
         public ObjectBrainState State => state;
         public ObjectActor2D Target => target;
@@ -146,6 +156,7 @@ namespace JYW.Game.ObjectMaker
                 if (actor.Animator != null)
                     actor.Animator.speed = 1f;
             }
+            pendingCombos?.Clear();
             resumeActionSoundPending = false;
             resumeActionSoundRuleIndex = -1;
             audioController?.StopBehavior();
@@ -153,8 +164,15 @@ namespace JYW.Game.ObjectMaker
 
         private void Update()
         {
+            if (!actor || actor.ManagedWorld == null) Tick();
+        }
+
+        internal void Tick()
+        {
             if (actor == null || Data == null || actor.IsDead || state == ObjectBrainState.Dead)
                 return;
+
+            if (actor.ManagedWorld != null) TickPendingCombos();
 
             if (hitStopRemaining > 0f)
             {
@@ -204,6 +222,11 @@ namespace JYW.Game.ObjectMaker
         }
 
         private void FixedUpdate()
+        {
+            if (!actor || actor.ManagedWorld == null) PhysicsTick();
+        }
+
+        internal void PhysicsTick()
         {
             if (actor == null || Data == null || actor.IsDead || body == null)
                 return;
@@ -1315,7 +1338,14 @@ namespace JYW.Game.ObjectMaker
                     ApplyMeleeAttack(settings, 2f, 1.35f, 1.8f);
                     break;
                 case ObjectAttackPattern.RapidCombo:
-                    StartCoroutine(RapidComboRoutine(settings.Clone()));
+                    if (actor.ManagedWorld == null)
+                        StartCoroutine(RapidComboRoutine(settings.Clone()));
+                    else
+                    {
+                        var combo = new PendingCombo { settings = settings.Clone() };
+                        (pendingCombos ??= new List<PendingCombo>()).Add(combo);
+                        ApplyComboHit(combo.settings);
+                    }
                     break;
                 case ObjectAttackPattern.Charge:
                     ApplyMeleeAttack(settings, 1.35f, 1.2f, 1.4f);
@@ -1350,13 +1380,31 @@ namespace JYW.Game.ObjectMaker
             }
         }
 
+        private void TickPendingCombos()
+        {
+            if (pendingCombos == null) return;
+            for (int i = pendingCombos.Count - 1; i >= 0; i--)
+            {
+                var combo = pendingCombos[i];
+                combo.untilNextHit -= Time.deltaTime;
+                if (combo.untilNextHit > 0f) continue;
+                combo.untilNextHit = ComboHitInterval;
+                if (--combo.remaining == 0) pendingCombos.RemoveAt(i);
+                ApplyComboHit(combo.settings);
+                if (!isActiveAndEnabled) return;
+            }
+        }
+
+        private void ApplyComboHit(ObjectAIActionParameters settings)
+            => ApplyMeleeAttack(settings, 0.6f, 1f, 0.55f, 0.03f);
+
         private IEnumerator RapidComboRoutine(ObjectAIActionParameters settings)
         {
             for (int i = 0; i < 3; i++)
             {
-                ApplyMeleeAttack(settings, 0.6f, 1f, 0.55f, 0.03f);
+                ApplyComboHit(settings);
                 if (i < 2)
-                    yield return new WaitForSeconds(0.06f);
+                    yield return new WaitForSeconds(ComboHitInterval);
             }
         }
 
@@ -1635,6 +1683,12 @@ namespace JYW.Game.ObjectMaker
         }
 
         private void HandlePlayerContact(Collider2D other)
+        {
+            if (actor && actor.ManagedWorld != null) actor.ManagedWorld.Contact(this, other);
+            else ApplyContact(other);
+        }
+
+        internal void ApplyContact(Collider2D other)
         {
             if (other == null || actor == null || actor.IsDead || Data == null)
                 return;

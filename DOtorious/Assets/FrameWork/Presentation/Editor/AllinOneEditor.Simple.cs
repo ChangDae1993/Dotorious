@@ -15,6 +15,7 @@ public sealed partial class AllinOneEditor
     // The basic page edits the same documents as the detailed workspace. No second data model.
     [SerializeField] private bool detailedMode;
     private ScrollView simplePage;
+    private AllinOneEventGraph nodeEditor;
     private VisualElement advancedWorkspace;
     private Button modeButton;
     private string simpleFingerprint;
@@ -33,9 +34,12 @@ public sealed partial class AllinOneEditor
     private void RefreshModeVisibility()
     {
         if (simplePage == null) return;
-        simplePage.style.display = detailedMode ? DisplayStyle.None : DisplayStyle.Flex;
+        bool graph = IsEventArea && currentEventSO != null && !creatingEvent;
+        if (graph) nodeEditor.Open(currentEventSO);
+        nodeEditor.style.display = graph && !detailedMode ? DisplayStyle.Flex : DisplayStyle.None;
+        simplePage.style.display = detailedMode || graph ? DisplayStyle.None : DisplayStyle.Flex;
         advancedWorkspace.style.display = detailedMode ? DisplayStyle.Flex : DisplayStyle.None;
-        modeButton.text = detailedMode ? "← 기본 편집" : "상세 편집";
+        modeButton.text = detailedMode ? (graph ? "← 노드 편집" : "← 기본 편집") : (graph ? "타임라인 · 상세" : "상세 편집");
         modeButton.tooltip = detailedMode ? "필수 설정으로 돌아가기" : "타임라인 · 전체 구조 · 세부 설정";
         rootVisualElement.EnableInClassList("aio-basic", !detailedMode);
     }
@@ -166,6 +170,58 @@ public sealed partial class AllinOneEditor
         DraftField(grid, new FloatField("점프 힘"), doc.Data.player.jumpForce, v => doc.Data.player.jumpForce = v, "basic-jump-force");
         DraftField(move, new Toggle("공격 중 이동 허용"), doc.Data.player.allowMovementDuringAttack, v => doc.Data.player.allowMovementDuringAttack = v, "basic-attack-movement");
         move.Add(ActionButton("지면 판정 · 이동 소리…", () => OpenObjectDetail("controls")));
+        var player = doc.Data.player;
+        var mobility = SimpleFold("지정점 이동 기술", false);
+        mobility.name = "board-mobility";
+        DraftField(mobility, new EnumField("기술 키", player.boardAbilityKey), (Enum)player.boardAbilityKey,
+            v => player.boardAbilityKey = (Key)v, "board-ability-key");
+        DraftField(mobility, new FloatField("땅굴 진입 거리"), player.burrowRange, v => player.burrowRange = Mathf.Max(.1f, v), "board-burrow-range");
+        DraftField(mobility, new FloatField("땅굴 돌진 시간 (초)"), player.burrowDuration, v => player.burrowDuration = Mathf.Max(.1f, v), "board-burrow-time");
+        DraftField(mobility, new FloatField("땅굴 깊이"), player.burrowDepth, v => player.burrowDepth = Mathf.Max(.1f, v), "board-burrow-depth");
+        DraftField(mobility, new IntegerField("출구 피해"), player.burrowDamage, v => player.burrowDamage = Mathf.Max(0, v), "board-burrow-damage");
+        DraftField(mobility, new FloatField("후킹 사거리"), player.grappleRange, v => player.grappleRange = Mathf.Max(.1f, v), "board-grapple-range");
+        DraftField(mobility, new FloatField("후킹 속도"), player.grappleSpeed, v => player.grappleSpeed = Mathf.Max(.1f, v), "board-grapple-speed");
+        var ground = SimpleFold("중력 · 경사 접지", true);
+        ground.name = "player-ground";
+        DraftField(ground, new FloatField("중력 배율") { tooltip = "1은 기본 중력이며 0이면 중력이 작용하지 않습니다." },
+            player.gravityScale, v => player.gravityScale = Mathf.Max(0, v), "player-gravity");
+        DraftField(ground, new FloatField("낙하 중력 배율") { tooltip = "내려올 때만 기본 중력에 곱합니다." },
+            player.fallGravityMultiplier, v => player.fallGravityMultiplier = Mathf.Max(0, v), "player-fall-gravity");
+        DraftField(ground, new FloatField("걸을 수 있는 최대 경사 (°)"),
+            player.maxGroundAngle, v => player.maxGroundAngle = Mathf.Clamp(v, 1, 85), "player-ground-angle");
+        DraftField(ground, new FloatField("내리막 접지 거리 (유닛)") { tooltip = "걷던 지면을 따라 내려갈 수 있는 거리입니다. 0이면 접지 보정을 끕니다." },
+            player.groundSnapDistance, v => player.groundSnapDistance = Mathf.Max(0, v), "player-ground-snap");
+        var motion = player.motion;
+        var poses = SimpleFold("점프 · 착지 · 구르기 모션");
+        poses.name = "player-motion";
+        void Clip(string label, string key, AnimationClip value, Action<AnimationClip> assign)
+        {
+            var picker = new ObjectField(label) { objectType = typeof(AnimationClip), allowSceneObjects = false };
+            DraftField(poses, picker, (UnityEngine.Object)value, selected => assign((AnimationClip)selected), "player-motion-" + key);
+        }
+        Clip("상승", "ascent", motion.ascent, clip => motion.ascent = clip);
+        Clip("정점", "apex", motion.apex, clip => motion.apex = clip);
+        Clip("낙하", "fall", motion.fall, clip => motion.fall = clip);
+        Clip("착지", "landing", motion.landing, clip => motion.landing = clip);
+        Clip("구르기", "roll", motion.roll, clip => motion.roll = clip);
+        DraftField(poses, new FloatField("정점 속도 범위 (유닛/초)") { tooltip = "수직 속도의 절댓값이 이 값 이하일 때 정점 모션을 사용합니다." },
+            motion.apexSpeed, v => motion.apexSpeed = Mathf.Max(0, v), "player-apex-speed");
+        DraftField(poses, new FloatField("착지 회복 시간 (초)"),
+            motion.landingSeconds, v => motion.landingSeconds = Mathf.Max(0, v), "player-landing-time");
+        DraftField(poses, new FloatField("경사 발 위치 보정 (유닛)"),
+            motion.soleAdjustment, v => motion.soleAdjustment = Mathf.Clamp(v, 0, .15f), "player-sole-adjustment");
+        DraftField(poses, new FloatField("구를 때 몸 높이 비율") { tooltip = "1은 서 있을 때의 높이입니다. 통로 천장을 벗어나면 일어섭니다." },
+            motion.rollHeightFraction, v => motion.rollHeightFraction = Mathf.Clamp(v, .5f, 1f), "player-roll-height");
+        var combat = doc.Data.player.combat;
+        var timing = SimpleFold("회피 · 연속 공격", false);
+        timing.name = "basic-combat-tuning";
+        DraftField(timing, new FloatField("입력 버퍼 (초)"), combat.inputBuffer, v => combat.inputBuffer = Mathf.Clamp(v,0,.2f), "combat-input-buffer");
+        DraftField(timing, new FloatField("회피 무적 (초)"), combat.dodgeProtection, v => combat.dodgeProtection = Mathf.Clamp(v,0,.2f), "combat-dodge-guard");
+        DraftField(timing, new FloatField("달리기 전환 (초)"), combat.sprintHold, v => combat.sprintHold = Mathf.Clamp(v,.1f,.4f), "combat-sprint-hold");
+        DraftField(timing, new IntegerField("막타 추가 피해"), combat.finisherBonus, v => combat.finisherBonus = Mathf.Max(0,v), "combat-finisher");
+        DraftField(timing, new FloatField("공격 전진 거리"), combat.chaseDistance, v => combat.chaseDistance = Mathf.Clamp(v,0,.5f), "combat-chase");
+        DraftField(timing, new FloatField("가속도"), combat.acceleration, v => combat.acceleration = Mathf.Max(1,v), "combat-acceleration");
+        DraftField(timing, new FloatField("방향 전환 가속도"), combat.turnAcceleration, v => combat.turnAcceleration = Mathf.Max(1,v), "combat-turn");
         var attacks = SimpleFold("공격 · " + doc.Data.player.attacks.Count + "개", true); attacks.name = "basic-attacks";
         for (int i = 0; i < doc.Data.player.attacks.Count; i++)
         {

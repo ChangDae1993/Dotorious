@@ -1,7 +1,7 @@
 {
     "name": "JYW.Presentation.PlayModeTests",
     "rootNamespace": "JYW.Game.EventPlay.Tests",
-    "references": ["JYW.Framework"],
+    "references": ["JYW.Framework", "JYW.ObjectMaker.Runtime"],
     "autoReferenced": false,
     "optionalUnityReferences": ["TestAssemblies"]
 }

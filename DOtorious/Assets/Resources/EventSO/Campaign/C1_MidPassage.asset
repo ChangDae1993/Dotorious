@@ -1,0 +1,89 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ae62fcccccff824489cb424ff73c83a1, type: 3}
+  m_Name: "C1_MidPassage"
+  m_EditorClassIdentifier: "JYW.Framework::JYW.Game.EventPlay.EventSO"
+  UseCondition: 0
+  Conditions: []
+  ConditionSteps:
+  - GraphNodeTitle: "중간 보스 구역 붕괴"
+    Flags:
+      IsEventExe: 1
+      IsObjects: 1
+      IsCameras: 1
+      IsSound: 1
+      IsWait: 1
+    Objects:
+      IsDisableObject: 1
+      DisableObject:
+        DisableObjectNames:
+        - MidbossBridge
+    Cameras:
+      IsCameraShake: 1
+      CameraShake:
+        Duration: 0.27
+        PositionStrength: {x: 0.15, y: 0.13, z: 0}
+        RotationStrength: {x: 0, y: 0, z: 0}
+    Sound:
+      time: 0
+      audioClip: {fileID: 8300000, guid: 67efe81123024d642b7ff08219c74874, type: 3}
+      volume: 0.65
+      isLoop: 0
+      WaitForCompletion: 0
+    Wait:
+      WaitTime: 0.28
+    EventExe:
+      eventSO: {fileID: 0}
+      UseCondition: 0
+      Conditions: []
+      ConditionSteps:
+      - rid: 1001
+  legacy_Condition:
+    IsCheck: 0
+    ConditionInfos: []
+  legacy_steps: []
+  legacy_noSteps: []
+  stepsGroups: []
+  elseSteps: []
+  references:
+    version: 2
+    RefIds:
+    - rid: 1001
+      type: {class: EventSO/EventStep, ns: JYW.Game.EventPlay, asm: JYW.Framework}
+      data:
+        GraphNodeTitle: "아직 깨어나지 않은 씨앗"
+        Flags:
+          IsSpeeches: 1
+          IsLock: 1
+        Speeches:
+          IsPortraitSpeech: 1
+          PortraitSpeech:
+            AdvanceMode: 2
+            AdvanceKey: 122
+            AdvanceKeys: 7a00000078000000
+            IsTyping: 1
+            Lines:
+            - Portrait: {fileID: 21300000, guid: 1640ed13bbcff3c33135f4f686a6059f, type: 3}
+              SpeakerName: "씨앗지기"
+              Text: "들리니? 머리 위의 지반이 갈라지고 있어."
+              Duration: 0.24
+            - Portrait: {fileID: 21300000, guid: 8e5786b378284cfd9d76fb2d5056b4dc, type: 3}
+              SpeakerName: "도트"
+              Text: "끝난 거 아니었어?"
+              Duration: 0.24
+            - Portrait: {fileID: 21300000, guid: 1640ed13bbcff3c33135f4f686a6059f, type: 3}
+              SpeakerName: "씨앗지기"
+              Text: "아직 봄의 기운도, 씨앗들의 숨결도 느껴지지 않아. 미안하지만 조금만 더 가 보자."
+              Duration: 0.24
+        Lock:
+          IsLockCamera: 0
+          IsLockMove: 1

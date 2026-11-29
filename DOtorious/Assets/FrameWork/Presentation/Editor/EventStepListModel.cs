@@ -169,7 +169,7 @@ internal sealed class EventStepListModel
         return string.Join(" AND ", parts);
     }
 
-    // Keep these diagnostics in sync with EventPlayManager.IsCompleteAutoCondition. They describe
+    // Keep these diagnostics in sync with AllinOneManager.IsCompleteAutoCondition. They describe
     // authoring completeness, not whether a complete condition is currently true in the running game.
     internal static string AutoConditionIssue(ConditionGroupData group)
     {

@@ -1,0 +1,295 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 771b1690a7997e8044f4ed55e9facd5e, type: 3}
+  m_Name: Journey
+  m_EditorClassIdentifier: JYW.Framework::Dotorious.Campaign.CampaignGameEvent
+  UseCondition: 0
+  Conditions: []
+  ConditionSteps: []
+  sceneName: AcornCampaign
+  endingScene: Dotorious_SB002_SB006
+  rootName: "\ub3c4\ud2b8\uc758 \uc5ec\uc815"
+  cameraName: Main Camera
+  hudName: CampaignHUD
+  cameraRigName: CampaignCameraFeel
+  satchelName: Satchel
+  stages:
+  - {fileID: 11400000, guid: 30ca14f6c324ccf40a21f7f0290b1657, type: 2}
+  - {fileID: 11400000, guid: 2586a236baea51641a2fc1e5181c02f6, type: 2}
+  - {fileID: 11400000, guid: 6473d8514cb591b4ba4922745b05648d, type: 2}
+  - {fileID: 11400000, guid: 1bafc0d0be7d1974bbea8642ab7be7ad, type: 2}
+  - {fileID: 11400000, guid: c964cf272aa16034baa506bb6b1f5e93, type: 2}
+  - {fileID: 11400000, guid: 5cebc3b9e6f22dc4db964425648528c6, type: 2}
+  - {fileID: 11400000, guid: 850328e0b92b52647b6472c98285a003, type: 2}
+  - {fileID: 11400000, guid: 3a0901537fc43d847994ddba85310c31, type: 2}
+  - {fileID: 11400000, guid: adbd99bb1220dc842a6c154f44cc0bf2, type: 2}
+  - {fileID: 11400000, guid: c8d41aa4f70af014db272e473e2ec312, type: 2}
+  - {fileID: 11400000, guid: c811e5ad1b965a04d9a7ac150663e5d4, type: 2}
+  - {fileID: 11400000, guid: 784c2bdfab79a894f8f4fb61b9fd5baf, type: 2}
+  - {fileID: 11400000, guid: 887ffc3108fcfd647bcbb5c6a67290be, type: 2}
+  - {fileID: 11400000, guid: 73dda6d85a4547849ab14a1dd4ec4f44, type: 2}
+  - {fileID: 11400000, guid: c5551f9a6dd311d4da0d3fa94eec4386, type: 2}
+  - {fileID: 11400000, guid: 7f7b08227535d194aa46da1e9f0b76f7, type: 2}
+  - {fileID: 11400000, guid: eb72b1281a9278d4b8df328c9ed7d42a, type: 2}
+  - {fileID: 11400000, guid: 7a1af860e5793974bb5f94fcc32cd20e, type: 2}
+  - {fileID: 11400000, guid: 8233d87d7727a1443a7c5f566fb6a9f7, type: 2}
+  - {fileID: 11400000, guid: 4da046222447d38479fc6e81f535ac0f, type: 2}
+  - {fileID: 11400000, guid: 6ef989ce9c559444e8729d4b89e701d1, type: 2}
+  - {fileID: 11400000, guid: 8c0fdc0c29ebccc4c90618dd64e4cbfb, type: 2}
+  - {fileID: 11400000, guid: 5a1bf04e80fb7d34ba14c93ff6592873, type: 2}
+  - {fileID: 11400000, guid: 36c9912add985804e82b59bdc21922b8, type: 2}
+  - {fileID: 11400000, guid: af690b5ababff684899708989dc7a5d7, type: 2}
+  - {fileID: 11400000, guid: b302e34c9fef0dd44a2d7465823372ed, type: 2}
+  - {fileID: 11400000, guid: b5d318616c5a5be4b83a058f00f017bb, type: 2}
+  - {fileID: 11400000, guid: a47392c48df84c443beb4246f601f186, type: 2}
+  - {fileID: 11400000, guid: 665229567d0979e4f8d649209f1ccf1b, type: 2}
+  - {fileID: 11400000, guid: 82d5f5a62cb510042aa3ae62ff73898a, type: 2}
+  - {fileID: 11400000, guid: 3741dc05f820e7e4ca51dd9731efacfc, type: 2}
+  - {fileID: 11400000, guid: 4fb9128658baa5342abc51171b45d9ac, type: 2}
+  - {fileID: 11400000, guid: 1b688630047048541bc4d21f728f74f5, type: 2}
+  - {fileID: 11400000, guid: d795146f47d8d754e9456678510fc873, type: 2}
+  - {fileID: 11400000, guid: 1c0b7d6f6b4bf6b4588c182be16e6694, type: 2}
+  - {fileID: 11400000, guid: 754e2aec61c71e34baa26b1861e06769, type: 2}
+  paralysisStage: {fileID: 11400000, guid: 384aee0154ee40049aaf08d6b5c6c817, type: 2}
+  fork: {fileID: 11400000, guid: 6892bbe77629615594c256703ad3a53f, type: 2}
+  verdict: {fileID: 11400000, guid: 45400a6f93154a5e9290346b4fa24411, type: 2}
+  summitVerdict: {fileID: 11400000, guid: 36bd2fceadfcedd36b93580c853048d7, type: 2}
+  trueEnding: {fileID: 11400000, guid: d79e9da18e4dc0263ccb54df6bf56d33, type: 2}
+  darkEnding: {fileID: 11400000, guid: ca1f57f1aaf93521e50b495fa1226c87, type: 2}
+  badEnding: {fileID: 11400000, guid: c5be674af96cd27de1fc8d913cfe9ad9, type: 2}
+  player: {fileID: 11400000, guid: 7d656de80847249498eb21944f0681d9, type: 2}
+  economy: {fileID: 11400000, guid: ce605566745eaa548b27176e9c3e83d7, type: 2}
+  economySetup: {fileID: 11400000, guid: 2685754de520878439280d3977907347, type: 2}
+  cameraSetup: {fileID: 11400000, guid: 39a4b4f24bd462e48b3f5efdd1a45f38, type: 2}
+  impactSetup: {fileID: 11400000, guid: 938f7d5afb7e0b3469c3e529af4e0226, type: 2}
+  pausePrefab: {fileID: 6444143068587987445, guid: 2d0860c6f95573f489c0c6593e9da586, type: 3}
+  tellPrefab: {fileID: 5768075451951346533, guid: 8c8e2e3cf947e964c83ed51dc147b15b, type: 3}
+  inventoryIcons:
+  - {fileID: 21300000, guid: 962f2cb51e734490af9057db5b7ed7f0, type: 3}
+  - {fileID: 21300000, guid: 962f2cb51e734490af9057db5b7ed7f1, type: 3}
+  - {fileID: 21300000, guid: 962f2cb51e734490af9057db5b7ed7f2, type: 3}
+  - {fileID: 21300000, guid: 962f2cb51e734490af9057db5b7ed7f3, type: 3}
+  - {fileID: 21300000, guid: 962f2cb51e734490af9057db5b7ed7f4, type: 3}
+  - {fileID: 21300000, guid: 962f2cb51e734490af9057db5b7ed7f5, type: 3}
+  - {fileID: 21300000, guid: 962f2cb51e734490af9057db5b7ed7f6, type: 3}
+  - {fileID: 21300000, guid: 962f2cb51e734490af9057db5b7ed7f7, type: 3}
+  ailments:
+  - enemy: {fileID: 11400000, guid: 226664f7f8ad0ea4498294e6839c09d1, type: 2}
+    effect: "\uc18d\ubc15"
+    seconds: 4
+    enragedSeconds: 0
+    attackOnly: 0
+  - enemy: {fileID: 11400000, guid: 7733e7a0977cd4b43beaced429d29ae6, type: 2}
+    effect: "\uc911\ub3c5"
+    seconds: 4
+    enragedSeconds: 0
+    attackOnly: 0
+  - enemy: {fileID: 11400000, guid: da7fb87339a6c564aa25b277706bf8e9, type: 2}
+    effect: "\ub9c8\ube44"
+    seconds: 0.7
+    enragedSeconds: 0
+    attackOnly: 0
+  - enemy: {fileID: 11400000, guid: 9d70f1e2e8c118044a45f0e81b2e5850, type: 2}
+    effect: "\ud63c\ub780"
+    seconds: 0.85
+    enragedSeconds: 0
+    attackOnly: 1
+  - enemy: {fileID: 11400000, guid: 0a9b4a2f5f94a1a4d818f38a83cdb786, type: 2}
+    effect: "\ud63c\ub780"
+    seconds: 1.3
+    enragedSeconds: 2.4
+    attackOnly: 1
+  - enemy: {fileID: 11400000, guid: f2afdb1109ae3104eae072b98c84ce35, type: 2}
+    effect: "\ub9c8\ube44"
+    seconds: 0.32
+    enragedSeconds: 0
+    attackOnly: 0
+  - enemy: {fileID: 11400000, guid: b9001ab23ee34cc429c3e4456e5ae05b, type: 2}
+    effect: "\uc18d\ubc15"
+    seconds: 2.5
+    enragedSeconds: 0
+    attackOnly: 0
+  gloveCooldownMultiplier: 0.88
+  rewardSprite: {fileID: 21300000, guid: 96f577aa081f7e7af8a0dd4a998e6653, type: 3}
+  leverDoorSprite: {fileID: 21300000, guid: 215dd7cc91e931a83e6c731d115cd33a, type: 3}
+  travelingKeeper: {fileID: 21300000, guid: 1640ed13bbcff3c33135f4f686a6059f, type: 3}
+  rewardPositions:
+  - {x: 15.7300, y: 4.2600}
+  - {x: 37.1000, y: 10.2600}
+  - {x: 194.6300, y: 19.3400}
+  - {x: 217.9200, y: 22.9800}
+  rewardGold: 12
+  leverDoorCenter: {x: 85.7083, y: 5.2292}
+  leverDoorSize: {x: 1.1667, y: 2.9583}
+  vaultDoorCenter: {x: 319.1250, y: 7.3750}
+  vaultDoorSize: {x: 1.1667, y: 2.3333}
+  tutorialBridgeName: TutorialBridge
+  midbossBridgeName: MidbossBridge
+  burrowMarker: {fileID: 6000, guid: 7bb9ecc62b000b5341ec8108655bc1bd, type: 3}
+  grappleMarker: {fileID: 6000, guid: 5ea1de945e8a23d7ba7ea4dbfb8e09b8, type: 3}
+  mobilityPoints:
+  - kind: 1
+    position: {x: 43.224, y: 9.0052}
+    destination: {x: 40.669, y: 9.875}
+    approach: {x: 42.12, y: 9.99}
+    tuckWidth: 0
+    releaseInAir: 0
+  - kind: 0
+    position: {x: 54.6302, y: 4.0052}
+    destination: {x: 62.075, y: 3.75}
+    approach: {x: 0, y: 0}
+    tuckWidth: 0
+    releaseInAir: 0
+  - kind: 0
+    position: {x: 62.0, y: 4.0677}
+    destination: {x: 55.08, y: 3.75}
+    approach: {x: 0, y: 0}
+    tuckWidth: 0
+    releaseInAir: 0
+  - kind: 0
+    position: {x: 66.5885, y: 4.0677}
+    destination: {x: 70.476, y: 3.75}
+    approach: {x: 0, y: 0}
+    tuckWidth: 0
+    releaseInAir: 0
+  - kind: 0
+    position: {x: 70.401, y: 4.0677}
+    destination: {x: 66.664, y: 3.75}
+    approach: {x: 0, y: 0}
+    tuckWidth: 0
+    releaseInAir: 0
+  - kind: 1
+    position: {x: 77.4062, y: 8.2865}
+    destination: {x: 78.336, y: 8.958}
+    approach: {x: 0, y: 0}
+    tuckWidth: 0
+    releaseInAir: 0
+  - kind: 1
+    position: {x: 94.5573, y: 8.474}
+    destination: {x: 93.627, y: 9.125}
+    approach: {x: 0, y: 0}
+    tuckWidth: 0
+    releaseInAir: 0
+  - kind: 1
+    position: {x: 97.1615, y: 6.6615}
+    destination: {x: 97.98, y: 10.25}
+    approach: {x: 0, y: 0}
+    tuckWidth: 0
+    releaseInAir: 0
+  - kind: 1
+    position: {x: 119.9635, y: 18.7188}
+    destination: {x: 119.034, y: 19.375}
+    approach: {x: 0, y: 0}
+    tuckWidth: 0
+    releaseInAir: 0
+  - kind: 1
+    position: {x: 124.6146, y: 16.2344}
+    destination: {x: 125.6, y: 20.708}
+    approach: {x: 121.05, y: 20.81}
+    tuckWidth: 0
+    releaseInAir: 0
+  - kind: 0
+    position: {x: 132.7448, y: 5.9219}
+    destination: {x: 133.55, y: 1.333}
+    approach: {x: 0, y: 0}
+    tuckWidth: 0
+    releaseInAir: 0
+  - kind: 0
+    position: {x: 132.7448, y: 3.6615}
+    destination: {x: 133.55, y: 5.458}
+    approach: {x: 0, y: 0}
+    tuckWidth: 0
+    releaseInAir: 0
+  - kind: 0
+    position: {x: 152.7031, y: 1.7969}
+    destination: {x: 157.3, y: 5.458}
+    approach: {x: 0, y: 0}
+    tuckWidth: 0
+    releaseInAir: 0
+  - kind: 0
+    position: {x: 156.7969, y: 1.7969}
+    destination: {x: 152.653, y: 1.333}
+    approach: {x: 0, y: 0}
+    tuckWidth: 0
+    releaseInAir: 0
+  - kind: 1
+    position: {x: 167.0156, y: 26.1042}
+    destination: {x: 169.0, y: 25.083}
+    approach: {x: 168.02, y: 25.17}
+    tuckWidth: 0.62
+    releaseInAir: 0
+  - kind: 0
+    position: {x: 171.5885, y: 3.6615}
+    destination: {x: 179.122, y: 3.083}
+    approach: {x: 0, y: 0}
+    tuckWidth: 0
+    releaseInAir: 0
+  - kind: 0
+    position: {x: 179.1719, y: 3.6615}
+    destination: {x: 171.538, y: 3.083}
+    approach: {x: 0, y: 0}
+    tuckWidth: 0
+    releaseInAir: 0
+  - kind: 1
+    position: {x: 179.9531, y: 20.0365}
+    destination: {x: 180.883, y: 20.708}
+    approach: {x: 0, y: 0}
+    tuckWidth: 0
+    releaseInAir: 0
+  - kind: 1
+    position: {x: 182.1615, y: 15.9531}
+    destination: {x: 182.1615, y: 14.023}
+    approach: {x: 0, y: 0}
+    tuckWidth: 0
+    releaseInAir: 1
+  - kind: 0
+    position: {x: 220.4323, y: 23.0052}
+    destination: {x: 224.106, y: 22.542}
+    approach: {x: 0, y: 0}
+    tuckWidth: 0
+    releaseInAir: 0
+  - kind: 0
+    position: {x: 224.1562, y: 23.0052}
+    destination: {x: 220.382, y: 22.542}
+    approach: {x: 0, y: 0}
+    tuckWidth: 0
+    releaseInAir: 0
+  - kind: 1
+    position: {x: 227.8958, y: 9.724}
+    destination: {x: 233.45, y: 10.917}
+    approach: {x: 231.25, y: 11.05}
+    tuckWidth: 0
+    releaseInAir: 0
+  - kind: 0
+    position: {x: 286.9167, y: 6.6615}
+    destination: {x: 289.955, y: 6.208}
+    approach: {x: 0, y: 0}
+    tuckWidth: 0
+    releaseInAir: 0
+  - kind: 0
+    position: {x: 290.0052, y: 6.6615}
+    destination: {x: 286.867, y: 6.208}
+    approach: {x: 0, y: 0}
+    tuckWidth: 0
+    releaseInAir: 0
+  - kind: 1
+    position: {x: 294.1302, y: 11.4323}
+    destination: {x: 294.1302, y: 9.502}
+    approach: {x: 0, y: 0}
+    tuckWidth: 0
+    releaseInAir: 1
+  - kind: 1
+    position: {x: 312.0469, y: 11.4323}
+    destination: {x: 312.0469, y: 9.502}
+    approach: {x: 0, y: 0}
+    tuckWidth: 0
+    releaseInAir: 1

@@ -9,6 +9,7 @@ namespace JYW.Game.ObjectMaker
         public Sprite[] frames = new Sprite[0];
         public float framesPerSecond = 12f;
         public bool loop;
+        internal ManagedObjectWorld ManagedWorld { get; set; }
         private SpriteRenderer visual;
         private float started;
         private float duration;
@@ -21,6 +22,11 @@ namespace JYW.Game.ObjectMaker
             started = Time.time;
         }
         private void Update()
+        {
+            if (ManagedWorld == null) Tick();
+        }
+
+        internal void Tick()
         {
             if (visual == null || frames == null || frames.Length == 0) return;
             float age = Time.time - started;

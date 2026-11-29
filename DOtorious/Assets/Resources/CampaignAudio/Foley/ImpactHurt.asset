@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ae62fcccccff824489cb424ff73c83a1, type: 3}
+  m_Name: ImpactHurt
+  m_EditorClassIdentifier:
+  UseCondition: 0
+  Conditions: []
+  ConditionSteps:
+  - Flags:
+      IsComponents: 1
+      IsSound: 1
+    Components:
+      IsParticleEvent: 1
+      ParticleEvent:
+        Prefab: {fileID: 8238606305333813037, guid: 79490611510c88d44868b9facb43ea84, type: 3}
+        Offset: {x: 0, y: 0.45, z: 0}
+        IncludeChildren: 1
+        Command: 0
+        Lifetime: 1
+    Sound:
+      audioClip: {fileID: 8300000, guid: fad7f4112fa41edc1947d8917f51959d, type: 3}
+      volume: 0.65
+      Channel: 1
+      MinimumInterval: 0.085

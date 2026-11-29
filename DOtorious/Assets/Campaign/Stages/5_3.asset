@@ -1,0 +1,50 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0ffb743eeed940d5ad213301462c7694, type: 3}
+  m_Name: 5_3
+  m_EditorClassIdentifier: JYW.Framework::Dotorious.Campaign.CampaignStage
+  UseCondition: 0
+  Conditions: []
+  ConditionSteps: []
+  chapter: 5
+  number: 5-3
+  place: "\uC62C\uBB34 \uACC4\uACE1"
+  terrain: {fileID: 8126761796934339432, guid: fa6597a7c9fbf2840a12b07d0acb7e64, type: 3}
+  backdrop: {fileID: 21300000, guid: f5e92254c4bf4d8aa53c11efcd8963e9, type: 3}
+  clueSprite: {fileID: 21300000, guid: 2ca3ef8a95e4de8ad85970d2bcc83cad, type: 3}
+  gateSprite: {fileID: 21300000, guid: 215dd7cc91e931a83e6c731d115cd33a, type: 3}
+  width: 26
+  terrainHeight: 8
+  start: {x: 1.5, y: 2}
+  exit: {x: 24.5, y: 3.5300002}
+  clue: {x: 14.82, y: 2.38}
+  clueName: "\uAE4D\uC815\uC774\uC640 \uB0A1\uC740 \uCC9C"
+  boss: 0
+  optionalClue: 0
+  awardsGloves: 0
+  encounters: []
+  decor:
+  - sprite: {fileID: 21300000, guid: c00d2d9eb2ed0cac26bf4c3c86ff02cd, type: 3}
+    position: {x: 4.16, y: 1.3236074}
+    scale: 0.85
+  - sprite: {fileID: 21300000, guid: 08262ccf2d21478e50a8fcaf8a953ce9, type: 3}
+    position: {x: 12.22, y: 1.8928391}
+    scale: 0.68
+  - sprite: {fileID: 21300000, guid: 38e48905696a54240ec04e01c43cea4d, type: 3}
+    position: {x: 20.28, y: 2.3343022}
+    scale: 0.85
+  arrival: {fileID: 0}
+  investigation: {fileID: 11400000, guid: d2c8645650a6553f7f8959ebbcde1c0c, type: 2}
+  victory: {fileID: 0}
+  role: 0
+  keepClueVisible: 0
+  clueHeight: 1.05

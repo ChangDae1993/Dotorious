@@ -1,0 +1,56 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0ffb743eeed940d5ad213301462c7694, type: 3}
+  m_Name: 1_4
+  m_EditorClassIdentifier: JYW.Framework::Dotorious.Campaign.CampaignStage
+  UseCondition: 0
+  Conditions: []
+  ConditionSteps: []
+  chapter: 1
+  number: 1-4
+  place: "지하 수로 · 레버"
+  terrain: {fileID: 100000, guid: f17a87200aad11f721cfe1517c0741dd, type: 3}
+  backdrop: {fileID: 21300000, guid: 27ee44cce61c47ada831c8fa1aa6fd10, type: 3}
+  clueSprite: {fileID: 21300000, guid: 74bda84b4baff2562efed1c5e8419535, type: 3}
+  gateSprite: {fileID: 0}
+  width: 341.333333
+  terrainHeight: 30.875
+  start: {x: 79.1000, y: 4.6500}
+  exit: {x: 88.5000, y: 4.6500}
+  clue: {x: 82.5600, y: 8.9600}
+  clueName: "레버"
+  boss: 0
+  optionalClue: 0
+  awardsGloves: 0
+  encounters:
+  - enemy: {fileID: 11400000, guid: 8a670a15716026a44877b09ea2d963a7, type: 2}
+    prefab: {fileID: 5324824036362215853, guid: c185a0a5e8eeaab43b7cb57b6090e2c0, type: 3}
+    position: {x: 78.9375, y: 9.7000}
+  decor: []
+  arrival: {fileID: 0}
+  investigation: {fileID: 11400000, guid: 63893b71d4a955d4bf1b856b5c3a774d, type: 2}
+  victory: {fileID: 0}
+  role: 0
+  keepClueVisible: 0
+  clueHeight: 0.85
+  routeSection:
+    enabled: 1
+    burrowAvailable: 1
+    grappleAvailable: 1
+    objective: "위층의 적을 물리치고 레버를 당기자"
+    afterClueObjective: "열린 문으로 지나가자"
+    interactToInvestigate: 1
+    clearEnemiesBeforeClue: 1
+    leverDoorClosed: 1
+    openLeverAfterClue: 1
+    clueRadius: 2.0
+    exitRadius: 2.0

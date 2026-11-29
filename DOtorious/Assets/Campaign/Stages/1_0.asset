@@ -1,0 +1,58 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0ffb743eeed940d5ad213301462c7694, type: 3}
+  m_Name: 1_0
+  m_EditorClassIdentifier: JYW.Framework::Dotorious.Campaign.CampaignStage
+  UseCondition: 0
+  Conditions: []
+  ConditionSteps: []
+  chapter: 1
+  number: 1-0
+  place: "\uC9D1 \uC55E\uC758 \uBC8C\uBAA9\uAE30"
+  terrain: {fileID: 100000, guid: f17a87200aad11f721cfe1517c0741dd, type: 3}
+  backdrop: {fileID: 21300000, guid: 215b12df933449aa9e2b0208b5c565af, type: 3}
+  clueSprite: {fileID: 0}
+  gateSprite: {fileID: 21300000, guid: 215dd7cc91e931a83e6c731d115cd33a, type: 3}
+  width: 341.333333
+  terrainHeight: 30.875
+  start: {x: 29.9, y: 18.71}
+  exit: {x: 25.1042, y: 18.72}
+  clue: {x: 9.69, y: 1.63}
+  clueName: 
+  boss: 1
+  optionalClue: 0
+  awardsGloves: 0
+  encounters:
+  - enemy: {fileID: 11400000, guid: 367c60a8236329749ba3caff61d8e902, type: 2}
+    prefab: {fileID: 1638546982238835698, guid: c12360ebe7ef308418a579b7b4e68947, type: 3}
+    position: {x: 25, y: 18.92}
+  decor:
+  - sprite: {fileID: 21300000, guid: 8a9763d4101540d69d39139ee94ab3b0, type: 3}
+    position: {x: 5.15, y: 20.05}
+    scale: 0.97
+  - sprite: {fileID: 21300000, guid: be4eb3b11de3cc275f158a5d1886e450, type: 3}
+    position: {x: 9.8, y: 18.45}
+    scale: 0.85
+  - sprite: {fileID: 21300000, guid: 955d2e91b21714b6aee3033d12ed7d32, type: 3}
+    position: {x: 14.3, y: 18.18}
+    scale: 0.68
+  - sprite: {fileID: 21300000, guid: dff1e7e242bcb926275e64b588415f0b, type: 3}
+    position: {x: 18, y: 18.25}
+    scale: 0.85
+  arrival: {fileID: 11400000, guid: 27860fcb04372a7393d43196d6128e7a, type: 2}
+  investigation: {fileID: 0}
+  victory: {fileID: 11400000, guid: 18304d6e35b46321b934e0baa3e11811, type: 2}
+  bridgeCollapse: {fileID: 11400000, guid: b83530214d5f47659de8ba17ee292948, type: 2}
+  faceLeftOnEntry: 1
+  role: 1
+  keepClueVisible: 0
+  clueHeight: 1.05

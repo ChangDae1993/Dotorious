@@ -216,9 +216,25 @@ namespace JYW.Game.ObjectMaker
         public ObjectSoundCue2D runSound = ObjectSoundCue2D.CreateLooping();
         public ObjectSoundCue2D jumpSound = new ObjectSoundCue2D();
 
+        public ObjectPlayerCombatTuning combat = new ObjectPlayerCombatTuning();
+        public ObjectPlayerMotionSettings motion = new ObjectPlayerMotionSettings();
+        [Range(1f, 85f)] public float maxGroundAngle = 50f;
+        [Min(0f)] public float groundSnapDistance = .24f;
+        [Min(0f)] public float gravityScale = 1f;
+        [Min(0f)] public float fallGravityMultiplier = 1f;
+        public Key boardAbilityKey = Key.V;
+        [Min(.1f)] public float burrowRange = 1.9f;
+        [Min(.1f)] public float burrowDuration = .55f;
+        [Min(.1f)] public float burrowDepth = 1.1f;
+        [Min(0)] public int burrowDamage = 2;
+        [Min(.1f)] public float grappleRange = 7f;
+        [Min(.1f)] public float grappleSpeed = 15f;
+
         public ObjectPlayerSettings Clone()
         {
             var clone = (ObjectPlayerSettings)MemberwiseClone();
+            clone.combat = combat?.Clone() ?? new ObjectPlayerCombatTuning();
+            clone.motion = motion?.Clone() ?? new ObjectPlayerMotionSettings();
             clone.attacks = new List<ObjectPlayerAttack>();
             if (attacks != null)
             {
@@ -242,6 +258,17 @@ namespace JYW.Game.ObjectMaker
 
         public void Sanitize()
         {
+            combat = combat ?? new ObjectPlayerCombatTuning();
+            combat.Sanitize();
+            motion = motion ?? new ObjectPlayerMotionSettings();
+            motion.apexSpeed = Mathf.Max(0f, motion.apexSpeed);
+            motion.landingSeconds = Mathf.Max(0f, motion.landingSeconds);
+            motion.soleAdjustment = Mathf.Clamp(motion.soleAdjustment, 0f, .15f);
+            motion.rollHeightFraction = motion.rollHeightFraction > 0 ? Mathf.Clamp(motion.rollHeightFraction, .5f, 1f) : 1f;
+            maxGroundAngle = Mathf.Clamp(maxGroundAngle, 1f, 85f);
+            groundSnapDistance = Mathf.Max(0f, groundSnapDistance);
+            gravityScale = Mathf.Max(0f, gravityScale);
+            fallGravityMultiplier = Mathf.Max(0f, fallGravityMultiplier);
             runSpeedMultiplier = Mathf.Max(1f, runSpeedMultiplier);
             jumpForce = Mathf.Max(0f, jumpForce);
             groundCheckRadius = Mathf.Max(0.01f, groundCheckRadius);
@@ -706,10 +733,11 @@ namespace JYW.Game.ObjectMaker
     }
 
     [CreateAssetMenu(fileName = "ObjectDefinition", menuName = "2DObjectMaker/Object Definition")]
-    public sealed class ObjectDefinitionSO : ScriptableObject
+    public class ObjectDefinitionSO : ScriptableObject
     {
         [SerializeField] private ObjectDefinitionData data = ObjectDefinitionData.CreateSG001();
         [SerializeField] private GameObject generatedPrefab;
+        protected virtual ObjectKind? FixedKind => null;
 
         public ObjectDefinitionData Data
         {
@@ -717,6 +745,7 @@ namespace JYW.Game.ObjectMaker
             {
                 if (data == null)
                     data = ObjectDefinitionData.CreateSG001();
+                if (FixedKind.HasValue) data.kind = FixedKind.Value;
                 return data;
             }
         }
@@ -726,7 +755,14 @@ namespace JYW.Game.ObjectMaker
         public void ReplaceData(ObjectDefinitionData source)
         {
             data = source != null ? source.Clone() : ObjectDefinitionData.CreateSG001();
-            data.Sanitize();
+            Data.Sanitize();
+        }
+
+        public static ObjectDefinitionSO CreateFor(ObjectKind kind)
+        {
+            if (kind == ObjectKind.Player) return CreateInstance<PlayerSO>();
+            if (kind == ObjectKind.Monster) return CreateInstance<EnemySO>();
+            return CreateInstance<ObjectDefinitionSO>();
         }
 
         public void SetGeneratedPrefab(GameObject prefab)

@@ -18,7 +18,7 @@
             "maxHealth": 12,
             "attackPower": 1,
             "defense": 0,
-            "moveSpeed": 4.0
+            "moveSpeed": 4.800000190734863
         },
         "movement": {
             "groundWalker": true,
@@ -837,30 +837,62 @@
             "moveLeftKey": 61,
             "moveRightKey": 62,
             "runKey": 51,
-            "runSpeedMultiplier": 1.5,
+            "runSpeedMultiplier": 1.5499999523162842,
             "jumpKey": 17,
-            "jumpForce": 7.5,
+            "jumpForce": 8.9,
+            "gravityScale": 1.42,
+            "fallGravityMultiplier": 1.5,
+            "boardAbilityKey": 36,
+            "burrowRange": 1.9,
+            "burrowDuration": 0.55,
+            "burrowDepth": 1.1,
+            "burrowDamage": 2,
+            "grappleRange": 7.0,
+            "grappleSpeed": 15.0,
+            "maxGroundAngle": 50.0,
+            "groundSnapDistance": 0.24,
+            "motion": {
+                "ascent": {
+                    "instanceID": 0
+                },
+                "apex": {
+                    "instanceID": 0
+                },
+                "fall": {
+                    "instanceID": 0
+                },
+                "landing": {
+                    "instanceID": 0
+                },
+                "roll": {
+                    "instanceID": 0
+                },
+                "apexSpeed": 1.8,
+                "landingSeconds": 0.13,
+                "soleAdjustment": 0.11,
+                "rollHeightFraction": 0.68
+            },
             "groundCheckRadius": 0.11999999731779099,
             "groundMask": {
                 "serializedVersion": "2",
                 "m_Bits": 32768
             },
-            "allowMovementDuringAttack": false,
+            "allowMovementDuringAttack": true,
             "attacks": [
                 {
                     "displayName": "가벼운 주먹",
                     "key": 40,
                     "damage": 1,
-                    "inputDelaySeconds": 0.10000000149011612,
-                    "activeSeconds": 0.15000000596046449,
-                    "recoverySeconds": 0.20000000298023225,
-                    "cooldownSeconds": 0.1599999964237213,
-                    "range": 1.100000023841858,
+                    "inputDelaySeconds": 0.04500000178813934,
+                    "activeSeconds": 0.07500000298023224,
+                    "recoverySeconds": 0.10499999672174454,
+                    "cooldownSeconds": 0.09000000357627869,
+                    "range": 1.1200000047683716,
                     "hitboxHeight": 1.100000023841858,
                     "knockback": 0.20000000298023225,
-                    "targetInvulnerabilitySeconds": 0.10000000149011612,
-                    "comboSteps": 1,
-                    "comboInputWindowSeconds": 0.3499999940395355,
+                    "targetInvulnerabilitySeconds": 0.07500000298023224,
+                    "comboSteps": 3,
+                    "comboInputWindowSeconds": 0.10999999940395355,
                     "comboResetSeconds": 0.800000011920929,
                     "sound": {
                         "delaySeconds": 0.0,
@@ -886,16 +918,17 @@
                     "obstacleMask": {
                         "serializedVersion": "2",
                         "m_Bits": 32768
-                    }
+                    },
+                    "animationSpeed": 2.3499999046325685
                 },
                 {
                     "displayName": "나무 망치",
-                    "key": 38,
+                    "key": 36,
                     "damage": 3,
-                    "inputDelaySeconds": 0.25,
-                    "activeSeconds": 0.20000000298023225,
-                    "recoverySeconds": 0.30000001192092898,
-                    "cooldownSeconds": 0.550000011920929,
+                    "inputDelaySeconds": 0.09000000357627869,
+                    "activeSeconds": 0.14499999582767487,
+                    "recoverySeconds": 0.10999999940395355,
+                    "cooldownSeconds": 0.36000001430511477,
                     "range": 1.5499999523162842,
                     "hitboxHeight": 1.100000023841858,
                     "knockback": 0.20000000298023225,
@@ -927,16 +960,17 @@
                     "obstacleMask": {
                         "serializedVersion": "2",
                         "m_Bits": 32768
-                    }
+                    },
+                    "animationSpeed": 2.25
                 },
                 {
                     "displayName": "뿌리 꿰뚫기",
-                    "key": 15,
+                    "key": 16,
                     "damage": 3,
-                    "inputDelaySeconds": 0.18000000715255738,
-                    "activeSeconds": 0.47999998927116396,
-                    "recoverySeconds": 0.18000000715255738,
-                    "cooldownSeconds": 1.0,
+                    "inputDelaySeconds": 0.05999999865889549,
+                    "activeSeconds": 0.3199999928474426,
+                    "recoverySeconds": 0.09000000357627869,
+                    "cooldownSeconds": 0.6499999761581421,
                     "range": 5.0,
                     "hitboxHeight": 1.100000023841858,
                     "knockback": 0.20000000298023225,
@@ -968,16 +1002,17 @@
                     "obstacleMask": {
                         "serializedVersion": "2",
                         "m_Bits": 32768
-                    }
+                    },
+                    "animationSpeed": 1.850000023841858
                 },
                 {
                     "displayName": "도토리 던지기",
-                    "key": 33,
+                    "key": 38,
                     "damage": 2,
-                    "inputDelaySeconds": 0.2199999988079071,
-                    "activeSeconds": 0.11999999731779099,
-                    "recoverySeconds": 0.2199999988079071,
-                    "cooldownSeconds": 0.5,
+                    "inputDelaySeconds": 0.05000000074505806,
+                    "activeSeconds": 0.0949999988079071,
+                    "recoverySeconds": 0.07500000298023224,
+                    "cooldownSeconds": 0.2800000011920929,
                     "range": 1.0,
                     "hitboxHeight": 1.100000023841858,
                     "knockback": 0.20000000298023225,
@@ -1009,16 +1044,17 @@
                     "obstacleMask": {
                         "serializedVersion": "2",
                         "m_Bits": 32768
-                    }
+                    },
+                    "animationSpeed": 2.6500000953674318
                 },
                 {
                     "displayName": "도토리 돌진",
-                    "key": 18,
+                    "key": 28,
                     "damage": 2,
-                    "inputDelaySeconds": 0.10000000149011612,
-                    "activeSeconds": 0.23999999463558198,
-                    "recoverySeconds": 0.20000000298023225,
-                    "cooldownSeconds": 1.0,
+                    "inputDelaySeconds": 0.029999999329447748,
+                    "activeSeconds": 0.1599999964237213,
+                    "recoverySeconds": 0.07500000298023224,
+                    "cooldownSeconds": 0.6200000047683716,
                     "range": 1.2999999523162842,
                     "hitboxHeight": 1.100000023841858,
                     "knockback": 0.20000000298023225,
@@ -1046,11 +1082,54 @@
                     "projectileLifetime": 2.0,
                     "projectileRadius": 0.15000000596046449,
                     "projectileGravity": 0.0,
-                    "dashSpeed": 17.0,
+                    "dashSpeed": 16.0,
                     "obstacleMask": {
                         "serializedVersion": "2",
                         "m_Bits": 32768
-                    }
+                    },
+                    "animationSpeed": 2.0999999046325685
+                },
+                {
+                    "displayName": "회피 구르기",
+                    "key": 51,
+                    "damage": 0,
+                    "inputDelaySeconds": 0.0,
+                    "activeSeconds": 0.14000000059604646,
+                    "recoverySeconds": 0.03999999910593033,
+                    "cooldownSeconds": 0.5199999809265137,
+                    "range": 0.4000000059604645,
+                    "hitboxHeight": 1.100000023841858,
+                    "knockback": 0.0,
+                    "targetInvulnerabilitySeconds": 0.10000000149011612,
+                    "comboSteps": 1,
+                    "comboInputWindowSeconds": 0.3499999940395355,
+                    "comboResetSeconds": 0.800000011920929,
+                    "sound": {
+                        "delaySeconds": 0.0,
+                        "audioClip": {
+                            "instanceID": 0
+                        },
+                        "volume": 0.0,
+                        "isLoop": false
+                    },
+                    "pattern": 3,
+                    "effectPrefab": {
+                        "instanceID": 0
+                    },
+                    "effectOffset": {
+                        "x": -1.0499999523162842,
+                        "y": 0.0
+                    },
+                    "projectileSpeed": 10.0,
+                    "projectileLifetime": 2.0,
+                    "projectileRadius": 0.15000000596046449,
+                    "projectileGravity": 0.0,
+                    "dashSpeed": 12.800000190734864,
+                    "obstacleMask": {
+                        "serializedVersion": "2",
+                        "m_Bits": 32768
+                    },
+                    "animationSpeed": 2.799999952316284
                 }
             ],
             "walkSound": {
@@ -1081,6 +1160,46 @@
     },
     "assetReferences": [
         {
+            "field": "player.motion.ascent",
+            "guid": "321deec8fe1c543dbe4c42f2a1836c7c",
+            "localId": 7400000,
+            "assetPath": "Assets/Resources/Art/AcornPlayer/Animations/AcornRise.anim",
+            "assetName": "AcornRise",
+            "type": "UnityEngine.AnimationClip"
+        },
+        {
+            "field": "player.motion.apex",
+            "guid": "cb8c4801f8e8583fb6c0ec8f446b9602",
+            "localId": 7400000,
+            "assetPath": "Assets/Resources/Art/AcornPlayer/Animations/AcornApex.anim",
+            "assetName": "AcornApex",
+            "type": "UnityEngine.AnimationClip"
+        },
+        {
+            "field": "player.motion.fall",
+            "guid": "aa1fdebda879550d8d4aba59b848142a",
+            "localId": 7400000,
+            "assetPath": "Assets/Resources/Art/AcornPlayer/Animations/AcornFall.anim",
+            "assetName": "AcornFall",
+            "type": "UnityEngine.AnimationClip"
+        },
+        {
+            "field": "player.motion.landing",
+            "guid": "ce1566906b0057a2bdd47b4884519e58",
+            "localId": 7400000,
+            "assetPath": "Assets/Resources/Art/AcornPlayer/Animations/AcornLand.anim",
+            "assetName": "AcornLand",
+            "type": "UnityEngine.AnimationClip"
+        },
+        {
+            "field": "player.motion.roll",
+            "guid": "4cf8ef5fa51559e38e7d838162a1430d",
+            "localId": 7400000,
+            "assetPath": "Assets/Resources/Art/AcornPlayer/Animations/AcornRoll.anim",
+            "assetName": "AcornRoll",
+            "type": "UnityEngine.AnimationClip"
+        },
+        {
             "field": "animatorController",
             "guid": "032c2fd59ac85b14981de9b4157cb086",
             "localId": 9100000,
@@ -1095,6 +1214,14 @@
             "assetPath": "Assets/Resources/Audio/Main/MetalHit.wav",
             "assetName": "MetalHit",
             "type": "UnityEngine.AudioClip"
+        },
+        {
+            "field": "destruction.effectPrefab",
+            "guid": "981f9070a7a94ea6becb598efbd98691",
+            "localId": 3258412728806366893,
+            "assetPath": "Assets/Resources/Prefabs/Player/AcornDefeat.prefab",
+            "assetName": "AcornDefeat",
+            "type": "UnityEngine.GameObject"
         },
         {
             "field": "player.attacks[0].sound.audioClip",

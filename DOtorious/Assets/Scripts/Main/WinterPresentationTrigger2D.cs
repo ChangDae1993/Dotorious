@@ -28,7 +28,7 @@ namespace Dotorious.Winter
 
         private IEnumerator Play()
         {
-            var manager = EventPlayManager.Instance;
+            var manager = AllinOneManager.Instance;
             if (manager != null && presentation != null)
             {
                 while (manager != null && manager.IsEventRunning) yield return null;

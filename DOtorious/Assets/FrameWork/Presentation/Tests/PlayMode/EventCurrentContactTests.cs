@@ -14,12 +14,12 @@ namespace JYW.Game.EventPlay.Tests
         private static readonly Vector2 CorrectPosition = new Vector2(2010f, 2000f);
         private static readonly Vector2 DecoyPosition = new Vector2(2020f, 2000f);
         private static readonly Vector2 OutsidePosition = new Vector2(2000f, 2000f);
-        private static readonly MethodInfo Check = typeof(EventPlayManager).GetMethod(
+        private static readonly MethodInfo Check = typeof(AllinOneManager).GetMethod(
             "IsAutoConditionReady", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly MethodInfo Arm = typeof(EventPlayManager).GetMethod(
+        private static readonly MethodInfo Arm = typeof(AllinOneManager).GetMethod(
             "ArmCollisionConditions", BindingFlags.Instance | BindingFlags.NonPublic);
         private readonly List<Object> owned = new List<Object>();
-        private EventPlayManager manager;
+        private AllinOneManager manager;
         private Scene contactScene;
         private PhysicsScene2D physics;
         private bool startedWaitingEvent;
@@ -32,7 +32,7 @@ namespace JYW.Game.EventPlay.Tests
         {
             for (int frame = 0; frame < 120 && manager == null; frame++)
             {
-                manager = EventPlayManager.Instance;
+                manager = AllinOneManager.Instance;
                 if (manager == null)
                     yield return null;
             }
@@ -436,9 +436,9 @@ namespace JYW.Game.EventPlay.Tests
         {
             // Feed one in-memory asset into the actual runner, and step only its
             // real coroutine around the Physics2D update boundaries we control.
-            // Keeping this component inactive prevents competing OnEnable scans.
+            // This separate scheduler only advances when its enumerator is stepped.
             const BindingFlags members = BindingFlags.Instance | BindingFlags.NonPublic;
-            var runnerType = typeof(EventPlayManager).Assembly.GetType("JYW.Game.EventPlay.PresentationAutoRunner", true);
+            var runnerType = typeof(AllinOneManager).Assembly.GetType("JYW.Game.EventPlay.PresentationAutoRunner", true);
             var pendingType = runnerType.GetNestedType("PendingSceneEvent", BindingFlags.NonPublic);
             Assert.That(pendingType, Is.Not.Null);
             var entry = System.Activator.CreateInstance(pendingType, true);
@@ -446,12 +446,10 @@ namespace JYW.Game.EventPlay.Tests
             pendingType.GetField("Scene").SetValue(entry, region.scene);
             pendingType.GetField("SceneName").SetValue(entry, region.scene.name);
 
-            var host = Own(NewInContactScene(Unique("ControlledAutoRunner")));
-            host.SetActive(false);
-            var runner = host.AddComponent(runnerType);
+            var runner = System.Activator.CreateInstance(runnerType, new object[] { manager });
             pending = (IList)runnerType.GetField("pendingEvents", members).GetValue(runner);
             pending.Add(entry);
-            return (IEnumerator)runnerType.GetMethod("MonitorPendingEvents", members).Invoke(runner, null);
+            return (IEnumerator)runnerType.GetMethod("MonitorPendingEvents").Invoke(runner, null);
         }
         private static ConditionGroupData Pair(Rigidbody2D player, GameObject region,
             CollisionCheckMode mode = CollisionCheckMode.ContactHistory, string prerequisite = null)

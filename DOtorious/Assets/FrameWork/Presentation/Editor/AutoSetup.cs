@@ -30,6 +30,8 @@ namespace JYW.Game.EventPlay.Editor
         {
             "softSpeechPrefab",
             "hardSpeechPrefab",
+            "audioVoicePrefab",
+            "normalSpeechPrefab",
             "memoPrefab",
             "eventCamera",
             "choiceCanvasPrefab",
@@ -47,6 +49,8 @@ namespace JYW.Game.EventPlay.Editor
         {
             "00c366de392e1424e871abf62b1dc3b0",
             "b6a66dd42ecd8f74587a206befa695f0",
+            "9876c2c6dd454a51bf8c01aa64d835d6",
+            "a6b770d14752477eb8eb70d6194624c1",
             MemoPrefabGuid,
             "4401339c56720e24d816b7fe9f2ea2bb",
             "d8140f2b7552adb48890b2a1fe9357a4",
@@ -386,18 +390,18 @@ namespace JYW.Game.EventPlay.Editor
                     return false;
                 }
 
-                var managers = new List<EventPlayManager>();
+                var managers = new List<AllinOneManager>();
                 GameObject[] roots = scene.GetRootGameObjects();
                 for (int i = 0; i < roots.Length; i++)
-                    managers.AddRange(roots[i].GetComponentsInChildren<EventPlayManager>(true));
+                    managers.AddRange(roots[i].GetComponentsInChildren<AllinOneManager>(true));
 
-                EventPlayManager manager;
+                AllinOneManager manager;
                 bool sceneChanged = false;
                 if (managers.Count == 0)
                 {
-                    var managerObject = new GameObject("EventPlayManager");
+                    var managerObject = new GameObject("AllinOneManager");
                     SceneManager.MoveGameObjectToScene(managerObject, scene);
-                    manager = managerObject.AddComponent<EventPlayManager>();
+                    manager = managerObject.AddComponent<AllinOneManager>();
                     sceneChanged = true;
                 }
                 else if (managers.Count == 1)
@@ -406,7 +410,7 @@ namespace JYW.Game.EventPlay.Editor
                 }
                 else
                 {
-                    Debug.LogError("[Presentation AutoSetup] Presentation 씬에 EventPlayManager가 둘 이상입니다. 사용자 오브젝트를 임의 삭제하지 않았습니다.");
+                    Debug.LogError("[Presentation AutoSetup] Presentation 씬에 AllinOneManager가 둘 이상입니다. 사용자 오브젝트를 임의 삭제하지 않았습니다.");
                     return false;
                 }
 

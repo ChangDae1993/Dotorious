@@ -1,0 +1,64 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0ffb743eeed940d5ad213301462c7694, type: 3}
+  m_Name: 4_6
+  m_EditorClassIdentifier: JYW.Framework::Dotorious.Campaign.CampaignStage
+  UseCondition: 0
+  Conditions: []
+  ConditionSteps: []
+  chapter: 4
+  number: 4-6
+  place: "\uB77C\uD0C0\uD1A0\uC2A4\uD06C\uC758 \uAD6C\uC5ED"
+  terrain: {fileID: 2550879100295563615, guid: f79c6e7a916d70c4cbb0a29b578e9cc1, type: 3}
+  backdrop: {fileID: 21300000, guid: a9757ffc24464d24adae06e6e97835e6, type: 3}
+  clueSprite: {fileID: 0}
+  gateSprite: {fileID: 21300000, guid: 215dd7cc91e931a83e6c731d115cd33a, type: 3}
+  width: 24
+  terrainHeight: 8
+  start: {x: 1.5, y: 2}
+  exit: {x: 22.5, y: 2.13}
+  clue: {x: 13.68, y: 1.63}
+  clueName: 
+  boss: 1
+  optionalClue: 0
+  awardsGloves: 0
+  encounters:
+  - enemy: {fileID: 11400000, guid: c60aead859cb72f4d8bef5aefca81ab6, type: 2}
+    prefab: {fileID: 5041064716724614747, guid: e3eaf2dfb36a17d419980f0e09d09118, type: 3}
+    position: {x: 15.84, y: 2.0394864}
+    special:
+      enabled: 1
+      technique: 5
+      interval: 4.25
+      warning: 0.42
+      dashSpeed: 8.2
+      reinforcement: {fileID: 0}
+      minePrefab: {fileID: 0}
+      fuse: 1.65
+      radius: 1.95
+      damage: 2
+  decor:
+  - sprite: {fileID: 21300000, guid: 08262ccf2d21478e50a8fcaf8a953ce9, type: 3}
+    position: {x: 3.84, y: 1.3235489}
+    scale: 0.85
+  - sprite: {fileID: 21300000, guid: 955d2e91b21714b6aee3033d12ed7d32, type: 3}
+    position: {x: 11.28, y: 1.464}
+    scale: 0.68
+  - sprite: {fileID: 21300000, guid: dff1e7e242bcb926275e64b588415f0b, type: 3}
+    position: {x: 18.72, y: 1.3236074}
+    scale: 0.85
+  arrival: {fileID: 11400000, guid: 57c08921a61baa6351c997d244026e39, type: 2}
+  investigation: {fileID: 0}
+  victory: {fileID: 11400000, guid: 0f82f7d41989b911fc4b9a55a36bab9e, type: 2}
+  role: 0
+  keepClueVisible: 0
+  clueHeight: 1.05

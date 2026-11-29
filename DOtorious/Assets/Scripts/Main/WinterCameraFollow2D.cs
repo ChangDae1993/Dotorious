@@ -48,7 +48,7 @@ namespace Dotorious.Winter
                 return;
             }
 
-            EventPlayManager manager = EventPlayManager.Instance;
+            AllinOneManager manager = AllinOneManager.Instance;
             if (manager != null && manager.IsCameraMovementControlled(gameplayCamera))
             {
                 cameraVelocity = Vector3.zero;

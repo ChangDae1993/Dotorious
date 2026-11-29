@@ -32,7 +32,7 @@ namespace Dotorious.UI
         [SerializeField] private ObjectPlayerController2D playerController;
         [SerializeField] private Rigidbody2D playerBody;
 
-        private EventPlayManager eventManager;
+        private AllinOneManager eventManager;
         private Coroutine startRoutine;
         private bool playerControllerWasEnabled;
         private bool hasStarted;
@@ -125,13 +125,13 @@ namespace Dotorious.UI
             float startedAt = Time.realtimeSinceStartup;
             while (!IsManagerReady)
             {
-                eventManager = EventPlayManager.Instance;
+                eventManager = AllinOneManager.Instance;
                 if (IsManagerReady) break;
 
                 if (managerAcquireTimeout > 0f &&
                     Time.realtimeSinceStartup - startedAt >= managerAcquireTimeout)
                 {
-                    Debug.LogError("[TitleMunu] Presentation EventPlayManager를 준비하지 못해 Start를 활성화할 수 없습니다.");
+                    Debug.LogError("[TitleMunu] Presentation AllinOneManager를 준비하지 못해 Start를 활성화할 수 없습니다.");
                     yield break;
                 }
 
@@ -170,13 +170,13 @@ namespace Dotorious.UI
             float startedAt = Time.realtimeSinceStartup;
             while (!IsManagerReady)
             {
-                eventManager = EventPlayManager.Instance;
+                eventManager = AllinOneManager.Instance;
                 if (IsManagerReady) break;
 
                 if (managerAcquireTimeout > 0f &&
                     Time.realtimeSinceStartup - startedAt >= managerAcquireTimeout)
                 {
-                    RestoreMenuAfterStartFailure("Presentation EventPlayManager를 준비하지 못했습니다.");
+                    RestoreMenuAfterStartFailure("Presentation AllinOneManager를 준비하지 못했습니다.");
                     yield break;
                 }
 
@@ -209,7 +209,7 @@ namespace Dotorious.UI
 
             if (!IsManagerReady)
             {
-                RestoreMenuAfterStartFailure("Start 연출 도중 Presentation EventPlayManager가 종료되었습니다.");
+                RestoreMenuAfterStartFailure("Start 연출 도중 Presentation AllinOneManager가 종료되었습니다.");
                 yield break;
             }
 

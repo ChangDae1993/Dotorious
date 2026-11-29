@@ -1,0 +1,653 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7699be3e219344c0a293392d85c86715, type: 3}
+  m_Name: "\uC18D\uBC15 \uC0AC\uBCA8"
+  m_EditorClassIdentifier: JYW.ObjectMaker.Runtime::JYW.Game.ObjectMaker.EnemySO
+  data:
+    objectId: Sabel
+    displayName: "\uC18D\uBC15 \uC0AC\uBCA8"
+    kind: 0
+    role: "\uBCF4\uC2A4"
+    firstAppearance: "2 \xB7 \uBC84\uC12F\uC758 \uC232"
+    previewSprite: {fileID: 0}
+    animatorController: {fileID: 9100000, guid: 8432b6b3258dd4f4cbc2a4e9c24fb2a3, type: 2}
+    facesRightByDefault: 0
+    core:
+      maxHealth: 17
+      attackPower: 1
+      defense: 0
+      moveSpeed: 1.55
+    movement:
+      groundWalker: 1
+      patrolMoveSeconds: {x: 1.5, y: 3}
+      idleSeconds: {x: 0.8, y: 1.8}
+      turnChanceOnMove: 0.35
+      smallStepHeight: 0.35
+      obstacleProbeDistance: 0.18
+      cliffProbeDistance: 0.6
+      groundMask:
+        serializedVersion: 2
+        m_Bits: 32768
+    detection:
+      frontDistance: 8
+      rearDistance: 5
+      verticalRange: 3.4
+      targetMask:
+        serializedVersion: 2
+        m_Bits: 4294967295
+      requireLineOfSight: 0
+      sightBlockingMask:
+        serializedVersion: 2
+        m_Bits: 4294967295
+    chase:
+      minimumChaseSeconds: 1
+      detectionMemorySeconds: 3
+      maxDistanceFromSpawn: 8
+      giveUpTargetDistance: 7
+      speedMultiplier: 1.4
+      lostSightChaseSeconds: 3
+      unreachableLookSeconds: 1.5
+      returnTolerance: 0.15
+    attack:
+      attackDamage: 2
+      attackRange: 5.6
+      contactDamage: 0
+      contactKnockback: 0.2
+      targetInvulnerabilitySeconds: 1
+      prepareSeconds: 0.5
+      activeSeconds: 0.15
+      recoverySeconds: 0.7
+      cooldownSeconds: 0.8
+      hitboxHeight: 1.2
+    hit:
+      interruptCurrentAction: 1
+      hitStopSeconds: 0.05
+      knockback: 0.2
+      blinkSeconds: 0.18
+      blinkCount: 2
+      sound:
+        delaySeconds: 0
+        audioClip: {fileID: 0}
+        volume: 1
+        isLoop: 0
+    destruction:
+      effectPrefab: {fileID: 0}
+      disableCollisionsImmediately: 1
+      destroyDelaySeconds: 0.8
+      sound:
+        delaySeconds: 0
+        audioClip: {fileID: 0}
+        volume: 1
+        isLoop: 0
+    motions:
+    - condition: 0
+      animatorState: Idle
+      crossFadeSeconds: 0.05
+      restartWhenEntered: 1
+    - condition: 8
+      animatorState: Hit
+      crossFadeSeconds: 0.05
+      restartWhenEntered: 1
+    - condition: 9
+      animatorState: Dead
+      crossFadeSeconds: 0.05
+      restartWhenEntered: 1
+    - condition: 3
+      animatorState: Enemy_Rule_02_FollowDamageSource
+      crossFadeSeconds: 0.05
+      restartWhenEntered: 1
+    - condition: 5
+      animatorState: Enemy_Rule_03_Attack_AttackPrepare
+      crossFadeSeconds: 0.05
+      restartWhenEntered: 1
+    - condition: 6
+      animatorState: Enemy_Rule_03_Attack_Attack
+      crossFadeSeconds: 0.05
+      restartWhenEntered: 0
+    - condition: 7
+      animatorState: Enemy_Rule_03_Attack_AttackRecover
+      crossFadeSeconds: 0.05
+      restartWhenEntered: 0
+    - condition: 4
+      animatorState: Enemy_Rule_04_SearchLastSeenThenReturn
+      crossFadeSeconds: 0.05
+      restartWhenEntered: 1
+    - condition: 1
+      animatorState: Enemy_Rule_06_Patrol
+      crossFadeSeconds: 0.05
+      restartWhenEntered: 1
+    sceneSpawns: []
+    ai:
+      useLegacyTuning: 0
+      rules:
+      - label: "HP 0 \uB3C4\uB2EC"
+        enabled: 1
+        when: 18
+        action: 0
+        condition:
+          detectionShape: 0
+          distance: 1.2
+          frontDistance: 5
+          rearDistance: 1.5
+          verticalRange: 2
+          healthRatio: 0.3
+          healthValue: 0
+          intervalSeconds: {x: 1, y: 2}
+          chance: 0.5
+          requireLineOfSight: 0
+          targetMask:
+            serializedVersion: 2
+            m_Bits: 4294967295
+          sightBlockingMask:
+            serializedVersion: 2
+            m_Bits: 4294967295
+        settings:
+          durationSeconds: {x: 0.8, y: 1.8}
+          moveSeconds: {x: 1.5, y: 3}
+          speedMultiplier: 1
+          distance: 1.2
+          turnChance: 0.35
+          patrolPattern: 0
+          followPattern: 0
+          minimumFollowSeconds: 1
+          memorySeconds: 3
+          maxDistanceFromSpawn: 8
+          giveUpTargetDistance: 7
+          attackPattern: 0
+          damage: 2
+          attackRange: 1.2
+          prepareSeconds: 0.5
+          activeSeconds: 0.15
+          recoverySeconds: 0.7
+          cooldownSeconds: 0.8
+          hitboxHeight: 1.2
+          targetInvulnerabilitySeconds: 1
+          knockback: 0.2
+          projectileSpeed: 6
+          projectileLifetime: 2.5
+          dashSpeedMultiplier: 3
+          jumpForce: 5
+          teleportDistance: 1
+          teleportCooldown: 2.5
+          allyAlertRadius: 4
+          groundMovement: 1
+          smallStepHeight: 0.35
+          obstacleProbeDistance: 0.18
+          cliffProbeDistance: 0.6
+          groundMask:
+            serializedVersion: 2
+            m_Bits: 32768
+          obstacleResponse: 1
+          cliffResponse: 1
+          motion: 0
+        effect: 20
+        effectSettings:
+          primaryColor: {r: 1, g: 0.32, b: 0.12, a: 1}
+          secondaryColor: {r: 1, g: 0.92, b: 0.35, a: 1}
+          scale: 1
+          duration: 0.55
+          amount: 10
+        conditionSound:
+          delaySeconds: 0
+          audioClip: {fileID: 0}
+          volume: 1
+          isLoop: 0
+        actionSound:
+          delaySeconds: 0
+          audioClip: {fileID: 0}
+          volume: 1
+          isLoop: 0
+      - label: "\uD53C\uACA9\uD588\uC744 \uB54C"
+        enabled: 1
+        when: 10
+        action: 7
+        condition:
+          detectionShape: 0
+          distance: 1.2
+          frontDistance: 5
+          rearDistance: 1.5
+          verticalRange: 2
+          healthRatio: 0.3
+          healthValue: 0
+          intervalSeconds: {x: 1, y: 2}
+          chance: 0.5
+          requireLineOfSight: 0
+          targetMask:
+            serializedVersion: 2
+            m_Bits: 4294967295
+          sightBlockingMask:
+            serializedVersion: 2
+            m_Bits: 4294967295
+        settings:
+          durationSeconds: {x: 0.8, y: 1.8}
+          moveSeconds: {x: 1.5, y: 3}
+          speedMultiplier: 1.4
+          distance: 1.2
+          turnChance: 0.35
+          patrolPattern: 0
+          followPattern: 0
+          minimumFollowSeconds: 1
+          memorySeconds: 3
+          maxDistanceFromSpawn: 8
+          giveUpTargetDistance: 7
+          attackPattern: 0
+          damage: 2
+          attackRange: 1.2
+          prepareSeconds: 0.5
+          activeSeconds: 0.15
+          recoverySeconds: 0.7
+          cooldownSeconds: 0.8
+          hitboxHeight: 1.2
+          targetInvulnerabilitySeconds: 1
+          knockback: 0.2
+          projectileSpeed: 6
+          projectileLifetime: 2.5
+          dashSpeedMultiplier: 3
+          jumpForce: 5
+          teleportDistance: 1
+          teleportCooldown: 2.5
+          allyAlertRadius: 4
+          groundMovement: 1
+          smallStepHeight: 0.35
+          obstacleProbeDistance: 0.18
+          cliffProbeDistance: 0.6
+          groundMask:
+            serializedVersion: 2
+            m_Bits: 32768
+          obstacleResponse: 4
+          cliffResponse: 4
+          motion: 0
+        effect: 15
+        effectSettings:
+          primaryColor: {r: 1, g: 0.32, b: 0.12, a: 1}
+          secondaryColor: {r: 1, g: 0.92, b: 0.35, a: 1}
+          scale: 1
+          duration: 0.55
+          amount: 10
+        conditionSound:
+          delaySeconds: 0
+          audioClip: {fileID: 0}
+          volume: 1
+          isLoop: 0
+        actionSound:
+          delaySeconds: 0
+          audioClip: {fileID: 0}
+          volume: 1
+          isLoop: 0
+      - label: "\uACF5\uACA9 \uAC70\uB9AC \uC548\uC77C \uB54C"
+        enabled: 1
+        when: 9
+        action: 18
+        condition:
+          detectionShape: 0
+          distance: 5.6
+          frontDistance: 5
+          rearDistance: 1.5
+          verticalRange: 2
+          healthRatio: 0.3
+          healthValue: 0
+          intervalSeconds: {x: 1, y: 2}
+          chance: 0.5
+          requireLineOfSight: 0
+          targetMask:
+            serializedVersion: 2
+            m_Bits: 4294967295
+          sightBlockingMask:
+            serializedVersion: 2
+            m_Bits: 4294967295
+        settings:
+          durationSeconds: {x: 0.8, y: 1.8}
+          moveSeconds: {x: 1.5, y: 3}
+          speedMultiplier: 1
+          distance: 1.2
+          turnChance: 0.35
+          patrolPattern: 0
+          followPattern: 0
+          minimumFollowSeconds: 1
+          memorySeconds: 3
+          maxDistanceFromSpawn: 8
+          giveUpTargetDistance: 7
+          attackPattern: 5
+          damage: 2
+          attackRange: 5.6
+          prepareSeconds: 0.6
+          activeSeconds: 0.15
+          recoverySeconds: 0.75
+          cooldownSeconds: 1.2
+          hitboxHeight: 2.5
+          targetInvulnerabilitySeconds: 1
+          knockback: 0.2
+          projectileSpeed: 5.8
+          projectileLifetime: 2.5
+          dashSpeedMultiplier: 3
+          jumpForce: 5
+          teleportDistance: 1
+          teleportCooldown: 2.5
+          allyAlertRadius: 4
+          groundMovement: 1
+          smallStepHeight: 0.35
+          obstacleProbeDistance: 0.18
+          cliffProbeDistance: 0.6
+          groundMask:
+            serializedVersion: 2
+            m_Bits: 32768
+          obstacleResponse: 1
+          cliffResponse: 1
+          motion: 0
+        effect: 8
+        effectSettings:
+          primaryColor: {r: 1, g: 0.32, b: 0.12, a: 1}
+          secondaryColor: {r: 1, g: 0.92, b: 0.35, a: 1}
+          scale: 1
+          duration: 0.55
+          amount: 10
+        conditionSound:
+          delaySeconds: 0
+          audioClip: {fileID: 0}
+          volume: 1
+          isLoop: 0
+        actionSound:
+          delaySeconds: 0
+          audioClip: {fileID: 0}
+          volume: 1
+          isLoop: 0
+      - label: "\uD50C\uB808\uC774\uC5B4\uB97C \uB193\uCCE4\uC744 \uB54C"
+        enabled: 1
+        when: 6
+        action: 8
+        condition:
+          detectionShape: 0
+          distance: 1.2
+          frontDistance: 5
+          rearDistance: 1.5
+          verticalRange: 2
+          healthRatio: 0.3
+          healthValue: 0
+          intervalSeconds: {x: 1, y: 2}
+          chance: 0.5
+          requireLineOfSight: 0
+          targetMask:
+            serializedVersion: 2
+            m_Bits: 4294967295
+          sightBlockingMask:
+            serializedVersion: 2
+            m_Bits: 4294967295
+        settings:
+          durationSeconds: {x: 3, y: 3}
+          moveSeconds: {x: 1.5, y: 3}
+          speedMultiplier: 1.4
+          distance: 1.2
+          turnChance: 0.35
+          patrolPattern: 0
+          followPattern: 0
+          minimumFollowSeconds: 1
+          memorySeconds: 3
+          maxDistanceFromSpawn: 8
+          giveUpTargetDistance: 7
+          attackPattern: 0
+          damage: 2
+          attackRange: 1.2
+          prepareSeconds: 0.5
+          activeSeconds: 0.15
+          recoverySeconds: 0.7
+          cooldownSeconds: 0.8
+          hitboxHeight: 1.2
+          targetInvulnerabilitySeconds: 1
+          knockback: 0.2
+          projectileSpeed: 6
+          projectileLifetime: 2.5
+          dashSpeedMultiplier: 3
+          jumpForce: 5
+          teleportDistance: 1
+          teleportCooldown: 2.5
+          allyAlertRadius: 4
+          groundMovement: 1
+          smallStepHeight: 0.35
+          obstacleProbeDistance: 0.18
+          cliffProbeDistance: 0.6
+          groundMask:
+            serializedVersion: 2
+            m_Bits: 32768
+          obstacleResponse: 1
+          cliffResponse: 4
+          motion: 0
+        effect: 2
+        effectSettings:
+          primaryColor: {r: 1, g: 0.32, b: 0.12, a: 1}
+          secondaryColor: {r: 1, g: 0.92, b: 0.35, a: 1}
+          scale: 1
+          duration: 0.55
+          amount: 10
+        conditionSound:
+          delaySeconds: 0
+          audioClip: {fileID: 0}
+          volume: 1
+          isLoop: 0
+        actionSound:
+          delaySeconds: 0
+          audioClip: {fileID: 0}
+          volume: 1
+          isLoop: 0
+      - label: "\uD50C\uB808\uC774\uC5B4\uB97C \uAC10\uC9C0\uD588\uC744 \uB54C"
+        enabled: 1
+        when: 4
+        action: 6
+        condition:
+          detectionShape: 0
+          distance: 1.2
+          frontDistance: 8
+          rearDistance: 5
+          verticalRange: 3.4
+          healthRatio: 0.3
+          healthValue: 0
+          intervalSeconds: {x: 1, y: 2}
+          chance: 0.5
+          requireLineOfSight: 0
+          targetMask:
+            serializedVersion: 2
+            m_Bits: 4294967295
+          sightBlockingMask:
+            serializedVersion: 2
+            m_Bits: 4294967295
+        settings:
+          durationSeconds: {x: 0.8, y: 1.8}
+          moveSeconds: {x: 1.5, y: 3}
+          speedMultiplier: 1.4
+          distance: 1.2
+          turnChance: 0.35
+          patrolPattern: 0
+          followPattern: 4
+          minimumFollowSeconds: 1
+          memorySeconds: 3
+          maxDistanceFromSpawn: 8
+          giveUpTargetDistance: 7
+          attackPattern: 0
+          damage: 2
+          attackRange: 1.2
+          prepareSeconds: 0.5
+          activeSeconds: 0.15
+          recoverySeconds: 0.7
+          cooldownSeconds: 0.8
+          hitboxHeight: 1.2
+          targetInvulnerabilitySeconds: 1
+          knockback: 0.2
+          projectileSpeed: 6
+          projectileLifetime: 2.5
+          dashSpeedMultiplier: 3
+          jumpForce: 5
+          teleportDistance: 1
+          teleportCooldown: 2.5
+          allyAlertRadius: 4
+          groundMovement: 1
+          smallStepHeight: 0.35
+          obstacleProbeDistance: 0.18
+          cliffProbeDistance: 0.6
+          groundMask:
+            serializedVersion: 2
+            m_Bits: 32768
+          obstacleResponse: 4
+          cliffResponse: 4
+          motion: 0
+        effect: 1
+        effectSettings:
+          primaryColor: {r: 1, g: 0.32, b: 0.12, a: 1}
+          secondaryColor: {r: 1, g: 0.92, b: 0.35, a: 1}
+          scale: 1
+          duration: 0.55
+          amount: 10
+        conditionSound:
+          delaySeconds: 0
+          audioClip: {fileID: 0}
+          volume: 1
+          isLoop: 0
+        actionSound:
+          delaySeconds: 0
+          audioClip: {fileID: 0}
+          volume: 1
+          isLoop: 0
+      - label: "\uD0C0\uAC9F\uC774 \uC5C6\uC744 \uB54C"
+        enabled: 1
+        when: 2
+        action: 3
+        condition:
+          detectionShape: 0
+          distance: 1.2
+          frontDistance: 5
+          rearDistance: 1.5
+          verticalRange: 2
+          healthRatio: 0.3
+          healthValue: 0
+          intervalSeconds: {x: 1, y: 2}
+          chance: 0.5
+          requireLineOfSight: 0
+          targetMask:
+            serializedVersion: 2
+            m_Bits: 4294967295
+          sightBlockingMask:
+            serializedVersion: 2
+            m_Bits: 4294967295
+        settings:
+          durationSeconds: {x: 0.8, y: 1.8}
+          moveSeconds: {x: 1.5, y: 3}
+          speedMultiplier: 1
+          distance: 1.2
+          turnChance: 0.35
+          patrolPattern: 0
+          followPattern: 0
+          minimumFollowSeconds: 1
+          memorySeconds: 3
+          maxDistanceFromSpawn: 8
+          giveUpTargetDistance: 7
+          attackPattern: 0
+          damage: 2
+          attackRange: 1.2
+          prepareSeconds: 0.5
+          activeSeconds: 0.15
+          recoverySeconds: 0.7
+          cooldownSeconds: 0.8
+          hitboxHeight: 1.2
+          targetInvulnerabilitySeconds: 1
+          knockback: 0.2
+          projectileSpeed: 6
+          projectileLifetime: 2.5
+          dashSpeedMultiplier: 3
+          jumpForce: 5
+          teleportDistance: 1
+          teleportCooldown: 2.5
+          allyAlertRadius: 4
+          groundMovement: 1
+          smallStepHeight: 0.35
+          obstacleProbeDistance: 0.18
+          cliffProbeDistance: 0.6
+          groundMask:
+            serializedVersion: 2
+            m_Bits: 32768
+          obstacleResponse: 1
+          cliffResponse: 1
+          motion: 0
+        effect: 0
+        effectSettings:
+          primaryColor: {r: 1, g: 0.32, b: 0.12, a: 1}
+          secondaryColor: {r: 1, g: 0.92, b: 0.35, a: 1}
+          scale: 1
+          duration: 0.55
+          amount: 10
+        conditionSound:
+          delaySeconds: 0
+          audioClip: {fileID: 0}
+          volume: 1
+          isLoop: 0
+        actionSound:
+          delaySeconds: 0
+          audioClip: {fileID: 0}
+          volume: 1
+          isLoop: 0
+    player:
+      moveLeftKey: 15
+      moveRightKey: 18
+      runKey: 51
+      runSpeedMultiplier: 1.5
+      jumpKey: 1
+      jumpForce: 7
+      groundCheckRadius: 0.12
+      groundMask:
+        serializedVersion: 2
+        m_Bits: 4294967295
+      allowMovementDuringAttack: 0
+      attacks:
+      - displayName: Attack 1
+        key: 24
+        damage: 1
+        inputDelaySeconds: 0.1
+        activeSeconds: 0.15
+        recoverySeconds: 0.25
+        cooldownSeconds: 0.4
+        range: 1.2
+        hitboxHeight: 1.2
+        knockback: 0.2
+        targetInvulnerabilitySeconds: 0.1
+        comboSteps: 1
+        comboInputWindowSeconds: 0.35
+        comboResetSeconds: 0.8
+        sound:
+          delaySeconds: 0
+          audioClip: {fileID: 0}
+          volume: 1
+          isLoop: 0
+        pattern: 0
+        effectPrefab: {fileID: 0}
+        effectOffset: {x: 0, y: 0}
+        projectileSpeed: 10
+        projectileLifetime: 2
+        projectileRadius: 0.15
+        projectileGravity: 0
+        dashSpeed: 15
+        obstacleMask:
+          serializedVersion: 2
+          m_Bits: 4294967295
+        animationSpeed: 1
+      walkSound:
+        delaySeconds: 0
+        audioClip: {fileID: 0}
+        volume: 1
+        isLoop: 1
+      runSound:
+        delaySeconds: 0
+        audioClip: {fileID: 0}
+        volume: 1
+        isLoop: 1
+      jumpSound:
+        delaySeconds: 0
+        audioClip: {fileID: 0}
+        volume: 1
+        isLoop: 0
+  generatedPrefab: {fileID: 2136854843110271072, guid: 5839b54f7c3d4764591d0601db16a46f, type: 3}

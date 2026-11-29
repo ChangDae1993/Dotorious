@@ -72,7 +72,7 @@ namespace JYW.Game.ObjectMaker.Editor
             {
                 definitionPath = AssetDatabase.GenerateUniqueAssetPath(
                     ObjectMakerPaths.GeneratedDefinitions + "/" + safeName + ".asset");
-                definition = ScriptableObject.CreateInstance<ObjectDefinitionSO>();
+                definition = ObjectDefinitionSO.CreateFor(data.kind);
                 definition.ReplaceData(data);
                 AssetDatabase.CreateAsset(definition, definitionPath);
             }

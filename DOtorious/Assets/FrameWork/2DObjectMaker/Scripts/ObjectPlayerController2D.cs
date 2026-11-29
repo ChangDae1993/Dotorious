@@ -38,6 +38,8 @@ namespace JYW.Game.ObjectMaker
         private bool runInput;
         private bool grounded;
         private bool wasGrounded;
+        private bool jumpAscending;
+        private readonly RaycastHit2D[] floorHits = new RaycastHit2D[32];
         private AttackPhase attackPhase;
         private int attackIndex = -1;
         private int comboStep = -1;
@@ -53,6 +55,7 @@ namespace JYW.Game.ObjectMaker
         private readonly RaycastHit2D[] dashObstacles = new RaycastHit2D[32];
 
         public bool IsGrounded => grounded;
+        public RaycastHit2D GroundHit { get; private set; }
         public bool IsAttacking => attackPhase != AttackPhase.None;
         public int CurrentAttackIndex => attackIndex;
         public int CurrentComboStep => comboStep;
@@ -109,6 +112,11 @@ namespace JYW.Game.ObjectMaker
 
         private void Update()
         {
+            if (!actor || actor.ManagedWorld == null) Tick();
+        }
+
+        internal void Tick()
+        {
             if (actor == null || actor.IsDead || Settings == null || Time.timeScale <= 0f)
                 return;
 
@@ -122,7 +130,13 @@ namespace JYW.Game.ObjectMaker
 
         private void FixedUpdate()
         {
+            if (!actor || actor.ManagedWorld == null) PhysicsTick();
+        }
+
+        internal void PhysicsTick()
+        {
             ApplyHorizontalMovement();
+            FollowGround();
             if (IsAttacking && Settings.attacks[attackIndex].pattern == ObjectPlayerAttackPattern.Dash && attackPhase == AttackPhase.Active)
                 TickSkill(Settings.attacks[attackIndex]);
         }
@@ -175,12 +189,15 @@ namespace JYW.Game.ObjectMaker
 
             body.linearVelocity = new Vector2(body.linearVelocity.x, 0f);
             body.AddForce(Vector2.up * Settings.jumpForce, ForceMode2D.Impulse);
+            jumpAscending = true;
             grounded = false;
+            GroundHit = default;
             wasGrounded = false;
             actor.SetLocomotionAnimation(Mathf.Abs(body.linearVelocity.x), false);
             actor.SetAnimatorTrigger(ObjectAnimatorGraph2D.JumpParameter);
             StopLocomotionSound();
             audioController?.PlayOneShot(Settings.jumpSound);
+            actor.ManagedWorld?.Jump(actor);
             return true;
         }
 
@@ -221,24 +238,14 @@ namespace JYW.Game.ObjectMaker
         public bool RefreshGrounded()
         {
             wasGrounded = grounded;
-            grounded = false;
-            if (groundProbe == null || Settings == null)
-                return false;
-
-            Vector2 groundCheckPosition = ResolveGroundCheckPosition();
-            Collider2D[] contacts = Physics2D.OverlapCircleAll(
-                groundCheckPosition,
-                Settings.groundCheckRadius,
-                Settings.groundMask.value);
-            for (int i = 0; i < contacts.Length; i++)
-            {
-                Collider2D candidate = contacts[i];
-                if (candidate == null || candidate == bodyCollider ||
-                    candidate.transform == transform || candidate.transform.IsChildOf(transform))
-                    continue;
-                grounded = true;
-                break;
-            }
+            if (body && body.linearVelocity.y <= 0f) jumpAscending = false;
+            float reach = Settings != null ? ContactTolerance : 0f;
+            if (wasGrounded && body && Settings != null)
+                reach = Mathf.Max(reach, StepReach(body.linearVelocity.x * Time.fixedDeltaTime));
+            RaycastHit2D contact = default;
+            grounded = groundProbe && Settings != null && !jumpAscending &&
+                TryFloor(LowestSolidCollider(), 0f, reach, out _, out contact);
+            GroundHit = contact;
 
             if (actor != null)
             {
@@ -250,17 +257,16 @@ namespace JYW.Game.ObjectMaker
             return grounded;
         }
 
-        private Vector2 ResolveGroundCheckPosition()
-        {
-            Vector2 position = groundProbe != null
-                ? groundProbe.position
-                : (Vector2)transform.position;
-            if (body == null)
-                return position;
+        private float ContactTolerance => Mathf.Max(Physics2D.defaultContactOffset, Settings.groundCheckRadius * .25f);
+        private float StepReach(float dx) => Mathf.Min(Settings.groundSnapDistance,
+            ContactTolerance + Mathf.Abs(dx) * Mathf.Tan(Settings.maxGroundAngle * Mathf.Deg2Rad));
 
+        private Collider2D LowestSolidCollider()
+        {
+            if (!body) return null;
             attachedColliders.Clear();
             body.GetAttachedColliders(attachedColliders, false);
-            float lowestColliderBottom = float.PositiveInfinity;
+            Collider2D lowest = null;
             for (int i = 0; i < attachedColliders.Count; i++)
             {
                 Collider2D candidate = attachedColliders[i];
@@ -270,12 +276,76 @@ namespace JYW.Game.ObjectMaker
                 Bounds bounds = candidate.bounds;
                 if (bounds.size.sqrMagnitude <= Mathf.Epsilon)
                     continue;
-                lowestColliderBottom = Mathf.Min(lowestColliderBottom, bounds.min.y);
+                if (!lowest || bounds.min.y < lowest.bounds.min.y) lowest = candidate;
+            }
+            return lowest;
+        }
+
+        private bool TryFloor(Collider2D foot, float dx, float reach, out float gap, out RaycastHit2D contact)
+        {
+            contact = default;
+            gap = 0f;
+            if (!foot) return false;
+            var bounds = foot.bounds;
+            float lift = Mathf.Max(Settings.groundCheckRadius, reach + .06f);
+            var origin = new Vector2(bounds.center.x + dx, bounds.min.y + lift);
+            var filter = new ContactFilter2D { useTriggers = false };
+            filter.SetLayerMask(Settings.groundMask);
+            int count;
+            if (foot is CircleCollider2D || (foot is CapsuleCollider2D capsule && capsule.direction == CapsuleDirection2D.Vertical))
+            {
+                float radius = Mathf.Min(bounds.extents.x, bounds.extents.y);
+                count = Physics2D.CircleCast(origin + Vector2.up * radius, radius, Vector2.down, filter, floorHits, lift + reach);
+            }
+            else
+            {
+                var size = new Vector2(Mathf.Max(.01f, bounds.size.x - .01f), .02f);
+                count = Physics2D.BoxCast(origin + Vector2.up * .01f, size, 0, Vector2.down, filter, floorHits, lift + reach);
             }
 
-            if (!float.IsPositiveInfinity(lowestColliderBottom))
-                position.y = Mathf.Min(position.y, lowestColliderBottom);
-            return position;
+            float minNormal = Mathf.Cos(Settings.maxGroundAngle * Mathf.Deg2Rad);
+            float penetration = ContactTolerance + Mathf.Abs(dx) * Mathf.Tan(Settings.maxGroundAngle * Mathf.Deg2Rad);
+            for (int i = 0; i < count; i++)
+            {
+                var hit = floorHits[i];
+                var surface = hit.collider;
+                float separation = hit.distance - lift;
+                if (!surface || surface.attachedRigidbody == body || hit.distance <= 0f ||
+                    hit.normal.y < minNormal || separation < -penetration || Physics2D.GetIgnoreCollision(foot, surface)) continue;
+                if (surface.usedByEffector && surface.TryGetComponent<PlatformEffector2D>(out var platform) && platform.useOneWay)
+                {
+                    Vector2 up = Quaternion.AngleAxis(platform.rotationalOffset, Vector3.forward) * platform.transform.up;
+                    if (Vector2.Angle(up, hit.normal) > platform.surfaceArc * .5f) continue;
+                }
+                gap = separation;
+                contact = hit;
+                return true;
+            }
+            return false;
+        }
+
+        private void FollowGround()
+        {
+            if (!body || !actor || !groundProbe || Settings == null || !body.simulated || actor.IsDead) return;
+            var velocity = body.linearVelocity;
+            if (actor.Definition is PlayerSO)
+                body.gravityScale = Settings.gravityScale * (velocity.y < -.01f && !grounded ? Settings.fallGravityMultiplier : 1f);
+            if (jumpAscending || !grounded || Settings.groundSnapDistance <= 0f) return;
+            if (Mathf.Abs(velocity.x) < .01f && velocity.y <= .01f) return;
+            var foot = LowestSolidCollider();
+            float dx = velocity.x * Time.fixedDeltaTime;
+            float reach = StepReach(dx);
+            if (!TryFloor(foot, dx, reach, out float gap, out _)) return;
+            // Follow the same foot shape one physics step ahead, including the small risers in painted maps.
+            velocity.y = (Physics2D.defaultContactOffset - gap) / Time.fixedDeltaTime;
+            body.linearVelocity = velocity;
+        }
+
+        private Vector2 ResolveGroundCheckPosition()
+        {
+            var foot = LowestSolidCollider();
+            return foot ? new Vector2(foot.bounds.center.x, foot.bounds.min.y) :
+                (Vector2)(groundProbe ? groundProbe.position : transform.position);
         }
 
         private void ReadKeyboardInput()
@@ -437,7 +507,9 @@ namespace JYW.Game.ObjectMaker
                     scale.x *= attack.range / Mathf.Max(0.01f, renderer.sprite.bounds.size.x * Mathf.Abs(scale.x));
             }
             skillVisual.transform.localScale = scale;
-            skillVisual.GetComponent<ObjectSkillVisual2D>()?.Play(attack.activeSeconds);
+            var visual = skillVisual.GetComponent<ObjectSkillVisual2D>();
+            actor.ManagedWorld?.Track(visual);
+            visual?.Play(attack.activeSeconds);
         }
 
         private void TickSkill(ObjectPlayerAttack attack, bool ending = false)

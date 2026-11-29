@@ -63,16 +63,16 @@ namespace Dotorious.StoryIntro.Editor
             Begin("SB002_HomeEntry", 2.5f, 2f, Flags(NewGame),
                 Objects(enable: new[] { "IntroNewGameHighlight" }),
                 Pause(.16f), Fade("IntroOtherMenu", .35f), Fade("IntroLogo", .42f),
-                Objects(disable: new[] { "IntroTitle" }), MoveCamera(),
+                Objects(disable: new[] { "IntroTitle", "IntroForestTitleBackdrop" }), MoveCamera(),
                 Objects(enable: new[] { "IntroDotVisual" }), Pause(.6f),
                 Bubble(Actor, ("물이 다 떨어졌네……", 1.35f), ("우물지기한테 다녀와야겠어.", 1.65f)),
                 Objects(enable: new[] { "IntroMovePrompt" }), Follow(true), Controls(true),
                 WaitFor(ActualMove), Objects(disable: new[] { "IntroMovePrompt" }), Set(TracksReady));
 
             Begin("SB003_Tracks", 13f, 1.6f, Flags(TracksReady),
-                Objects(enable: new[] { "IntroFirstTrackContrast" }), Set(TracksSeen));
+                TracksArrival(), Set(TracksSeen));
 
-            Begin("SB003_ResidentArrival", 24f, 1.3f, Flags(TracksSeen),
+            Begin("SB003_ResidentArrival", 25.825f, 4.95f, Flags(TracksSeen),
                 Controls(false), Objects(enable: new[] { Resident }),
                 Move(Resident, new Vector3(26, 0, 0), .48f),
                 Objects(enable: new[] { "IntroResidentPrompt" }), Controls(true, interact: true), Set(ResidentReady));
@@ -99,13 +99,13 @@ namespace Dotorious.StoryIntro.Editor
             Begin("SB004_DamagedForest", 33f, 2f, Flags(DashComplete),
                 Objects(enable: new[] { Forest }), Set(ForestSeen));
 
-            Begin("SB004_Outskirts", 47f, 2f, Flags(ForestSeen),
-                Objects(enable: new[] { "IntroOutskirtsCue" }, disable: new[] { Forest }), Set(OutskirtsSeen));
+            Begin("SB004_Outskirts", 62.25f, 32.5f, Flags(ForestSeen),
+                RuinsArrival(), Set(OutskirtsSeen));
 
-            Begin("SB004_WellApproach", 62f, 2f, Flags(OutskirtsSeen),
+            Begin("SB004_WellApproach", 69.75f, 17.5f, Flags(OutskirtsSeen),
                 Objects(enable: new[] { Well }, disable: new[] { "IntroOutskirtsCue" }), Set(ApproachSeen));
 
-            Begin("SB004_Discovery", 69f, 1.35f, Flags(ApproachSeen),
+            Begin("SB004_Discovery", 73.4125f, 10.174999999999997f, Flags(ApproachSeen),
                 Controls(false), Follow(false), Objects(enable: new[] { Keeper }, disable: new[] { Well }),
                 Pause(.7f), Follow(true), Controls(true, interact: true),
                 Objects(enable: new[] { "IntroKeeperPrompt" }), Set(KeeperReady));
@@ -128,14 +128,60 @@ namespace Dotorious.StoryIntro.Editor
                     disable: new[] { "IntroOutboundTrail", "IntroFirstTrackContrast" }),
                 Controls(true, dash: true), Set(ReturnReady));
 
-            Begin("SB006_HomeReturn", 2.5f, 1.35f, Flags(ReturnReady),
+            Begin("SB006_HomeReturn", 23.4f, 1.35f, Flags(ReturnReady),
                 Controls(false), Follow(false),
-                Objects(enable: new[] { "IntroDamagedHouse", "IntroHomeMachineTracks" },
-                    disable: new[] { "IntroReturnObjective", "IntroNormalHouse" }),
-                Pause(.85f), Objects(enable: new[] { "IntroMachine" }),
-                Pause(.32f), Rotate("IntroMachine"), Pause(.53f), Set(Handoff));
+                BoardCamera(Objects(enable: new[] { "IntroDamagedHouse", "IntroHomeMachineTracks" },
+                    disable: new[] { "IntroReturnObjective", "IntroNormalHouse" }), 2.5f, .72f),
+                Pause(.85f), BoardCamera(Objects(enable: new[] { "IntroMachine" }),21.7f,.85f),
+                Pause(.32f), Rotate("IntroMachine"), Pause(.53f), Set(Handoff), Pause(.85f),
+                new EventStep { Flags = new EventStepFlags { IsScenes = true },
+                    Scenes = new ScenesGroupData { IsSceneChange = true, SceneChange = new SceneData { Scene = "AcornCampaign" } } });
 
             AssetDatabase.SaveAssets();
+        }
+
+        private static EventStep BoardCamera(EventStep step, float x, float duration)
+        {
+            step.Flags.IsTransforms = true;
+            step.Transforms = Move(Camera, new Vector3(x,2.7f,-10),duration).Transforms;
+            return step;
+        }
+
+        private static EventStep TracksArrival()
+        {
+            var step = Objects(enable: new[] { "IntroFirstTrackContrast" });
+            step.Flags.IsSpeeches = true;
+            step.Speeches = Bubble(Actor, ("좀 더 서둘러 보자.", 1.25f)).Speeches;
+            return step;
+        }
+
+        private static EventStep RuinsArrival()
+        {
+            var step = Objects(enable: new[] { "IntroOutskirtsCue" }, disable: new[] { Forest });
+            var line = Bubble(Actor, ("이게 다 무슨 일이지……?", 1.5f));
+            step.Flags.IsSpeeches = true;
+            step.Speeches = line.Speeches;
+            return step;
+        }
+
+        internal static void PatchBoardCues()
+        {
+            void Apply(string name, EventStep cue)
+            {
+                var asset = AssetDatabase.LoadAssetAtPath<EventSO>(EventPath + "/" + name + ".asset");
+                var first = asset.ConditionSteps[0];
+                first.Flags.IsSpeeches = true;
+                first.Speeches.IsSpeechBubble = true;
+                first.Speeches.SpeechBubble = cue.Speeches.SpeechBubble;
+                EditorUtility.SetDirty(asset);
+            }
+            Apply("SB003_Tracks", TracksArrival());
+            Apply("SB004_Outskirts", RuinsArrival());
+            var home = AssetDatabase.LoadAssetAtPath<EventSO>(EventPath + "/SB006_HomeReturn.asset");
+            var cut = home.ConditionSteps[0].EventExe.ConditionSteps[0].EventExe.ConditionSteps[0];
+            BoardCamera(cut, 2.5f, .72f);
+            BoardCamera(cut.EventExe.ConditionSteps[0].EventExe.ConditionSteps[0], 21.7f, .85f);
+            EditorUtility.SetDirty(home);
         }
 
         internal static EventStep Sequence(params EventStep[] phases)
@@ -160,7 +206,7 @@ namespace Dotorious.StoryIntro.Editor
         {
             var condition = Flags(ready, CanInteract);
             condition.Checks |= ConditionChecks.InputKey;
-            condition.InputKeyCode = KeyCode.E;
+            condition.InputKeyCode = KeyCode.Z;
             condition.InputKeyState = InputKeyCheck.PressedThisFrame;
             return condition;
         }
@@ -203,17 +249,18 @@ namespace Dotorious.StoryIntro.Editor
         {
             Flags = new EventStepFlags { IsSpeeches = true },
             Speeches = new SpeechesData { IsPortraitSpeech = true,
-                PortraitSpeech = new PortraitSpeechData { AdvanceMode = PortraitAdvanceMode.Input,
-                    AdvanceKey = KeyCode.Return, IsTyping = false,
+                PortraitSpeech = new PortraitSpeechData { AdvanceMode = PortraitAdvanceMode.Normal,
+                    AdvanceKey = KeyCode.Z, AdvanceKeys = new[] { KeyCode.Z, KeyCode.X }, IsTyping = false,
                     Lines = lines.Select(line => new PortraitSpeechLineData
-                    { SpeakerName = line.speaker, Text = line.text }).ToArray() } }
+                    { SpeakerName = line.speaker, Text = line.text, Duration = .24f,
+                        Portrait = StoryIntroBuilder.DialoguePortrait(line.speaker) }).ToArray() } }
         };
 
         private static EventStep Bubble(string target, params (string text, float duration)[] lines) => new EventStep
         {
             Flags = new EventStepFlags { IsSpeeches = true },
             Speeches = new SpeechesData { IsSpeechBubble = true, SpeechBubble = new SpeechBubbleData
-                { GameObjectName = target, SpeechBubbleTexts = lines.Select(line =>
+                { GameObjectName = target, AdvanceKeys = new[] { KeyCode.Z, KeyCode.X }, SpeechBubbleTexts = lines.Select(line =>
                     new SpeechData { Text = line.text, Duration = line.duration }).ToList() } }
         };
 
@@ -241,17 +288,17 @@ namespace Dotorious.StoryIntro.Editor
             var step = Set(CanInteract, interact);
             step.Flags.IsComponents = true;
             step.Components = Update(
-                Bool(Actor, nameof(AuthorablePlayerInput2D), nameof(AuthorablePlayerInput2D.MoveAllowed), move),
-                Bool(Actor, nameof(AuthorablePlayerInput2D), nameof(AuthorablePlayerInput2D.InteractAllowed), interact),
-                Bool(Actor, nameof(AuthorablePlayerInput2D), nameof(AuthorablePlayerInput2D.DashAllowed), dash),
-                Bool(Actor, nameof(AuthorablePlayerInput2D), nameof(AuthorablePlayerInput2D.AttackAllowed), false));
+                Bool("AllinOneManager", nameof(AllinOneManager), nameof(AllinOneManager.IntroMoveAllowed), move),
+                Bool("AllinOneManager", nameof(AllinOneManager), nameof(AllinOneManager.IntroInteractAllowed), interact),
+                Bool("AllinOneManager", nameof(AllinOneManager), nameof(AllinOneManager.IntroDashAllowed), dash),
+                Bool("AllinOneManager", nameof(AllinOneManager), nameof(AllinOneManager.IntroAttackAllowed), false));
             return step;
         }
 
         private static EventStep Follow(bool enabled) => new EventStep
         {
             Flags = new EventStepFlags { IsComponents = true },
-            Components = Update(Bool(Camera, nameof(AuthorableCameraFollow2D), nameof(AuthorableCameraFollow2D.Follow), enabled))
+            Components = Update(Bool("AllinOneManager", nameof(AllinOneManager), nameof(AllinOneManager.IntroFollow), enabled))
         };
 
         private static ComponentsGroupData Update(params UpdateComponentSubData[] fields) =>

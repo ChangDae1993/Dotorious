@@ -7,6 +7,7 @@ namespace JYW.Game.ObjectMaker
     [DisallowMultipleComponent]
     public sealed class ObjectPlayerProjectile2D : MonoBehaviour
     {
+        internal ManagedObjectWorld ManagedWorld { get; set; }
         private ObjectActor2D source;
         private ObjectPlayerAttack settings;
         private Vector2 velocity;
@@ -27,11 +28,19 @@ namespace JYW.Game.ObjectMaker
             projectile.settings = attack.Clone();
             projectile.velocity = Vector2.right * direction * attack.projectileSpeed;
             projectile.expires = Time.time + attack.projectileLifetime;
-            go.GetComponent<ObjectSkillVisual2D>()?.Play(attack.projectileLifetime, true);
+            var visual = go.GetComponent<ObjectSkillVisual2D>();
+            owner?.ManagedWorld?.Track(visual);
+            visual?.Play(attack.projectileLifetime, true);
+            owner?.ManagedWorld?.Track(owner, projectile);
             return projectile;
         }
 
         private void FixedUpdate()
+        {
+            if (ManagedWorld == null) PhysicsTick();
+        }
+
+        internal void PhysicsTick()
         {
             if (source == null || source.IsDead || Time.time >= expires) { Destroy(gameObject); return; }
             velocity += Physics2D.gravity * settings.projectileGravity * Time.fixedDeltaTime;

@@ -126,19 +126,27 @@ MonoBehaviour:
         isTyping: 0
       HardSpeech:
         HardSpeechKey: 101
+        AdvanceKeys: 
         HardSpeechTexts: []
         IsTyping: 0
       IsPortraitSpeech: 0
       PortraitSpeech:
         AdvanceMode: 1
         AdvanceKey: 101
+        AdvanceKeys: 
         IsTyping: 1
         Lines: []
       IsSpeechBubble: 0
       SpeechBubble:
         GameObjectName: 
         SpeechBubbleTexts: []
+        AdvanceKeys: 
         isTyping: 0
+      IsNormalSpeech: 0
+      NormalSpeech:
+        Lines: []
+        AdvanceKeys: 7a00000078000000
+        IsTyping: 0
     Scenes:
       IsSetActiveScene: 0
       IsSceneChange: 0
@@ -208,36 +216,36 @@ MonoBehaviour:
         DisableColliderObjectNames: []
       UpdateComponent:
         UpdateComponents:
-        - gameObjectName: IntroDot
-          componentName: AuthorablePlayerInput2D
-          propertyName: MoveAllowed
+        - gameObjectName: AllinOneManager
+          componentName: AllinOneManager
+          propertyName: IntroMoveAllowed
           valueType: 2
           intValue: 0
           floatValue: 0
           boolValue: 0
           stringValue: 
           gameObjectValue: {fileID: 0}
-        - gameObjectName: IntroDot
-          componentName: AuthorablePlayerInput2D
-          propertyName: InteractAllowed
+        - gameObjectName: AllinOneManager
+          componentName: AllinOneManager
+          propertyName: IntroInteractAllowed
           valueType: 2
           intValue: 0
           floatValue: 0
           boolValue: 0
           stringValue: 
           gameObjectValue: {fileID: 0}
-        - gameObjectName: IntroDot
-          componentName: AuthorablePlayerInput2D
-          propertyName: DashAllowed
+        - gameObjectName: AllinOneManager
+          componentName: AllinOneManager
+          propertyName: IntroDashAllowed
           valueType: 2
           intValue: 0
           floatValue: 0
           boolValue: 0
           stringValue: 
           gameObjectValue: {fileID: 0}
-        - gameObjectName: IntroDot
-          componentName: AuthorablePlayerInput2D
-          propertyName: AttackAllowed
+        - gameObjectName: AllinOneManager
+          componentName: AllinOneManager
+          propertyName: IntroAttackAllowed
           valueType: 2
           intValue: 0
           floatValue: 0
@@ -307,6 +315,8 @@ MonoBehaviour:
       isCursorVisible: 0
     Choice:
       Candidates: []
+      KeyboardOnly: 0
+      ConfirmKeys: 
     Action:
       ActionName: 
     EventExe:
@@ -314,7 +324,7 @@ MonoBehaviour:
       UseCondition: 0
       Conditions: []
       ConditionSteps:
-      - rid: 3308691399027982383
+      - rid: 1899480651685167151
     JustText:
       Text: 
     Rename:
@@ -339,6 +349,7 @@ MonoBehaviour:
       isTyping: 0
     HardSpeech:
       HardSpeechKey: 101
+      AdvanceKeys: 
       HardSpeechTexts: []
       IsTyping: 0
     MoveObject:
@@ -497,19 +508,27 @@ MonoBehaviour:
         isTyping: 0
       HardSpeech:
         HardSpeechKey: 101
+        AdvanceKeys: 
         HardSpeechTexts: []
         IsTyping: 0
       IsPortraitSpeech: 0
       PortraitSpeech:
         AdvanceMode: 1
         AdvanceKey: 101
+        AdvanceKeys: 
         IsTyping: 1
         Lines: []
       IsSpeechBubble: 0
       SpeechBubble:
         GameObjectName: 
         SpeechBubbleTexts: []
+        AdvanceKeys: 
         isTyping: 0
+      IsNormalSpeech: 0
+      NormalSpeech:
+        Lines: []
+        AdvanceKeys: 7a00000078000000
+        IsTyping: 0
     Scenes:
       IsSetActiveScene: 0
       IsSceneChange: 0
@@ -642,6 +661,8 @@ MonoBehaviour:
       isCursorVisible: 0
     Choice:
       Candidates: []
+      KeyboardOnly: 0
+      ConfirmKeys: 
     Action:
       ActionName: 
     EventExe:
@@ -673,6 +694,7 @@ MonoBehaviour:
       isTyping: 0
     HardSpeech:
       HardSpeechKey: 101
+      AdvanceKeys: 
       HardSpeechTexts: []
       IsTyping: 0
     MoveObject:
@@ -772,7 +794,7 @@ MonoBehaviour:
   references:
     version: 2
     RefIds:
-    - rid: 3308691399027982383
+    - rid: 1899480651685167151
       type: {class: EventSO/EventStep, ns: JYW.Game.EventPlay, asm: JYW.Framework}
       data:
         Flags:
@@ -844,19 +866,27 @@ MonoBehaviour:
             isTyping: 0
           HardSpeech:
             HardSpeechKey: 101
+            AdvanceKeys: 
             HardSpeechTexts: []
             IsTyping: 0
           IsPortraitSpeech: 0
           PortraitSpeech:
             AdvanceMode: 1
             AdvanceKey: 101
+            AdvanceKeys: 
             IsTyping: 1
             Lines: []
           IsSpeechBubble: 0
           SpeechBubble:
             GameObjectName: 
             SpeechBubbleTexts: []
+            AdvanceKeys: 
             isTyping: 0
+          IsNormalSpeech: 0
+          NormalSpeech:
+            Lines: []
+            AdvanceKeys: 7a00000078000000
+            IsTyping: 0
         Scenes:
           IsSetActiveScene: 0
           IsSceneChange: 0
@@ -926,9 +956,9 @@ MonoBehaviour:
             DisableColliderObjectNames: []
           UpdateComponent:
             UpdateComponents:
-            - gameObjectName: IntroCamera
-              componentName: AuthorableCameraFollow2D
-              propertyName: Follow
+            - gameObjectName: AllinOneManager
+              componentName: AllinOneManager
+              propertyName: IntroFollow
               valueType: 2
               intValue: 0
               floatValue: 0
@@ -998,6 +1028,8 @@ MonoBehaviour:
           isCursorVisible: 0
         Choice:
           Candidates: []
+          KeyboardOnly: 0
+          ConfirmKeys: 
         Action:
           ActionName: 
         EventExe:
@@ -1005,7 +1037,7 @@ MonoBehaviour:
           UseCondition: 0
           Conditions: []
           ConditionSteps:
-          - rid: 3308691399027982384
+          - rid: 1899480651685167152
         JustText:
           Text: 
         Rename:
@@ -1030,6 +1062,7 @@ MonoBehaviour:
           isTyping: 0
         HardSpeech:
           HardSpeechKey: 101
+          AdvanceKeys: 
           HardSpeechTexts: []
           IsTyping: 0
         MoveObject:
@@ -1119,7 +1152,7 @@ MonoBehaviour:
             CameraViewTarget: 
             CameraViewState: 0
           Timeout: 0
-    - rid: 3308691399027982384
+    - rid: 1899480651685167152
       type: {class: EventSO/EventStep, ns: JYW.Game.EventPlay, asm: JYW.Framework}
       data:
         Flags:
@@ -1129,7 +1162,7 @@ MonoBehaviour:
           IsScenes: 0
           IsCameras: 0
           IsComponents: 0
-          IsTransforms: 0
+          IsTransforms: 1
           IsWait: 0
           IsLock: 0
           IsSound: 0
@@ -1149,7 +1182,7 @@ MonoBehaviour:
           IsDisableColliderObject: 0
           IsSoftSpeech: 0
           IsHardSpeech: 0
-          IsMoveObject: 0
+          IsMoveObject: 1
           IsRotateObject: 0
           IsSetActiveScene: 0
           IsSceneChange: 0
@@ -1195,19 +1228,27 @@ MonoBehaviour:
             isTyping: 0
           HardSpeech:
             HardSpeechKey: 101
+            AdvanceKeys: 
             HardSpeechTexts: []
             IsTyping: 0
           IsPortraitSpeech: 0
           PortraitSpeech:
             AdvanceMode: 1
             AdvanceKey: 101
+            AdvanceKeys: 
             IsTyping: 1
             Lines: []
           IsSpeechBubble: 0
           SpeechBubble:
             GameObjectName: 
             SpeechBubbleTexts: []
+            AdvanceKeys: 
             isTyping: 0
+          IsNormalSpeech: 0
+          NormalSpeech:
+            Lines: []
+            AdvanceKeys: 7a00000078000000
+            IsTyping: 0
         Scenes:
           IsSetActiveScene: 0
           IsSceneChange: 0
@@ -1302,10 +1343,16 @@ MonoBehaviour:
             Command: 0
             Duration: 0
         Transforms:
-          IsMoveObject: 0
+          IsMoveObject: 1
           IsRotateObject: 0
           MoveObject:
-            MoveObjects: []
+            MoveObjects:
+            - objectName: IntroCamera
+              isRelative: 0
+              targetName: 
+              targetPosition: {x: 2.5, y: 2.7, z: -10}
+              Duration: 0.72
+              movementType: 4
           RotateObject:
             ObjectName: 
             isLookAt: 1
@@ -1340,6 +1387,8 @@ MonoBehaviour:
           isCursorVisible: 0
         Choice:
           Candidates: []
+          KeyboardOnly: 0
+          ConfirmKeys: 
         Action:
           ActionName: 
         EventExe:
@@ -1347,7 +1396,7 @@ MonoBehaviour:
           UseCondition: 0
           Conditions: []
           ConditionSteps:
-          - rid: 3308691399027982385
+          - rid: 1899480651685167153
         JustText:
           Text: 
         Rename:
@@ -1372,6 +1421,7 @@ MonoBehaviour:
           isTyping: 0
         HardSpeech:
           HardSpeechKey: 101
+          AdvanceKeys: 
           HardSpeechTexts: []
           IsTyping: 0
         MoveObject:
@@ -1461,7 +1511,7 @@ MonoBehaviour:
             CameraViewTarget: 
             CameraViewState: 0
           Timeout: 0
-    - rid: 3308691399027982385
+    - rid: 1899480651685167153
       type: {class: EventSO/EventStep, ns: JYW.Game.EventPlay, asm: JYW.Framework}
       data:
         Flags:
@@ -1533,19 +1583,27 @@ MonoBehaviour:
             isTyping: 0
           HardSpeech:
             HardSpeechKey: 101
+            AdvanceKeys: 
             HardSpeechTexts: []
             IsTyping: 0
           IsPortraitSpeech: 0
           PortraitSpeech:
             AdvanceMode: 1
             AdvanceKey: 101
+            AdvanceKeys: 
             IsTyping: 1
             Lines: []
           IsSpeechBubble: 0
           SpeechBubble:
             GameObjectName: 
             SpeechBubbleTexts: []
+            AdvanceKeys: 
             isTyping: 0
+          IsNormalSpeech: 0
+          NormalSpeech:
+            Lines: []
+            AdvanceKeys: 7a00000078000000
+            IsTyping: 0
         Scenes:
           IsSetActiveScene: 0
           IsSceneChange: 0
@@ -1678,6 +1736,8 @@ MonoBehaviour:
           isCursorVisible: 0
         Choice:
           Candidates: []
+          KeyboardOnly: 0
+          ConfirmKeys: 
         Action:
           ActionName: 
         EventExe:
@@ -1685,7 +1745,7 @@ MonoBehaviour:
           UseCondition: 0
           Conditions: []
           ConditionSteps:
-          - rid: 3308691399027982386
+          - rid: 1899480651685167154
         JustText:
           Text: 
         Rename:
@@ -1710,6 +1770,7 @@ MonoBehaviour:
           isTyping: 0
         HardSpeech:
           HardSpeechKey: 101
+          AdvanceKeys: 
           HardSpeechTexts: []
           IsTyping: 0
         MoveObject:
@@ -1799,7 +1860,7 @@ MonoBehaviour:
             CameraViewTarget: 
             CameraViewState: 0
           Timeout: 0
-    - rid: 3308691399027982386
+    - rid: 1899480651685167154
       type: {class: EventSO/EventStep, ns: JYW.Game.EventPlay, asm: JYW.Framework}
       data:
         Flags:
@@ -1809,7 +1870,7 @@ MonoBehaviour:
           IsScenes: 0
           IsCameras: 0
           IsComponents: 0
-          IsTransforms: 0
+          IsTransforms: 1
           IsWait: 0
           IsLock: 0
           IsSound: 0
@@ -1829,7 +1890,7 @@ MonoBehaviour:
           IsDisableColliderObject: 0
           IsSoftSpeech: 0
           IsHardSpeech: 0
-          IsMoveObject: 0
+          IsMoveObject: 1
           IsRotateObject: 0
           IsSetActiveScene: 0
           IsSceneChange: 0
@@ -1872,19 +1933,27 @@ MonoBehaviour:
             isTyping: 0
           HardSpeech:
             HardSpeechKey: 101
+            AdvanceKeys: 
             HardSpeechTexts: []
             IsTyping: 0
           IsPortraitSpeech: 0
           PortraitSpeech:
             AdvanceMode: 1
             AdvanceKey: 101
+            AdvanceKeys: 
             IsTyping: 1
             Lines: []
           IsSpeechBubble: 0
           SpeechBubble:
             GameObjectName: 
             SpeechBubbleTexts: []
+            AdvanceKeys: 
             isTyping: 0
+          IsNormalSpeech: 0
+          NormalSpeech:
+            Lines: []
+            AdvanceKeys: 7a00000078000000
+            IsTyping: 0
         Scenes:
           IsSetActiveScene: 0
           IsSceneChange: 0
@@ -1979,10 +2048,16 @@ MonoBehaviour:
             Command: 0
             Duration: 0
         Transforms:
-          IsMoveObject: 0
+          IsMoveObject: 1
           IsRotateObject: 0
           MoveObject:
-            MoveObjects: []
+            MoveObjects:
+            - objectName: IntroCamera
+              isRelative: 0
+              targetName: 
+              targetPosition: {x: 21.7, y: 2.7, z: -10}
+              Duration: 0.85
+              movementType: 4
           RotateObject:
             ObjectName: 
             isLookAt: 1
@@ -2017,6 +2092,8 @@ MonoBehaviour:
           isCursorVisible: 0
         Choice:
           Candidates: []
+          KeyboardOnly: 0
+          ConfirmKeys: 
         Action:
           ActionName: 
         EventExe:
@@ -2024,7 +2101,7 @@ MonoBehaviour:
           UseCondition: 0
           Conditions: []
           ConditionSteps:
-          - rid: 3308691399027982387
+          - rid: 1899480651685167155
         JustText:
           Text: 
         Rename:
@@ -2049,6 +2126,7 @@ MonoBehaviour:
           isTyping: 0
         HardSpeech:
           HardSpeechKey: 101
+          AdvanceKeys: 
           HardSpeechTexts: []
           IsTyping: 0
         MoveObject:
@@ -2138,7 +2216,7 @@ MonoBehaviour:
             CameraViewTarget: 
             CameraViewState: 0
           Timeout: 0
-    - rid: 3308691399027982387
+    - rid: 1899480651685167155
       type: {class: EventSO/EventStep, ns: JYW.Game.EventPlay, asm: JYW.Framework}
       data:
         Flags:
@@ -2210,19 +2288,27 @@ MonoBehaviour:
             isTyping: 0
           HardSpeech:
             HardSpeechKey: 101
+            AdvanceKeys: 
             HardSpeechTexts: []
             IsTyping: 0
           IsPortraitSpeech: 0
           PortraitSpeech:
             AdvanceMode: 1
             AdvanceKey: 101
+            AdvanceKeys: 
             IsTyping: 1
             Lines: []
           IsSpeechBubble: 0
           SpeechBubble:
             GameObjectName: 
             SpeechBubbleTexts: []
+            AdvanceKeys: 
             isTyping: 0
+          IsNormalSpeech: 0
+          NormalSpeech:
+            Lines: []
+            AdvanceKeys: 7a00000078000000
+            IsTyping: 0
         Scenes:
           IsSetActiveScene: 0
           IsSceneChange: 0
@@ -2355,6 +2441,8 @@ MonoBehaviour:
           isCursorVisible: 0
         Choice:
           Candidates: []
+          KeyboardOnly: 0
+          ConfirmKeys: 
         Action:
           ActionName: 
         EventExe:
@@ -2362,7 +2450,7 @@ MonoBehaviour:
           UseCondition: 0
           Conditions: []
           ConditionSteps:
-          - rid: 3308691399027982388
+          - rid: 1899480651685167156
         JustText:
           Text: 
         Rename:
@@ -2387,6 +2475,7 @@ MonoBehaviour:
           isTyping: 0
         HardSpeech:
           HardSpeechKey: 101
+          AdvanceKeys: 
           HardSpeechTexts: []
           IsTyping: 0
         MoveObject:
@@ -2476,7 +2565,7 @@ MonoBehaviour:
             CameraViewTarget: 
             CameraViewState: 0
           Timeout: 0
-    - rid: 3308691399027982388
+    - rid: 1899480651685167156
       type: {class: EventSO/EventStep, ns: JYW.Game.EventPlay, asm: JYW.Framework}
       data:
         Flags:
@@ -2548,19 +2637,27 @@ MonoBehaviour:
             isTyping: 0
           HardSpeech:
             HardSpeechKey: 101
+            AdvanceKeys: 
             HardSpeechTexts: []
             IsTyping: 0
           IsPortraitSpeech: 0
           PortraitSpeech:
             AdvanceMode: 1
             AdvanceKey: 101
+            AdvanceKeys: 
             IsTyping: 1
             Lines: []
           IsSpeechBubble: 0
           SpeechBubble:
             GameObjectName: 
             SpeechBubbleTexts: []
+            AdvanceKeys: 
             isTyping: 0
+          IsNormalSpeech: 0
+          NormalSpeech:
+            Lines: []
+            AdvanceKeys: 7a00000078000000
+            IsTyping: 0
         Scenes:
           IsSetActiveScene: 0
           IsSceneChange: 0
@@ -2693,6 +2790,8 @@ MonoBehaviour:
           isCursorVisible: 0
         Choice:
           Candidates: []
+          KeyboardOnly: 0
+          ConfirmKeys: 
         Action:
           ActionName: 
         EventExe:
@@ -2700,7 +2799,7 @@ MonoBehaviour:
           UseCondition: 0
           Conditions: []
           ConditionSteps:
-          - rid: 3308691399027982389
+          - rid: 1899480651685167157
         JustText:
           Text: 
         Rename:
@@ -2725,6 +2824,7 @@ MonoBehaviour:
           isTyping: 0
         HardSpeech:
           HardSpeechKey: 101
+          AdvanceKeys: 
           HardSpeechTexts: []
           IsTyping: 0
         MoveObject:
@@ -2814,7 +2914,7 @@ MonoBehaviour:
             CameraViewTarget: 
             CameraViewState: 0
           Timeout: 0
-    - rid: 3308691399027982389
+    - rid: 1899480651685167157
       type: {class: EventSO/EventStep, ns: JYW.Game.EventPlay, asm: JYW.Framework}
       data:
         Flags:
@@ -2886,19 +2986,27 @@ MonoBehaviour:
             isTyping: 0
           HardSpeech:
             HardSpeechKey: 101
+            AdvanceKeys: 
             HardSpeechTexts: []
             IsTyping: 0
           IsPortraitSpeech: 0
           PortraitSpeech:
             AdvanceMode: 1
             AdvanceKey: 101
+            AdvanceKeys: 
             IsTyping: 1
             Lines: []
           IsSpeechBubble: 0
           SpeechBubble:
             GameObjectName: 
             SpeechBubbleTexts: []
+            AdvanceKeys: 
             isTyping: 0
+          IsNormalSpeech: 0
+          NormalSpeech:
+            Lines: []
+            AdvanceKeys: 7a00000078000000
+            IsTyping: 0
         Scenes:
           IsSetActiveScene: 0
           IsSceneChange: 0
@@ -3031,6 +3139,8 @@ MonoBehaviour:
           isCursorVisible: 0
         Choice:
           Candidates: []
+          KeyboardOnly: 0
+          ConfirmKeys: 
         Action:
           ActionName: 
         EventExe:
@@ -3038,7 +3148,7 @@ MonoBehaviour:
           UseCondition: 0
           Conditions: []
           ConditionSteps:
-          - rid: 3308691399027982390
+          - rid: 1899480651685167158
         JustText:
           Text: 
         Rename:
@@ -3063,6 +3173,7 @@ MonoBehaviour:
           isTyping: 0
         HardSpeech:
           HardSpeechKey: 101
+          AdvanceKeys: 
           HardSpeechTexts: []
           IsTyping: 0
         MoveObject:
@@ -3152,7 +3263,7 @@ MonoBehaviour:
             CameraViewTarget: 
             CameraViewState: 0
           Timeout: 0
-    - rid: 3308691399027982390
+    - rid: 1899480651685167158
       type: {class: EventSO/EventStep, ns: JYW.Game.EventPlay, asm: JYW.Framework}
       data:
         Flags:
@@ -3170,7 +3281,7 @@ MonoBehaviour:
           IsCursorVisible: 0
           IsChoice: 0
           IsAction: 0
-          IsEventExe: 0
+          IsEventExe: 1
           IsJustText: 0
           IsRename: 0
           IsSpawnObject: 0
@@ -3233,19 +3344,27 @@ MonoBehaviour:
             isTyping: 0
           HardSpeech:
             HardSpeechKey: 101
+            AdvanceKeys: 
             HardSpeechTexts: []
             IsTyping: 0
           IsPortraitSpeech: 0
           PortraitSpeech:
             AdvanceMode: 1
             AdvanceKey: 101
+            AdvanceKeys: 
             IsTyping: 1
             Lines: []
           IsSpeechBubble: 0
           SpeechBubble:
             GameObjectName: 
             SpeechBubbleTexts: []
+            AdvanceKeys: 
             isTyping: 0
+          IsNormalSpeech: 0
+          NormalSpeech:
+            Lines: []
+            AdvanceKeys: 7a00000078000000
+            IsTyping: 0
         Scenes:
           IsSetActiveScene: 0
           IsSceneChange: 0
@@ -3378,6 +3497,706 @@ MonoBehaviour:
           isCursorVisible: 0
         Choice:
           Candidates: []
+          KeyboardOnly: 0
+          ConfirmKeys: 
+        Action:
+          ActionName: 
+        EventExe:
+          eventSO: {fileID: 0}
+          UseCondition: 0
+          Conditions: []
+          ConditionSteps:
+          - rid: 1899480651685167159
+        JustText:
+          Text: 
+        Rename:
+          ObjectName: 
+          NewName: 
+        SpawnObject:
+          SpawnDatas: []
+        DestroyObject:
+          DestroyObjectNames: []
+        EnableObject:
+          EnableObjectNames: []
+        DisableObject:
+          DisableObjectNames: []
+        EnableComponent:
+          ComponentDatas: []
+        DisableComponent:
+          ComponentDatas: []
+        DisableColliderObject:
+          DisableColliderObjectNames: []
+        SoftSpeech:
+          SoftSpeechTexts: []
+          isTyping: 0
+        HardSpeech:
+          HardSpeechKey: 101
+          AdvanceKeys: 
+          HardSpeechTexts: []
+          IsTyping: 0
+        MoveObject:
+          MoveObjects: []
+        RotateObject:
+          ObjectName: 
+          isLookAt: 1
+          LookAtName: 
+          Duration: 0
+          isLocal: 1
+          isDelta: 1
+          eulerAngles: {x: 0, y: 0, z: 0}
+          isDoor: 0
+          doorEulerOffset: {x: 0, y: 0, z: 0}
+          isRelative: 0
+          TargetName: 
+        SetActiveScene:
+          Scene: 
+        SceneChange:
+          Scene: 
+        SceneAdd:
+          Scenes: []
+        SceneOff:
+          Scenes: []
+        ScenePause:
+          Scenes: []
+        SceneUnPause:
+          Scenes: []
+        CameraMovement:
+          IsCameraMoveUseMain: 0
+          IsRelative: 0
+          CenterObject: 
+          StartPosition: {x: 0, y: 0, z: 0}
+          EndPosition: {x: 0, y: 0, z: 0}
+          StartTime: 0
+          EndTime: 0
+        CameraAim:
+          IsCameraAimingUseMain: 0
+          aimedTargetName: 
+          StartTime: 0
+          EndTime: 0
+          InitDuration: 0
+          TargetLocalOffset: {x: 0, y: 0, z: 0}
+        Tooltip:
+          Content: 
+          Duration: 0
+          isBlocked: 0
+          IsRelative: 0
+          CenterObject: 
+          Position: {x: 0, y: 0}
+        BlackLabel:
+          Duration: 0
+        TimeScale:
+          TargetScale: 0.2
+          Duration: 0.15
+          RestoreAfterDuration: 1
+        ScreenFlash:
+          FlashColor: {r: 1, g: 1, b: 1, a: 1}
+          PeakAlpha: 1
+          FadeInDuration: 0
+          Duration: 0.05
+          FadeOutDuration: 0.2
+        WaitUntilCondition:
+          Condition:
+            Conditions: []
+            Checks: 1
+            TimeCountSeconds: 0
+            CollisionObjectA: 
+            CollisionObjectB: 
+            CollisionMode: 0
+            ObjectStateTarget: 
+            ObjectState: 0
+            DistanceObjectA: 
+            DistanceObjectB: 
+            DistanceThreshold: 1
+            DistanceComparison: 0
+            DistanceUse2D: 0
+            InputKeyCode: 101
+            InputKeyState: 0
+            AnimatorObject: 
+            AnimatorStateName: 
+            AnimatorLayer: 0
+            AnimatorState: 0
+            AnimatorCompletionTime: 1
+            SceneName: 
+            SceneState: 0
+            CameraViewTarget: 
+            CameraViewState: 0
+          Timeout: 0
+    - rid: 1899480651685167159
+      type: {class: EventSO/EventStep, ns: JYW.Game.EventPlay, asm: JYW.Framework}
+      data:
+        Flags:
+          IsSetGlobals: 0
+          IsObjects: 0
+          IsSpeeches: 0
+          IsScenes: 0
+          IsCameras: 0
+          IsComponents: 0
+          IsTransforms: 0
+          IsWait: 1
+          IsLock: 0
+          IsSound: 0
+          IsFadePlay: 0
+          IsCursorVisible: 0
+          IsChoice: 0
+          IsAction: 0
+          IsEventExe: 1
+          IsJustText: 0
+          IsRename: 0
+          IsSpawnObject: 0
+          IsDestroyObject: 0
+          IsEnableObject: 0
+          IsDisableObject: 0
+          IsEnableComponent: 0
+          IsDisableComponent: 0
+          IsDisableColliderObject: 0
+          IsSoftSpeech: 0
+          IsHardSpeech: 0
+          IsMoveObject: 0
+          IsRotateObject: 0
+          IsSetActiveScene: 0
+          IsSceneChange: 0
+          IsSceneAdd: 0
+          IsSceneOff: 0
+          IsScenePause: 0
+          IsSceneUnPause: 0
+          IsCameraMove: 0
+          IsCameraAiming: 0
+          IsTooltip: 0
+          IsBlackLabel: 0
+          IsTimeScale: 0
+          IsScreenFlash: 0
+          IsWaitUntilCondition: 0
+        SetGlobals:
+          SetValues: []
+        Objects:
+          IsSpawnObject: 0
+          IsDestroyObject: 0
+          IsEnableObject: 0
+          IsDisableObject: 0
+          IsRename: 0
+          SpawnObject:
+            SpawnDatas: []
+          DestroyObject:
+            DestroyObjectNames: []
+          EnableObject:
+            EnableObjectNames: []
+          DisableObject:
+            DisableObjectNames: []
+          Rename:
+            ObjectName: 
+            NewName: 
+        Speeches:
+          IsSoftSpeech: 0
+          IsHardSpeech: 0
+          SoftSpeech:
+            SoftSpeechTexts: []
+            isTyping: 0
+          HardSpeech:
+            HardSpeechKey: 101
+            AdvanceKeys: 
+            HardSpeechTexts: []
+            IsTyping: 0
+          IsPortraitSpeech: 0
+          PortraitSpeech:
+            AdvanceMode: 1
+            AdvanceKey: 101
+            AdvanceKeys: 
+            IsTyping: 1
+            Lines: []
+          IsSpeechBubble: 0
+          SpeechBubble:
+            GameObjectName: 
+            SpeechBubbleTexts: []
+            AdvanceKeys: 
+            isTyping: 0
+          IsNormalSpeech: 0
+          NormalSpeech:
+            Lines: []
+            AdvanceKeys: 7a00000078000000
+            IsTyping: 0
+        Scenes:
+          IsSetActiveScene: 0
+          IsSceneChange: 0
+          IsSceneAdd: 0
+          IsSceneOff: 0
+          IsScenePause: 0
+          IsSceneUnPause: 0
+          SetActiveScene:
+            Scene: 
+          SceneChange:
+            Scene: 
+          SceneAdd:
+            Scenes: []
+          SceneOff:
+            Scenes: []
+          ScenePause:
+            Scenes: []
+          SceneUnPause:
+            Scenes: []
+        Cameras:
+          IsCameraMove: 0
+          IsCameraAiming: 0
+          CameraMovement:
+            IsCameraMoveUseMain: 0
+            IsRelative: 0
+            CenterObject: 
+            StartPosition: {x: 0, y: 0, z: 0}
+            EndPosition: {x: 0, y: 0, z: 0}
+            StartTime: 0
+            EndTime: 0
+          CameraAim:
+            IsCameraAimingUseMain: 0
+            aimedTargetName: 
+            StartTime: 0
+            EndTime: 0
+            InitDuration: 0
+            TargetLocalOffset: {x: 0, y: 0, z: 0}
+          IsCameraShake: 0
+          CameraShake:
+            UseMainCamera: 1
+            Duration: 0.5
+            PositionStrength: {x: 0.15, y: 0.15, z: 0}
+            RotationStrength: {x: 0.8, y: 0.8, z: 1.2}
+            Frequency: 24
+            FadeOut: 1
+          IsCameraLens: 0
+          CameraLens:
+            UseMainCamera: 1
+            TargetFieldOfView: 60
+            TargetOrthographicSize: 5
+            Duration: 0.5
+            EaseInOut: 1
+          IsCameraFix: 0
+          CameraFix:
+            Mode: 0
+            Position: {x: 0, y: 0, z: -10}
+        Components:
+          IsEnableComponent: 0
+          IsDisableComponent: 0
+          IsDisableColliderObject: 0
+          IsUpdateComponent: 0
+          EnableComponent:
+            ComponentDatas: []
+          DisableComponent:
+            ComponentDatas: []
+          DisableColliderObject:
+            DisableColliderObjectNames: []
+          UpdateComponent:
+            UpdateComponents: []
+          IsAnimatorEvent: 0
+          AnimatorEvent:
+            ObjectName: 
+            Command: 0
+            StateOrParameter: 
+            Layer: -1
+            NormalizedTime: 0
+            TransitionDuration: 0.15
+            BoolValue: 0
+            IntValue: 0
+            FloatValue: 0
+            Duration: 0
+          IsVisualFade: 0
+          VisualFade:
+            Fades: []
+          IsLightTween: 0
+          LightTween:
+            Lights: []
+          IsParticleEvent: 0
+          ParticleEvent:
+            ObjectName: 
+            IncludeChildren: 1
+            Command: 0
+            Duration: 0
+        Transforms:
+          IsMoveObject: 0
+          IsRotateObject: 0
+          MoveObject:
+            MoveObjects: []
+          RotateObject:
+            ObjectName: 
+            isLookAt: 1
+            LookAtName: 
+            Duration: 0
+            isLocal: 1
+            isDelta: 1
+            eulerAngles: {x: 0, y: 0, z: 0}
+            isDoor: 0
+            doorEulerOffset: {x: 0, y: 0, z: 0}
+            isRelative: 0
+            TargetName: 
+          IsAttachObject: 0
+          AttachObject:
+            AttachObjects: []
+        Wait:
+          WaitTime: 0.85
+        Lock:
+          IsLockCamera: 0
+          IsLockMove: 0
+        Sound:
+          time: 0
+          audioClip: {fileID: 0}
+          volume: 1
+          isLoop: 0
+          WaitForCompletion: 0
+        FadeInfo:
+          FadeIn: 0
+          StartTime: 0
+          EndTime: 0
+        Cursor:
+          isCursorVisible: 0
+        Choice:
+          Candidates: []
+          KeyboardOnly: 0
+          ConfirmKeys: 
+        Action:
+          ActionName: 
+        EventExe:
+          eventSO: {fileID: 0}
+          UseCondition: 0
+          Conditions: []
+          ConditionSteps:
+          - rid: 1899480651685167160
+        JustText:
+          Text: 
+        Rename:
+          ObjectName: 
+          NewName: 
+        SpawnObject:
+          SpawnDatas: []
+        DestroyObject:
+          DestroyObjectNames: []
+        EnableObject:
+          EnableObjectNames: []
+        DisableObject:
+          DisableObjectNames: []
+        EnableComponent:
+          ComponentDatas: []
+        DisableComponent:
+          ComponentDatas: []
+        DisableColliderObject:
+          DisableColliderObjectNames: []
+        SoftSpeech:
+          SoftSpeechTexts: []
+          isTyping: 0
+        HardSpeech:
+          HardSpeechKey: 101
+          AdvanceKeys: 
+          HardSpeechTexts: []
+          IsTyping: 0
+        MoveObject:
+          MoveObjects: []
+        RotateObject:
+          ObjectName: 
+          isLookAt: 1
+          LookAtName: 
+          Duration: 0
+          isLocal: 1
+          isDelta: 1
+          eulerAngles: {x: 0, y: 0, z: 0}
+          isDoor: 0
+          doorEulerOffset: {x: 0, y: 0, z: 0}
+          isRelative: 0
+          TargetName: 
+        SetActiveScene:
+          Scene: 
+        SceneChange:
+          Scene: 
+        SceneAdd:
+          Scenes: []
+        SceneOff:
+          Scenes: []
+        ScenePause:
+          Scenes: []
+        SceneUnPause:
+          Scenes: []
+        CameraMovement:
+          IsCameraMoveUseMain: 0
+          IsRelative: 0
+          CenterObject: 
+          StartPosition: {x: 0, y: 0, z: 0}
+          EndPosition: {x: 0, y: 0, z: 0}
+          StartTime: 0
+          EndTime: 0
+        CameraAim:
+          IsCameraAimingUseMain: 0
+          aimedTargetName: 
+          StartTime: 0
+          EndTime: 0
+          InitDuration: 0
+          TargetLocalOffset: {x: 0, y: 0, z: 0}
+        Tooltip:
+          Content: 
+          Duration: 0
+          isBlocked: 0
+          IsRelative: 0
+          CenterObject: 
+          Position: {x: 0, y: 0}
+        BlackLabel:
+          Duration: 0
+        TimeScale:
+          TargetScale: 0.2
+          Duration: 0.15
+          RestoreAfterDuration: 1
+        ScreenFlash:
+          FlashColor: {r: 1, g: 1, b: 1, a: 1}
+          PeakAlpha: 1
+          FadeInDuration: 0
+          Duration: 0.05
+          FadeOutDuration: 0.2
+        WaitUntilCondition:
+          Condition:
+            Conditions: []
+            Checks: 1
+            TimeCountSeconds: 0
+            CollisionObjectA: 
+            CollisionObjectB: 
+            CollisionMode: 0
+            ObjectStateTarget: 
+            ObjectState: 0
+            DistanceObjectA: 
+            DistanceObjectB: 
+            DistanceThreshold: 1
+            DistanceComparison: 0
+            DistanceUse2D: 0
+            InputKeyCode: 101
+            InputKeyState: 0
+            AnimatorObject: 
+            AnimatorStateName: 
+            AnimatorLayer: 0
+            AnimatorState: 0
+            AnimatorCompletionTime: 1
+            SceneName: 
+            SceneState: 0
+            CameraViewTarget: 
+            CameraViewState: 0
+          Timeout: 0
+    - rid: 1899480651685167160
+      type: {class: EventSO/EventStep, ns: JYW.Game.EventPlay, asm: JYW.Framework}
+      data:
+        Flags:
+          IsSetGlobals: 0
+          IsObjects: 0
+          IsSpeeches: 0
+          IsScenes: 1
+          IsCameras: 0
+          IsComponents: 0
+          IsTransforms: 0
+          IsWait: 0
+          IsLock: 0
+          IsSound: 0
+          IsFadePlay: 0
+          IsCursorVisible: 0
+          IsChoice: 0
+          IsAction: 0
+          IsEventExe: 0
+          IsJustText: 0
+          IsRename: 0
+          IsSpawnObject: 0
+          IsDestroyObject: 0
+          IsEnableObject: 0
+          IsDisableObject: 0
+          IsEnableComponent: 0
+          IsDisableComponent: 0
+          IsDisableColliderObject: 0
+          IsSoftSpeech: 0
+          IsHardSpeech: 0
+          IsMoveObject: 0
+          IsRotateObject: 0
+          IsSetActiveScene: 0
+          IsSceneChange: 0
+          IsSceneAdd: 0
+          IsSceneOff: 0
+          IsScenePause: 0
+          IsSceneUnPause: 0
+          IsCameraMove: 0
+          IsCameraAiming: 0
+          IsTooltip: 0
+          IsBlackLabel: 0
+          IsTimeScale: 0
+          IsScreenFlash: 0
+          IsWaitUntilCondition: 0
+        SetGlobals:
+          SetValues: []
+        Objects:
+          IsSpawnObject: 0
+          IsDestroyObject: 0
+          IsEnableObject: 0
+          IsDisableObject: 0
+          IsRename: 0
+          SpawnObject:
+            SpawnDatas: []
+          DestroyObject:
+            DestroyObjectNames: []
+          EnableObject:
+            EnableObjectNames: []
+          DisableObject:
+            DisableObjectNames: []
+          Rename:
+            ObjectName: 
+            NewName: 
+        Speeches:
+          IsSoftSpeech: 0
+          IsHardSpeech: 0
+          SoftSpeech:
+            SoftSpeechTexts: []
+            isTyping: 0
+          HardSpeech:
+            HardSpeechKey: 101
+            AdvanceKeys: 
+            HardSpeechTexts: []
+            IsTyping: 0
+          IsPortraitSpeech: 0
+          PortraitSpeech:
+            AdvanceMode: 1
+            AdvanceKey: 101
+            AdvanceKeys: 
+            IsTyping: 1
+            Lines: []
+          IsSpeechBubble: 0
+          SpeechBubble:
+            GameObjectName: 
+            SpeechBubbleTexts: []
+            AdvanceKeys: 
+            isTyping: 0
+          IsNormalSpeech: 0
+          NormalSpeech:
+            Lines: []
+            AdvanceKeys: 7a00000078000000
+            IsTyping: 0
+        Scenes:
+          IsSetActiveScene: 0
+          IsSceneChange: 1
+          IsSceneAdd: 0
+          IsSceneOff: 0
+          IsScenePause: 0
+          IsSceneUnPause: 0
+          SetActiveScene:
+            Scene: 
+          SceneChange:
+            Scene: AcornCampaign
+          SceneAdd:
+            Scenes: []
+          SceneOff:
+            Scenes: []
+          ScenePause:
+            Scenes: []
+          SceneUnPause:
+            Scenes: []
+        Cameras:
+          IsCameraMove: 0
+          IsCameraAiming: 0
+          CameraMovement:
+            IsCameraMoveUseMain: 0
+            IsRelative: 0
+            CenterObject: 
+            StartPosition: {x: 0, y: 0, z: 0}
+            EndPosition: {x: 0, y: 0, z: 0}
+            StartTime: 0
+            EndTime: 0
+          CameraAim:
+            IsCameraAimingUseMain: 0
+            aimedTargetName: 
+            StartTime: 0
+            EndTime: 0
+            InitDuration: 0
+            TargetLocalOffset: {x: 0, y: 0, z: 0}
+          IsCameraShake: 0
+          CameraShake:
+            UseMainCamera: 1
+            Duration: 0.5
+            PositionStrength: {x: 0.15, y: 0.15, z: 0}
+            RotationStrength: {x: 0.8, y: 0.8, z: 1.2}
+            Frequency: 24
+            FadeOut: 1
+          IsCameraLens: 0
+          CameraLens:
+            UseMainCamera: 1
+            TargetFieldOfView: 60
+            TargetOrthographicSize: 5
+            Duration: 0.5
+            EaseInOut: 1
+          IsCameraFix: 0
+          CameraFix:
+            Mode: 0
+            Position: {x: 0, y: 0, z: -10}
+        Components:
+          IsEnableComponent: 0
+          IsDisableComponent: 0
+          IsDisableColliderObject: 0
+          IsUpdateComponent: 0
+          EnableComponent:
+            ComponentDatas: []
+          DisableComponent:
+            ComponentDatas: []
+          DisableColliderObject:
+            DisableColliderObjectNames: []
+          UpdateComponent:
+            UpdateComponents: []
+          IsAnimatorEvent: 0
+          AnimatorEvent:
+            ObjectName: 
+            Command: 0
+            StateOrParameter: 
+            Layer: -1
+            NormalizedTime: 0
+            TransitionDuration: 0.15
+            BoolValue: 0
+            IntValue: 0
+            FloatValue: 0
+            Duration: 0
+          IsVisualFade: 0
+          VisualFade:
+            Fades: []
+          IsLightTween: 0
+          LightTween:
+            Lights: []
+          IsParticleEvent: 0
+          ParticleEvent:
+            ObjectName: 
+            IncludeChildren: 1
+            Command: 0
+            Duration: 0
+        Transforms:
+          IsMoveObject: 0
+          IsRotateObject: 0
+          MoveObject:
+            MoveObjects: []
+          RotateObject:
+            ObjectName: 
+            isLookAt: 1
+            LookAtName: 
+            Duration: 0
+            isLocal: 1
+            isDelta: 1
+            eulerAngles: {x: 0, y: 0, z: 0}
+            isDoor: 0
+            doorEulerOffset: {x: 0, y: 0, z: 0}
+            isRelative: 0
+            TargetName: 
+          IsAttachObject: 0
+          AttachObject:
+            AttachObjects: []
+        Wait:
+          WaitTime: 0
+        Lock:
+          IsLockCamera: 0
+          IsLockMove: 0
+        Sound:
+          time: 0
+          audioClip: {fileID: 0}
+          volume: 1
+          isLoop: 0
+          WaitForCompletion: 0
+        FadeInfo:
+          FadeIn: 0
+          StartTime: 0
+          EndTime: 0
+        Cursor:
+          isCursorVisible: 0
+        Choice:
+          Candidates: []
+          KeyboardOnly: 0
+          ConfirmKeys: 
         Action:
           ActionName: 
         EventExe:
@@ -3409,6 +4228,7 @@ MonoBehaviour:
           isTyping: 0
         HardSpeech:
           HardSpeechKey: 101
+          AdvanceKeys: 
           HardSpeechTexts: []
           IsTyping: 0
         MoveObject:

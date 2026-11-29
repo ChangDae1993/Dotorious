@@ -69,11 +69,25 @@ namespace JYW.Game.ObjectMaker
 
         private readonly HashSet<string> spawnedRuleKeys = new HashSet<string>(StringComparer.Ordinal);
         private static ObjectMakerAutoRunner instance;
+        internal static ManagedObjectWorld SceneOwner { get; private set; }
+
+        internal static void TransferTo(ManagedObjectWorld world, HashSet<string> registered)
+        {
+            if (SceneOwner != null && SceneOwner != world) throw new InvalidOperationException("A manager already owns scene spawning.");
+            SceneOwner = world;
+            if (!instance) return;
+            registered.UnionWith(instance.spawnedRuleKeys);
+            instance.enabled = false;
+            Destroy(instance.gameObject);
+        }
+
+        internal static void Release(ManagedObjectWorld world) { if (SceneOwner == world) SceneOwner = null; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
             instance = null;
+            SceneOwner = null;
             ObjectMakerRegistry.Reset();
         }
 
@@ -83,7 +97,7 @@ namespace JYW.Game.ObjectMaker
             if (!FrameWorkFeatureGate.IsEnabled(FrameWorkModule.ObjectMaker))
                 return;
 
-            if (instance != null)
+            if (SceneOwner != null || instance != null)
                 return;
 
             var host = new GameObject("2DObjectMakerAutoRunner");
@@ -122,9 +136,11 @@ namespace JYW.Game.ObjectMaker
             spawnedRuleKeys.RemoveWhere(key => key.StartsWith(prefix, StringComparison.Ordinal));
         }
 
-        private void RegisterScene(Scene scene)
+        private void RegisterScene(Scene scene) => RegisterScene(scene, spawnedRuleKeys, null);
+
+        internal static void RegisterScene(Scene scene, HashSet<string> spawnedRuleKeys, ManagedObjectWorld owner)
         {
-            if (!scene.IsValid() || !scene.isLoaded || string.IsNullOrWhiteSpace(scene.name))
+            if (!FrameWorkFeatureGate.IsEnabled(FrameWorkModule.ObjectMaker) || !scene.IsValid() || !scene.isLoaded || string.IsNullOrWhiteSpace(scene.name))
                 return;
 
             GameObject[] roots = scene.GetRootGameObjects();
@@ -132,14 +148,16 @@ namespace JYW.Game.ObjectMaker
             {
                 ObjectActor2D[] actors = roots[i].GetComponentsInChildren<ObjectActor2D>(true);
                 for (int j = 0; j < actors.Length; j++)
-                    if (actors[j].isActiveAndEnabled)
-                        ObjectMakerRegistry.Register(actors[j]);
+                {
+                    if (actors[j].isActiveAndEnabled) ObjectMakerRegistry.Register(actors[j]);
+                    owner?.Bind(actors[j]);
+                }
             }
 
-            SpawnDefinitionsForScene(scene);
+            SpawnDefinitionsForScene(scene, spawnedRuleKeys, owner);
         }
 
-        private void SpawnDefinitionsForScene(Scene scene)
+        private static void SpawnDefinitionsForScene(Scene scene, HashSet<string> spawnedRuleKeys, ManagedObjectWorld owner)
         {
             ObjectDefinitionSO[] definitions = LoadDefinitions();
             Array.Sort(definitions, (left, right) =>
@@ -177,6 +195,11 @@ namespace JYW.Game.ObjectMaker
                         spawned.name = definition.Data.displayName +
                                        (rule.count > 1 ? "_" + (spawnIndex + 1) : string.Empty);
                         SceneManager.MoveGameObjectToScene(spawned, scene);
+                        if (owner != null && spawned.TryGetComponent<ObjectActor2D>(out var actor))
+                        {
+                            actor.UseDefinition(definition);
+                            owner.Bind(actor);
+                        }
                     }
                 }
             }

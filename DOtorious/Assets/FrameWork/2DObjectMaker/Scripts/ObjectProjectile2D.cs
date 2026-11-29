@@ -7,6 +7,7 @@ namespace JYW.Game.ObjectMaker
     {
         private static Sprite projectileSprite;
 
+        internal ManagedObjectWorld ManagedWorld { get; set; }
         private ObjectActor2D owner;
         private Rigidbody2D body;
         private int damage;
@@ -59,16 +60,28 @@ namespace JYW.Game.ObjectMaker
 
             if (source != null && source.BodyCollider != null)
                 Physics2D.IgnoreCollision(collider, source.BodyCollider, true);
+            source?.ManagedWorld?.Track(projectile);
             return projectile;
         }
 
         private void Update()
+        {
+            if (ManagedWorld == null) Tick();
+        }
+
+        internal void Tick()
         {
             if (Time.time >= expiresAt)
                 Destroy(gameObject);
         }
 
         private void OnTriggerEnter2D(Collider2D other)
+        {
+            if (ManagedWorld != null) ManagedWorld.Contact(this, other);
+            else ApplyContact(other);
+        }
+
+        internal void ApplyContact(Collider2D other)
         {
             if (other == null)
                 return;

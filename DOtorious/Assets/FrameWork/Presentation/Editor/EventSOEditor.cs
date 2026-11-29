@@ -6,7 +6,7 @@ using UnityEditor;
 using UnityEngine;
 using JYW.Game.EventPlay;
 
-[CustomEditor(typeof(EventSO))]
+[CustomEditor(typeof(EventSO), true)]
 [CanEditMultipleObjects]
 public class EventSOEditor : Editor
 {
@@ -64,11 +64,43 @@ public class EventSOEditor : Editor
         public EventSO.EventStep[] Steps = new EventSO.EventStep[0];
     }
 
+    public void DrawDocumentSettings()
+    {
+        serializedObject.Update();
+        DrawDocumentFields();
+        serializedObject.ApplyModifiedProperties();
+    }
+
+    private void DrawDocumentFields()
+    {
+        EditorGUILayout.PropertyField(serializedObject.FindProperty("Reactions"), new GUIContent("게임플레이 반응"), true);
+        var type = target.GetType();
+        if (type == typeof(EventSO)) return;
+        var field = serializedObject.GetIterator();
+        bool enter = true;
+        while (field.NextVisible(enter))
+        {
+            enter = false;
+            var owner = type;
+            while (owner != null && owner != typeof(EventSO))
+            {
+                if (owner.GetField(field.name, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public |
+                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly) != null)
+                {
+                    EditorGUILayout.PropertyField(field, true);
+                    break;
+                }
+                owner = owner.BaseType;
+            }
+        }
+    }
+
     public override void OnInspectorGUI()
     {
         if (GUILayout.Button("Open AllinOneEditor", GUILayout.Height(27)))
             EventSOEditorWindow.Open((EventSO)target);
         serializedObject.Update();
+        DrawDocumentFields();
         UpdateTargetsKeyCache();
 
         var useCondProp = serializedObject.FindProperty("UseCondition");
@@ -105,7 +137,7 @@ public class EventSOEditor : Editor
         EditorGUILayout.HelpBox(
             selected == 1
                 ? "Condition: 호출 시 위에서 처음 맞은 조건 분기를 실행합니다. Resources/Presentation/{씬 이름}/에 등록하면 해당 씬의 조건을 자동 감시합니다."
-                : "None: 자동 실행하지 않습니다. 기존처럼 EventPlayManager.PlayEvent(...)로 호출해야 합니다.",
+                : "None: 자동 실행하지 않습니다. 기존처럼 AllinOneManager.PlayEvent(...)로 호출해야 합니다.",
             selected == 1 ? MessageType.Info : MessageType.None);
         if (selected == 1)
         {
@@ -263,6 +295,8 @@ public class EventSOEditor : Editor
                 case "Components.VisualFade": DrawVisualFadeDirect(data, key); break;
                 case "Components.LightTween": DrawLightTweenDirect(data, key); break;
                 case "Components.ParticleEvent": DrawParticleEventDirect(data, key); break;
+                case "Speeches.NormalSpeech": DrawInteractiveSpeech(data, true); break;
+                case "Speeches.HardSpeech": DrawInteractiveSpeech(data, false); break;
                 case "Speeches.PortraitSpeech": DrawPortraitSpeechDirect(data, key); break;
                 case "Speeches.SpeechBubble": DrawSpeechBubbleDirect(data, key); break;
                 default: DrawGenericDataDirect(data, feature.Title, key); break;
@@ -281,6 +315,7 @@ public class EventSOEditor : Editor
     internal void DrawWorkspacePhaseSettings(string phasePath)
     {
         serializedObject.Update();
+        DrawDocumentFields();
         UpdateTargetsKeyCache();
         var phase = serializedObject.FindProperty(phasePath ?? "");
         if (phase == null)
@@ -754,6 +789,9 @@ public class EventSOEditor : Editor
 
         BeginFeatureBlock("box");
         EditorGUILayout.LabelField("SOUND", EditorStyles.boldLabel);
+        EditorGUILayout.PropertyField(dataProp.FindPropertyRelative("Channel"));
+        EditorGUILayout.PropertyField(dataProp.FindPropertyRelative("FadeSeconds"));
+        EditorGUILayout.PropertyField(dataProp.FindPropertyRelative("MinimumInterval"));
         if (delayProp != null)
             EventSceneTargetField.PropertyField(delayProp, FeatureContent("Start Delay (Scaled Seconds)"));
         if (audioClipProp != null)
@@ -1453,8 +1491,8 @@ public class EventSOEditor : Editor
         var speechesProp = stepProp.FindPropertyRelative("Speeches");
         if (speechesProp == null) { EditorGUILayout.LabelField("Speeches is null"); EditorGUILayout.EndVertical(); return; }
 
-        string[] subFlags = { "IsSoftSpeech", "IsHardSpeech", "IsPortraitSpeech", "IsSpeechBubble" };
-        string[] subLabels = { "Soft Speech", "Hard Speech", "Portrait Speech", "Speech Bubble" };
+        string[] subFlags = { "IsSoftSpeech", "IsHardSpeech", "IsNormalSpeech", "IsPortraitSpeech", "IsSpeechBubble" };
+        string[] subLabels = { "Soft Speech", "Hard Speech", "Normal Speech", "Portrait Speech", "Speech Bubble" };
         DrawSubFlagTogglesOnProp(speechesProp, subFlags, subLabels);
 
         if (GetBoolProp(speechesProp, "IsSoftSpeech"))
@@ -1465,8 +1503,10 @@ public class EventSOEditor : Editor
         if (GetBoolProp(speechesProp, "IsHardSpeech"))
         {
             var p = speechesProp.FindPropertyRelative("HardSpeech");
-            if (p != null) DrawGenericDataDirect(p, "HardSpeech", stepProp.propertyPath + ".Speeches.HardSpeech");
+            if (p != null) DrawInteractiveSpeech(p, false);
         }
+        if (GetBoolProp(speechesProp, "IsNormalSpeech"))
+            DrawInteractiveSpeech(speechesProp.FindPropertyRelative("NormalSpeech"), true);
         if (GetBoolProp(speechesProp, "IsPortraitSpeech"))
         {
             var p = speechesProp.FindPropertyRelative("PortraitSpeech");
@@ -1703,6 +1743,41 @@ public class EventSOEditor : Editor
         EditorGUILayout.EndVertical();
     }
 
+    private static void DrawSpeechKeys(SerializedProperty keys, string label = "진행 키")
+    {
+        if (keys == null || !keys.isArray) return;
+        EditorGUILayout.BeginHorizontal();
+        EditorGUILayout.LabelField(label, EditorStyles.boldLabel);
+        if (GUILayout.Button("+", GUILayout.Width(26)))
+        {
+            int added = keys.arraySize++;
+            keys.GetArrayElementAtIndex(added).intValue = (int)(added == 0 ? KeyCode.Z : added == 1 ? KeyCode.X : KeyCode.None);
+        }
+        EditorGUILayout.EndHorizontal();
+        int remove = -1;
+        for (int i = 0; i < keys.arraySize; i++)
+        {
+            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.PropertyField(keys.GetArrayElementAtIndex(i), new GUIContent("키 " + (i + 1)));
+            if (GUILayout.Button("−",GUILayout.Width(26))) remove = i;
+            EditorGUILayout.EndHorizontal();
+        }
+        if (remove >= 0) keys.DeleteArrayElementAtIndex(remove);
+    }
+
+    private static void DrawInteractiveSpeech(SerializedProperty data, bool normal)
+    {
+        if (data == null) return;
+        EditorGUILayout.LabelField(normal ? "Normal Speech" : "Hard Speech",EditorStyles.boldLabel);
+        var keys = data.FindPropertyRelative("AdvanceKeys");
+        DrawSpeechKeys(keys);
+        if (!normal && (keys == null || keys.arraySize == 0))
+            EditorGUILayout.PropertyField(data.FindPropertyRelative("HardSpeechKey"), new GUIContent("기본 진행 키 (목록이 비었을 때)"));
+        if (normal) EditorGUILayout.HelpBox("각 줄의 Duration은 다음 입력을 받을 때까지의 최소 시간입니다.", MessageType.Info);
+        EditorGUILayout.PropertyField(data.FindPropertyRelative("IsTyping"), new GUIContent("타이핑 효과"));
+        EditorGUILayout.PropertyField(data.FindPropertyRelative(normal ? "Lines" : "HardSpeechTexts"), new GUIContent("대사 목록"), true);
+    }
+
     private void DrawPortraitSpeechDirect(SerializedProperty dataProp, string uniqueKey)
     {
         if (dataProp == null || drawnDataKeys.Contains(uniqueKey)) return;
@@ -1725,18 +1800,20 @@ public class EventSOEditor : Editor
 
         bool usesInput = advanceModeProp != null &&
                          advanceModeProp.enumValueIndex == (int)EventSO.PortraitAdvanceMode.Input;
-        if (usesInput && advanceKeyProp != null)
+        bool normal = advanceModeProp != null && advanceModeProp.enumValueIndex == (int)EventSO.PortraitAdvanceMode.Normal;
+        if (advanceModeProp != null)
         {
-            EventSceneTargetField.PropertyField(advanceKeyProp, FeatureContent("Advance Key"));
-            if (advanceKeyProp.intValue == (int)KeyCode.None)
-                EditorGUILayout.HelpBox("Advance Key가 None이면 런타임에서 E 키를 사용합니다.", MessageType.Info);
+            var keys = dataProp.FindPropertyRelative("AdvanceKeys");
+            DrawSpeechKeys(keys);
+            if ((usesInput || normal) && (keys == null || keys.arraySize == 0) && advanceKeyProp != null)
+                EditorGUILayout.PropertyField(advanceKeyProp, new GUIContent("기본 진행 키 (목록이 비었을 때)"));
         }
 
         if (isTypingProp != null)
             EventSceneTargetField.PropertyField(isTypingProp, FeatureContent("Is Typing"));
 
         EditorGUILayout.HelpBox(
-            usesInput
+            normal ? "최소 표시 시간이 지난 뒤 지정한 키를 새로 누르면 다음 줄로 넘어갑니다." : usesInput
                 ? "각 Line은 Advance Key 입력까지 현재 Phase를 막습니다. 타이핑 중 첫 입력은 전체 문장을 표시하고, 다음 입력이 다음 Line으로 넘깁니다."
                 : "각 Line은 해당 Duration 동안 표시되며, 모든 Line이 끝날 때까지 다음 Phase로 넘어가지 않습니다.",
             MessageType.Info);
@@ -1802,7 +1879,7 @@ public class EventSOEditor : Editor
             if (!usesInput && durationProp != null)
             {
                 EventSceneTargetField.PropertyField(durationProp, FeatureContent("Duration (Unscaled Seconds)"));
-                if (durationProp.floatValue <= 0f)
+                if (!normal && durationProp.floatValue <= 0f)
                     EditorGUILayout.HelpBox("Duration이 0이면 이 Line은 같은 프레임에 다음 Line으로 넘어갑니다.", MessageType.Warning);
             }
 
@@ -1827,9 +1904,11 @@ public class EventSOEditor : Editor
         SerializedProperty objectNameProp = dataProp.FindPropertyRelative("GameObjectName");
         SerializedProperty isTypingProp = dataProp.FindPropertyRelative("isTyping");
         SerializedProperty linesProp = dataProp.FindPropertyRelative("SpeechBubbleTexts");
+        SerializedProperty bubbleKeys = dataProp.FindPropertyRelative("AdvanceKeys");
 
         BeginFeatureBlock("box");
         EditorGUILayout.LabelField("SPEECH BUBBLE", EditorStyles.boldLabel);
+        if (bubbleKeys != null) DrawSpeechKeys(bubbleKeys);
         if (objectNameProp != null)
             EventSceneTargetField.PropertyField(
                 objectNameProp,
@@ -2329,6 +2408,10 @@ public class EventSOEditor : Editor
 
         BeginFeatureBlock("box");
         EditorGUILayout.LabelField("PARTICLE EVENT", EditorStyles.boldLabel);
+        EditorGUILayout.PropertyField(dataProp.FindPropertyRelative("Prefab"));
+        EditorGUILayout.PropertyField(dataProp.FindPropertyRelative("Offset"));
+        EditorGUILayout.PropertyField(dataProp.FindPropertyRelative("FollowCaller"));
+        EditorGUILayout.PropertyField(dataProp.FindPropertyRelative("Lifetime"));
         if (objectName != null)
             EventSceneTargetField.PropertyField(objectName, FeatureContent("Object (Name / Path, Empty = Caller)"));
         if (includeChildren != null)
@@ -2809,6 +2892,13 @@ public class EventSOEditor : Editor
         masterFoldouts[foldKey] = DrawFeatureFoldout(masterFoldouts[foldKey], dataName, true);
         if (!masterFoldouts[foldKey]) return;
         var arrProp = dataProp.FindPropertyRelative("Candidates"); if (arrProp == null) { EventSceneTargetField.PropertyField(dataProp, true); return; }
+        var keyboardOnly = dataProp.FindPropertyRelative("KeyboardOnly");
+        if (keyboardOnly != null)
+        {
+            EditorGUILayout.PropertyField(keyboardOnly, new GUIContent("키보드로 선택", "방향키로 이동하고 지정한 키로 선택합니다."));
+            if (keyboardOnly.boolValue)
+                DrawSpeechKeys(dataProp.FindPropertyRelative("ConfirmKeys"), "선택 키");
+        }
         BeginFeatureBlock("box");
         EditorGUILayout.LabelField("Candidates", EditorStyles.boldLabel);
         DrawArraySizeControls(arrProp);

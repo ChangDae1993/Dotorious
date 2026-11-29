@@ -138,6 +138,21 @@ namespace JYW.Game.ObjectMaker.Editor
             for (int i = 0; i < pixels.Length; i++) if (pixels[i].a >= alphaThreshold) mask[i] = 255;
             return mask;
         }
+        public static void UpdateLinked(MapPaintDocument document, LinkedMapTerrain target)
+        {
+            document.EnsureValid();
+            if (document.terrainPng == null || document.terrainPng.Length == 0)
+                throw new InvalidOperationException("지형 이미지를 먼저 선택하세요.");
+            var image = document.CreateTexture();
+            try
+            {
+                var rectangles = BuildCollisionRectangles(document.width, document.height, VisibleMask(image, document.alphaThreshold));
+                bool keepPainting = document.textureMode == MapTextureMode.Stretch && target.UsesOriginalPainting(document.terrainPng);
+                target.Apply(image, document.pixelsPerUnit, rectangles, keepPainting);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(image); }
+        }
+
         public static MapExportResult Export(MapPaintDocument document, string outputRoot = "Assets/GeneratedMaps")
         {
             if (document == null) throw new ArgumentNullException(nameof(document));

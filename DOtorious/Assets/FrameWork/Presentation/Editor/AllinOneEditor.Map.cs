@@ -35,7 +35,11 @@ public sealed partial class AllinOneEditor
 
     private void RestoreMapDraft()
     {
-        if (mapDraft != null && mapDraft.Data != null) return;
+        if (mapDraft != null && mapDraft.Data != null)
+        {
+            mapDraft.Data.linkedTerrain = LinkedMapTerrain.Find(mapDraft.sourceAssetGuid);
+            return;
+        }
         mapDraft = CreateInstance<MapEditorDraft>(); mapDraft.hideFlags = HideFlags.HideAndDontSave;
         try
         {
@@ -49,6 +53,14 @@ public sealed partial class AllinOneEditor
             mapNotice = "자동 복구 파일을 읽지 못했습니다. 원본을 보존합니다. 새 도화지를 시작하거나 초안을 불러오세요. " + ex.Message;
         }
         mapPreviewDirty = true;
+    }
+
+    private void SetMapSource(string path)
+    {
+        mapDraftPath = path;
+        string relative = string.IsNullOrEmpty(path) ? "" : FileUtil.GetProjectRelativePath(Path.GetFullPath(path).Replace('\\', '/'));
+        mapDraft.sourceAssetGuid = string.IsNullOrEmpty(relative) ? "" : AssetDatabase.AssetPathToGUID(relative);
+        mapDraft.Data.linkedTerrain = LinkedMapTerrain.Find(mapDraft.sourceAssetGuid);
     }
 
     private static MapPaintDocument ReadMapFile(string path)
@@ -122,9 +134,10 @@ public sealed partial class AllinOneEditor
             mask = current.mask == null ? null : (byte[])current.mask.Clone()
         };
         var beforeSource = mapDraft.TerrainSource;
+        var beforeGuid = mapDraft.sourceAssetGuid; var beforePath = mapDraftPath;
         Undo.RegisterCompleteObjectUndo(mapDraft, label);
         try { change(mapDraft.Data); mapDraft.Data.EnsureValid(); MapChanged(); if (rebuild) RebuildMapSettings(); return true; }
-        catch (Exception ex) { mapDraft.Data = before; mapDraft.TerrainSource = beforeSource; mapPreviewDirty = true; if (rebuildOnFailure) RebuildMapSettings(); SetMapNotice(ex.Message, true); return false; }
+        catch (Exception ex) { mapDraft.Data = before; mapDraft.TerrainSource = beforeSource; mapDraft.sourceAssetGuid = beforeGuid; mapDraftPath = beforePath; mapPreviewDirty = true; if (rebuildOnFailure) RebuildMapSettings(); SetMapNotice(ex.Message, true); return false; }
     }
 
     private void DrawMapWorkspace(VisualElement root)
@@ -176,7 +189,8 @@ public sealed partial class AllinOneEditor
         load.menu.AppendAction("저장한 도화지 (.mapdraft)…", _ => LoadMapDraftFile());
         files.Add(load); files.Add(ActionButton("초안 저장", SaveMapDraftFile));
         file.Add(Text("레퍼런스는 투명하지 않은 픽셀을 펜으로 칠한 영역으로 바꿉니다. 지형 이미지는 그 후에 따로 적용하세요.", "map-help"));
-        file.Add(Text("초안은 자동 복구됩니다. Make는 별도 씬과 재사용 가능한 지형 Prefab을 만듭니다.", "map-help"));
+        file.Add(Text(d.linkedTerrain == null ? "초안은 자동 복구됩니다. Make는 별도 씬과 재사용 가능한 지형 Prefab을 만듭니다."
+            : "Make로 이 도화지가 연결된 지형의 이미지와 충돌을 갱신합니다. 초안 저장으로 편집 파일을 보관하세요.", "map-help"));
         var size = MapSection("도화지 / 실제 크기");
         var width = MapField(size, new IntegerField("가로 px") { isDelayed = true }, d.width, _ => { }, "map-width");
         var height = MapField(size, new IntegerField("세로 px") { isDelayed = true }, d.height, _ => { }, "map-height");
@@ -216,7 +230,8 @@ public sealed partial class AllinOneEditor
         MapField(view, new Toggle("마스크만 보기"), mapMaskOnly, v => { mapMaskOnly = v; mapPreviewDirty = true; mapCanvas.MarkDirtyRepaint(); }, "map-mask");
         AddMapPreviewSettings(view);
         view.Add(Text("충돌은 이미지가 보이는 마스크 영역만 생성합니다. 투명한 구멍과 이미지 바깥은 통과할 수 있습니다.", "map-help"));
-        view.Add(ActionButton("Make · 지형 씬 만들기", MakeMap, "ew-primary-button"));
+        var make = ActionButton(d.linkedTerrain == null ? "Make · 지형 씬 만들기" : "Make · 연결 지형 갱신", MakeMap, "ew-primary-button");
+        make.name = "map-make"; view.Add(make);
         view.Add(ActionButton("마스킹 PNG 내보내기…", ExportMapPng));
         if (!string.IsNullOrEmpty(mapLastScene))
         {
@@ -239,7 +254,8 @@ public sealed partial class AllinOneEditor
         var d = mapDraft.Data; documentTitle.text = "Map / " + d.mapName;
         documentState.text = mapRecoveryBlocked ? "복구 확인 필요" : mapRecoveryDirty ? "● 변경됨" : "✓ 초안 복구됨";
         documentState.EnableInClassList("is-dirty", mapRecoveryDirty || mapRecoveryBlocked);
-        saveButton.text = "Make · 씬 생성"; saveButton.tooltip = "지형만 있는 새 씬과 Prefab 생성. Ctrl+S는 초안 파일 저장.";
+        saveButton.text = d.linkedTerrain == null ? "Make · 씬 생성" : "Make · 연결 지형 갱신";
+        saveButton.tooltip = d.linkedTerrain == null ? "지형만 있는 새 씬과 Prefab 생성. Ctrl+S는 초안 파일 저장." : d.linkedTerrain.PrefabPath;
         saveButton.SetEnabled(!EditorApplication.isPlayingOrWillChangePlaymode && !EditorApplication.isCompiling);
         if (mapInfo != null) mapInfo.text = d.width + " × " + d.height + " px  |  " + (d.width / d.pixelsPerUnit).ToString("0.##") + " × " + (d.height / d.pixelsPerUnit).ToString("0.##") + " units  |  " + Mathf.RoundToInt(mapZoom * 100) + "%";
     }
@@ -251,7 +267,7 @@ public sealed partial class AllinOneEditor
     private void NewMap()
     {
         if (!EditorUtility.DisplayDialog("새 도화지", "현재 초안을 새 도화지로 바꿉니다. 실행 취소로 복구할 수 있습니다. 필요한 초안은 파일로 저장하세요.", "새 도화지", "취소")) return;
-        ChangeMap("새 지형", _ => { mapDraft.Data = new MapPaintDocument(); mapDraft.TerrainSource = null; mapDraft.Data.EnsureValid(); mapRecoveryBlocked = false; mapDraftPath = null; mapFitPending = true; }, true);
+        ChangeMap("새 지형", _ => { mapDraft.Data = new MapPaintDocument(); mapDraft.TerrainSource = null; mapDraft.Data.EnsureValid(); mapRecoveryBlocked = false; SetMapSource(null); mapFitPending = true; }, true);
         SetMapNotice("새 도화지입니다. 지형 이미지를 불러오고 브러시로 그리세요.");
     }
     private void ImportMapImage()
@@ -266,7 +282,7 @@ public sealed partial class AllinOneEditor
         FinishMapStroke(); RestoreMapDraft();
         string path = EditorUtility.SaveFilePanel("Map 초안 저장", string.IsNullOrEmpty(mapDraftPath) ? Application.dataPath : Path.GetDirectoryName(mapDraftPath), mapDraft.Data.mapName, "mapdraft");
         if (string.IsNullOrEmpty(path)) return;
-        try { WriteMapFile(path, mapDraft.Data); mapDraftPath = path; SaveMapRecovery(); SetMapNotice("초안 저장 완료: " + path); }
+        try { WriteMapFile(path, mapDraft.Data); SetMapSource(path); SaveMapRecovery(); RebuildMapSettings(); RefreshMapStatus(); SetMapNotice("초안 저장 완료: " + path); }
         catch (Exception ex) { SetMapNotice("초안 저장 실패: " + ex.Message, true); }
     }
     private void LoadMapDraftFile()
@@ -290,7 +306,7 @@ public sealed partial class AllinOneEditor
             if (!ChangeMap(reference ? "레퍼런스 도화지 불러오기" : "지형 초안 불러오기", _ =>
             {
                 mapDraft.Data = data; RestoreMapTerrainSource();
-                mapRecoveryBlocked = false; mapDraftPath = reference ? null : path; mapFitPending = true;
+                mapRecoveryBlocked = false; SetMapSource(reference ? null : path); mapFitPending = true;
             }, true)) return false;
             Undo.IncrementCurrentGroup();
             SetMapNotice(reference
@@ -315,6 +331,16 @@ public sealed partial class AllinOneEditor
         FinishMapStroke(); rootVisualElement.Focus(); SaveMapRecovery();
         try
         {
+            RestoreMapDraft();
+            var linked = mapDraft.Data.linkedTerrain;
+            if (linked != null)
+            {
+                MapSceneExporter.UpdateLinked(mapDraft.Data, linked);
+                mapLastScene = null; mapLastPrefab = linked.PrefabPath;
+                SetMapNotice("연결 지형 갱신 완료: " + mapLastPrefab);
+                EditorGUIUtility.PingObject(AssetDatabase.LoadAssetAtPath<GameObject>(mapLastPrefab));
+                return;
+            }
             var result = MapSceneExporter.Export(mapDraft.Data);
             mapLastScene = result.ScenePath; mapLastPrefab = result.PrefabPath;
             SetMapNotice("생성 완료: " + result.ScenePath + " · 지형 오브젝트 또는 Prefab을 메인 씬으로 옮겨 사용하세요.");

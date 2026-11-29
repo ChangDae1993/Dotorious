@@ -101,6 +101,7 @@ public sealed partial class AllinOneEditor : ObjectMakerWindow
         workspace.AddToClassList("ew-workspace"); root.Add(workspace);
         var left = new VisualElement(); left.AddToClassList("ew-browser"); left.style.minWidth = 175; workspace.Add(left); DrawBrowser(left);
         var body = new VisualElement(); body.style.flexGrow = 1; body.style.minWidth = 540; workspace.Add(body);
+        nodeEditor = new AllinOneEventGraph(); body.Add(nodeEditor);
         simplePage = new ScrollView { name = "simple-page" }; simplePage.AddToClassList("aio-simple-page"); body.Add(simplePage);
         var work = new TwoPaneSplitView(1, 350, TwoPaneSplitViewOrientation.Horizontal); advancedWorkspace = work;
         work.viewDataKey = "AllinOneEditor.PropertiesWidth";
@@ -115,7 +116,11 @@ public sealed partial class AllinOneEditor : ObjectMakerWindow
             if (IsMapArea && !evt.actionKey && !evt.altKey && MapShortcutTargetAllowsTyping() && HandleMapShortcut(evt.keyCode)) { evt.StopImmediatePropagation(); return; }
             if (evt.keyCode == KeyCode.Escape) { FinishMapStroke(); if (creatingEvent) CancelNewEvent(); else EventSceneTargetField.Cancel(); evt.StopPropagation(); }
             if (evt.actionKey && evt.keyCode == KeyCode.F) { browserSearch?.Focus(); evt.StopPropagation(); }
-            if (evt.actionKey && evt.keyCode >= KeyCode.Alpha1 && evt.keyCode <= KeyCode.Alpha4) { SwitchArea((WorkspaceArea)((int)evt.keyCode - (int)KeyCode.Alpha1)); evt.StopPropagation(); }
+            if (evt.actionKey && evt.keyCode >= KeyCode.Alpha1 && evt.keyCode <= KeyCode.Alpha4)
+            {
+                int index = (int)evt.keyCode - (int)KeyCode.Alpha1;
+                SwitchArea(index == 3 ? WorkspaceArea.Map : DocumentAreas[index]); evt.StopPropagation();
+            }
             if (evt.actionKey && evt.keyCode == KeyCode.S) { Save(); evt.StopPropagation(); }
         }, TrickleDown.TrickleDown);
         root.schedule.Execute(() =>
@@ -145,6 +150,7 @@ public sealed partial class AllinOneEditor : ObjectMakerWindow
         var redo = ActionButton("↷", () => Undo.PerformRedo(), "ew-icon-button"); redo.tooltip = "다시 실행 · Ctrl+Y"; bar.Add(redo);
         modeButton = ActionButton("상세 편집", () => SetDetailed(!detailedMode)); modeButton.name = "editor-detail-mode"; bar.Add(modeButton);
         var options = new ToolbarMenu { text = "더 보기" }; options.AddToClassList("ew-file-menu");
+        options.menu.AppendAction("지형 그리기", _ => SwitchArea(WorkspaceArea.Map));
         options.menu.AppendAction("새 이벤트 만들기…", _ => CreateEvent());
         options.menu.AppendAction("새 Monster 프리팹 초안", _ => NewObject(ObjectKind.Monster));
         options.menu.AppendAction("새 Player 초안", _ => NewObject(ObjectKind.Player));

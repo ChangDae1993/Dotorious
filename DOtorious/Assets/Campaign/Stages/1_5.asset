@@ -1,0 +1,162 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0ffb743eeed940d5ad213301462c7694, type: 3}
+  m_Name: 1_5
+  m_EditorClassIdentifier: JYW.Framework::Dotorious.Campaign.CampaignStage
+  UseCondition: 0
+  Conditions: []
+  ConditionSteps: []
+  chapter: 1
+  number: 1-5
+  place: "수직 갱도"
+  terrain: {fileID: 100000, guid: f17a87200aad11f721cfe1517c0741dd, type: 3}
+  backdrop: {fileID: 21300000, guid: daa8a44815d94f4983c88ae5c516532f, type: 3}
+  clueSprite: {fileID: 21300000, guid: 1640ed13bbcff3c33135f4f686a6059f, type: 3}
+  gateSprite: {fileID: 0}
+  width: 341.333333
+  terrainHeight: 30.875
+  start: {x: 88.6000, y: 4.7000}
+  exit: {x: 212.5000, y: 4.7500}
+  clue: {x: 101.2800, y: 10.2700}
+  clueName: "씨앗지기"
+  boss: 0
+  optionalClue: 0
+  awardsGloves: 1
+  encounters:
+  - enemy: {fileID: 11400000, guid: 8a670a15716026a44877b09ea2d963a7, type: 2}
+    prefab: {fileID: 5324824036362215853, guid: c185a0a5e8eeaab43b7cb57b6090e2c0, type: 3}
+    position: {x: 90.2500, y: 4.4500}
+  - enemy: {fileID: 11400000, guid: c70f469b4280f144891f9acc826ac0a0, type: 2}
+    prefab: {fileID: 2913034197418146999, guid: 5e706281f69865e4087683695cd59442, type: 3}
+    position: {x: 91.8333, y: 9.8667}
+  - enemy: {fileID: 11400000, guid: d2417797b222e344b9fc63bf11f0066d, type: 2}
+    prefab: {fileID: 372541767586195611, guid: dfeebde71c7676d45953de00ba32b30f, type: 3}
+    position: {x: 95.2500, y: 4.4500}
+  - enemy: {fileID: 11400000, guid: 8a670a15716026a44877b09ea2d963a7, type: 2}
+    prefab: {fileID: 5324824036362215853, guid: c185a0a5e8eeaab43b7cb57b6090e2c0, type: 3}
+    position: {x: 112.7500, y: 13.0750}
+  - enemy: {fileID: 11400000, guid: c70f469b4280f144891f9acc826ac0a0, type: 2}
+    prefab: {fileID: 2913034197418146999, guid: 5e706281f69865e4087683695cd59442, type: 3}
+    position: {x: 114.6875, y: 20.0750}
+  - enemy: {fileID: 11400000, guid: d2417797b222e344b9fc63bf11f0066d, type: 2}
+    prefab: {fileID: 372541767586195611, guid: dfeebde71c7676d45953de00ba32b30f, type: 3}
+    position: {x: 121.3958, y: 13.0750}
+  - enemy: {fileID: 11400000, guid: 8a670a15716026a44877b09ea2d963a7, type: 2}
+    prefab: {fileID: 5324824036362215853, guid: c185a0a5e8eeaab43b7cb57b6090e2c0, type: 3}
+    position: {x: 128.5417, y: 21.4083}
+  - enemy: {fileID: 11400000, guid: c70f469b4280f144891f9acc826ac0a0, type: 2}
+    prefab: {fileID: 2913034197418146999, guid: 5e706281f69865e4087683695cd59442, type: 3}
+    position: {x: 137.6458, y: 24.2417}
+  - enemy: {fileID: 11400000, guid: d2417797b222e344b9fc63bf11f0066d, type: 2}
+    prefab: {fileID: 372541767586195611, guid: dfeebde71c7676d45953de00ba32b30f, type: 3}
+    position: {x: 137.6458, y: 6.1583}
+  - enemy: {fileID: 11400000, guid: 8a670a15716026a44877b09ea2d963a7, type: 2}
+    prefab: {fileID: 5324824036362215853, guid: c185a0a5e8eeaab43b7cb57b6090e2c0, type: 3}
+    position: {x: 138.0000, y: 2.0333}
+  - enemy: {fileID: 11400000, guid: c70f469b4280f144891f9acc826ac0a0, type: 2}
+    prefab: {fileID: 2913034197418146999, guid: 5e706281f69865e4087683695cd59442, type: 3}
+    position: {x: 138.7500, y: 10.9917}
+  - enemy: {fileID: 11400000, guid: d2417797b222e344b9fc63bf11f0066d, type: 2}
+    prefab: {fileID: 372541767586195611, guid: dfeebde71c7676d45953de00ba32b30f, type: 3}
+    position: {x: 138.8958, y: 15.0333}
+  - enemy: {fileID: 11400000, guid: 8a670a15716026a44877b09ea2d963a7, type: 2}
+    prefab: {fileID: 5324824036362215853, guid: c185a0a5e8eeaab43b7cb57b6090e2c0, type: 3}
+    position: {x: 140.3542, y: 6.1583}
+  - enemy: {fileID: 11400000, guid: c70f469b4280f144891f9acc826ac0a0, type: 2}
+    prefab: {fileID: 2913034197418146999, guid: 5e706281f69865e4087683695cd59442, type: 3}
+    position: {x: 141.6250, y: 20.0750}
+  - enemy: {fileID: 11400000, guid: d2417797b222e344b9fc63bf11f0066d, type: 2}
+    prefab: {fileID: 372541767586195611, guid: dfeebde71c7676d45953de00ba32b30f, type: 3}
+    position: {x: 143.7500, y: 16.2000}
+  - enemy: {fileID: 11400000, guid: 8a670a15716026a44877b09ea2d963a7, type: 2}
+    prefab: {fileID: 5324824036362215853, guid: c185a0a5e8eeaab43b7cb57b6090e2c0, type: 3}
+    position: {x: 146.4375, y: 2.0333}
+  - enemy: {fileID: 11400000, guid: c70f469b4280f144891f9acc826ac0a0, type: 2}
+    prefab: {fileID: 2913034197418146999, guid: 5e706281f69865e4087683695cd59442, type: 3}
+    position: {x: 147.5417, y: 10.4083}
+  - enemy: {fileID: 11400000, guid: d2417797b222e344b9fc63bf11f0066d, type: 2}
+    prefab: {fileID: 372541767586195611, guid: dfeebde71c7676d45953de00ba32b30f, type: 3}
+    position: {x: 148.0417, y: 6.1583}
+  - enemy: {fileID: 11400000, guid: 8a670a15716026a44877b09ea2d963a7, type: 2}
+    prefab: {fileID: 5324824036362215853, guid: c185a0a5e8eeaab43b7cb57b6090e2c0, type: 3}
+    position: {x: 151.4583, y: 6.1167}
+  - enemy: {fileID: 11400000, guid: c70f469b4280f144891f9acc826ac0a0, type: 2}
+    prefab: {fileID: 2913034197418146999, guid: 5e706281f69865e4087683695cd59442, type: 3}
+    position: {x: 158.4167, y: 14.4083}
+  - enemy: {fileID: 11400000, guid: d2417797b222e344b9fc63bf11f0066d, type: 2}
+    prefab: {fileID: 372541767586195611, guid: dfeebde71c7676d45953de00ba32b30f, type: 3}
+    position: {x: 160.0417, y: 19.4083}
+  - enemy: {fileID: 11400000, guid: 8a670a15716026a44877b09ea2d963a7, type: 2}
+    prefab: {fileID: 5324824036362215853, guid: c185a0a5e8eeaab43b7cb57b6090e2c0, type: 3}
+    position: {x: 161.1250, y: 10.5750}
+  - enemy: {fileID: 11400000, guid: c70f469b4280f144891f9acc826ac0a0, type: 2}
+    prefab: {fileID: 2913034197418146999, guid: 5e706281f69865e4087683695cd59442, type: 3}
+    position: {x: 161.4583, y: 2.0333}
+  - enemy: {fileID: 11400000, guid: d2417797b222e344b9fc63bf11f0066d, type: 2}
+    prefab: {fileID: 372541767586195611, guid: dfeebde71c7676d45953de00ba32b30f, type: 3}
+    position: {x: 162.2083, y: 22.9500}
+  - enemy: {fileID: 11400000, guid: 8a670a15716026a44877b09ea2d963a7, type: 2}
+    prefab: {fileID: 5324824036362215853, guid: c185a0a5e8eeaab43b7cb57b6090e2c0, type: 3}
+    position: {x: 165.7917, y: 22.9500}
+  - enemy: {fileID: 11400000, guid: c70f469b4280f144891f9acc826ac0a0, type: 2}
+    prefab: {fileID: 2913034197418146999, guid: 5e706281f69865e4087683695cd59442, type: 3}
+    position: {x: 168.6250, y: 10.7833}
+  - enemy: {fileID: 11400000, guid: d2417797b222e344b9fc63bf11f0066d, type: 2}
+    prefab: {fileID: 372541767586195611, guid: dfeebde71c7676d45953de00ba32b30f, type: 3}
+    position: {x: 177.0833, y: 25.4500}
+  - enemy: {fileID: 11400000, guid: 8a670a15716026a44877b09ea2d963a7, type: 2}
+    prefab: {fileID: 5324824036362215853, guid: c185a0a5e8eeaab43b7cb57b6090e2c0, type: 3}
+    position: {x: 180.6250, y: 11.4917}
+  - enemy: {fileID: 11400000, guid: c70f469b4280f144891f9acc826ac0a0, type: 2}
+    prefab: {fileID: 2913034197418146999, guid: 5e706281f69865e4087683695cd59442, type: 3}
+    position: {x: 184.5833, y: 3.8250}
+  - enemy: {fileID: 11400000, guid: d2417797b222e344b9fc63bf11f0066d, type: 2}
+    prefab: {fileID: 372541767586195611, guid: dfeebde71c7676d45953de00ba32b30f, type: 3}
+    position: {x: 184.7917, y: 21.4083}
+  - enemy: {fileID: 11400000, guid: 8a670a15716026a44877b09ea2d963a7, type: 2}
+    prefab: {fileID: 5324824036362215853, guid: c185a0a5e8eeaab43b7cb57b6090e2c0, type: 3}
+    position: {x: 185.8750, y: 8.2000}
+  - enemy: {fileID: 11400000, guid: c70f469b4280f144891f9acc826ac0a0, type: 2}
+    prefab: {fileID: 2913034197418146999, guid: 5e706281f69865e4087683695cd59442, type: 3}
+    position: {x: 195.7708, y: 24.2417}
+  - enemy: {fileID: 11400000, guid: d2417797b222e344b9fc63bf11f0066d, type: 2}
+    prefab: {fileID: 372541767586195611, guid: dfeebde71c7676d45953de00ba32b30f, type: 3}
+    position: {x: 198.9583, y: 13.0750}
+  - enemy: {fileID: 11400000, guid: 8a670a15716026a44877b09ea2d963a7, type: 2}
+    prefab: {fileID: 5324824036362215853, guid: c185a0a5e8eeaab43b7cb57b6090e2c0, type: 3}
+    position: {x: 201.5000, y: 20.0750}
+  - enemy: {fileID: 11400000, guid: c70f469b4280f144891f9acc826ac0a0, type: 2}
+    prefab: {fileID: 2913034197418146999, guid: 5e706281f69865e4087683695cd59442, type: 3}
+    position: {x: 204.2917, y: 15.4083}
+  - enemy: {fileID: 11400000, guid: d2417797b222e344b9fc63bf11f0066d, type: 2}
+    prefab: {fileID: 372541767586195611, guid: dfeebde71c7676d45953de00ba32b30f, type: 3}
+    position: {x: 205.3750, y: 20.0750}
+  - enemy: {fileID: 11400000, guid: 8a670a15716026a44877b09ea2d963a7, type: 2}
+    prefab: {fileID: 5324824036362215853, guid: c185a0a5e8eeaab43b7cb57b6090e2c0, type: 3}
+    position: {x: 211.6250, y: 15.4083}
+  decor: []
+  arrival: {fileID: 0}
+  investigation: {fileID: 11400000, guid: cfd253dbdc95596e82e488635233b1b3, type: 2}
+  victory: {fileID: 0}
+  role: 0
+  keepClueVisible: 0
+  clueHeight: 1.38
+  routeSection:
+    enabled: 1
+    burrowAvailable: 1
+    grappleAvailable: 1
+    objective: "갱도 위에서 씨앗지기를 만나자"
+    afterClueObjective: "갱도를 지나 씨앗 운반로를 찾자"
+    keeperJoinsAfterClue: 1
+    allowExitWithEnemies: 1
+    clueRadius: 4.3
+    exitRadius: 3.0

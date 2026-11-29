@@ -2,6 +2,8 @@
 	"name": "JYW.Framework",
 	"references": [
 		"JYW.FrameWork.Core",
+        "JYW.ObjectMaker.Runtime",
+        "Unity.InputSystem",
 		"UnityEngine.UI"
   ]
 }

@@ -16,14 +16,14 @@
 
 1. `AutoSetup`이 첫 Play 요청을 잠시 보류합니다.
 2. 정확한 GUID의 `Presentation.unity`를 Build Settings에 활성 상태로 등록합니다.
-3. Presentation 씬의 `EventPlayManager`를 확인하고, 비어 있는 프리팹 참조만 자동 연결합니다.
+3. Presentation 씬의 `AllinOneManager`를 확인하고, 비어 있는 프리팹 참조만 자동 연결합니다.
    이미 사용자가 연결한 참조는 덮어쓰지 않습니다.
 4. 이전 형식 EventSO가 있으면 데이터를 백업한 뒤 직렬화 순환이 없는 형식으로 변환합니다.
 5. 설정 성공 후 Unity가 자동으로 Play를 다시 시작합니다.
 6. 런타임에서 `Presentation` 씬이 Additive로 로드됩니다.
 7. 시작한 게임 씬 이름에 맞춰 모든 `Resources/Presentation/<씬 이름>` 폴더에서 `EventSO`를 읽습니다.
 8. 해당 씬 폴더에서 실행 방식이 `Condition`인 EventSO만 자동 감시하고, 조건이 충족되면 한 번 실행합니다.
-   `None`인 EventSO는 자동 실행하지 않으며 `EventPlayManager.PlayEvent(...)`로 호출해야 합니다.
+   `None`인 EventSO는 자동 실행하지 않으며 `AllinOneManager.PlayEvent(...)`로 호출해야 합니다.
 
 ## EventSO 위치와 실행 순서
 

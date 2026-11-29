@@ -130,7 +130,7 @@ GameObject:
   - component: {fileID: 1533129385}
   - component: {fileID: 1533129386}
   m_Layer: 0
-  m_Name: EventPlayManager
+  m_Name: AllinOneManager
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -165,6 +165,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   softSpeechPrefab: {fileID: 6616472123035368123, guid: 00c366de392e1424e871abf62b1dc3b0, type: 3}
   hardSpeechPrefab: {fileID: 6616472123035368123, guid: b6a66dd42ecd8f74587a206befa695f0, type: 3}
+  audioVoicePrefab: {fileID: 1000, guid: 9876c2c6dd454a51bf8c01aa64d835d6, type: 3}
+  gameplayBindings: {fileID: 11400000, guid: c0a4ad8b587a4d95a278da65348bf817, type: 2}
+  normalSpeechPrefab: {fileID: 6616472123035368123, guid: a6b770d14752477eb8eb70d6194624c1, type: 3}
   memoPrefab: {fileID: 7002526125472452948, guid: 9447052421f5fa34db48941fdea773ca, type: 3}
   eventCamera: {fileID: 3880962040686794066, guid: 4401339c56720e24d816b7fe9f2ea2bb, type: 3}
   choiceCanvasPrefab: {fileID: 9127147122880995110, guid: d8140f2b7552adb48890b2a1fe9357a4, type: 3}

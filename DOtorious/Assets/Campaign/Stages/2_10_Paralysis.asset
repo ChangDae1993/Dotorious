@@ -1,0 +1,53 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0ffb743eeed940d5ad213301462c7694, type: 3}
+  m_Name: 2_10_Paralysis
+  m_EditorClassIdentifier: JYW.Framework::Dotorious.Campaign.CampaignStage
+  UseCondition: 0
+  Conditions: []
+  ConditionSteps: []
+  chapter: 2
+  number: 2-10
+  place: "\uD314\uB77C\uB85C\uC774\uB4DC\uC758 \uACF5\uD130"
+  terrain: {fileID: 489830646972150479, guid: e25da2e8bf4bb8d4c9b85a8b80ea4455, type: 3}
+  backdrop: {fileID: 21300000, guid: 72ea3624826a471a93a17fd8a6ab64f9, type: 3}
+  clueSprite: {fileID: 0}
+  gateSprite: {fileID: 21300000, guid: 215dd7cc91e931a83e6c731d115cd33a, type: 3}
+  width: 22
+  terrainHeight: 8
+  start: {x: 1.5, y: 2}
+  exit: {x: 20.5, y: 2.13}
+  clue: {x: 12.54, y: 1.63}
+  clueName: 
+  boss: 1
+  optionalClue: 0
+  awardsGloves: 0
+  encounters:
+  - enemy: {fileID: 11400000, guid: da7fb87339a6c564aa25b277706bf8e9, type: 2}
+    prefab: {fileID: 6747905598602025367, guid: e41aa793d7e208b4a83d8ef630eb65b6, type: 3}
+    position: {x: 14.52, y: 2.0411878}
+  decor:
+  - sprite: {fileID: 21300000, guid: 955d2e91b21714b6aee3033d12ed7d32, type: 3}
+    position: {x: 3.52, y: 1.6}
+    scale: 0.85
+  - sprite: {fileID: 21300000, guid: 9aa35798dacc75d16d67f2d4e3501a0f, type: 3}
+    position: {x: 10.34, y: 1.3623469}
+    scale: 0.68
+  - sprite: {fileID: 21300000, guid: 4ca499414d6b1eee694a51df48b54840, type: 3}
+    position: {x: 17.16, y: 1.4731407}
+    scale: 0.85
+  arrival: {fileID: 11400000, guid: 8d95d728412c766f65f7c6b22290f206, type: 2}
+  investigation: {fileID: 0}
+  victory: {fileID: 11400000, guid: 86e1acf20e38e5a713cda75d01c9763f, type: 2}
+  role: 3
+  keepClueVisible: 0
+  clueHeight: 1.05

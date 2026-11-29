@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ae62fcccccff824489cb424ff73c83a1, type: 3}
+  m_Name: "C2_3"
+  m_EditorClassIdentifier: "JYW.Framework::JYW.Game.EventPlay.EventSO"
+  UseCondition: 0
+  Conditions: []
+  ConditionSteps:
+  - Flags:
+      IsSpeeches: 1
+      IsLock: 1
+    Speeches:
+      IsPortraitSpeech: 1
+      PortraitSpeech:
+        AdvanceMode: 2
+        AdvanceKey: 122
+        AdvanceKeys: 7a00000078000000
+        IsTyping: 1
+        Lines:
+        - Portrait: {fileID: 21300000, guid: 8e5786b378284cfd9d76fb2d5056b4dc, type: 3}
+          SpeakerName: "도트"
+          Text: "버섯 밭 아래로 쇠파이프가 뻗어 있어. 파이프 안에서 기름이 흘러가는 소리가 나."
+          Duration: 0.24
+        - Portrait: {fileID: 21300000, guid: 8e5786b378284cfd9d76fb2d5056b4dc, type: 3}
+          SpeakerName: "도트"
+          Text: "끝은 닫힌 창고 쪽이야. 이 마을에서 퍼 올린 기름이 저기로 들어가는군."
+          Duration: 0.24
+    Lock:
+      IsLockCamera: 0
+      IsLockMove: 1
+  legacy_Condition:
+    IsCheck: 0
+    ConditionInfos: []
+  legacy_steps: []
+  legacy_noSteps: []
+  stepsGroups: []
+  elseSteps: []
+  references:
+    version: 2
+    RefIds: []

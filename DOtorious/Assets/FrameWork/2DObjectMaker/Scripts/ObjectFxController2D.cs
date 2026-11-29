@@ -47,7 +47,7 @@ namespace JYW.Game.ObjectMaker
             ObjectRuleEffectParameters settings,
             float facingDirection = 1f)
         {
-            if (!enabled || effect == ObjectRuleEffect.None)
+            if (!enabled || effect == ObjectRuleEffect.None || (actor && actor.ManagedWorld != null))
                 return;
             settings = settings ?? new ObjectRuleEffectParameters();
             settings.Sanitize();

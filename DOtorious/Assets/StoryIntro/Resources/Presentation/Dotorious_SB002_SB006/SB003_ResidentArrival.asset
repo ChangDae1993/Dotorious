@@ -126,19 +126,27 @@ MonoBehaviour:
         isTyping: 0
       HardSpeech:
         HardSpeechKey: 101
+        AdvanceKeys: 
         HardSpeechTexts: []
         IsTyping: 0
       IsPortraitSpeech: 0
       PortraitSpeech:
         AdvanceMode: 1
         AdvanceKey: 101
+        AdvanceKeys: 
         IsTyping: 1
         Lines: []
       IsSpeechBubble: 0
       SpeechBubble:
         GameObjectName: 
         SpeechBubbleTexts: []
+        AdvanceKeys: 
         isTyping: 0
+      IsNormalSpeech: 0
+      NormalSpeech:
+        Lines: []
+        AdvanceKeys: 7a00000078000000
+        IsTyping: 0
     Scenes:
       IsSetActiveScene: 0
       IsSceneChange: 0
@@ -208,36 +216,36 @@ MonoBehaviour:
         DisableColliderObjectNames: []
       UpdateComponent:
         UpdateComponents:
-        - gameObjectName: IntroDot
-          componentName: AuthorablePlayerInput2D
-          propertyName: MoveAllowed
+        - gameObjectName: AllinOneManager
+          componentName: AllinOneManager
+          propertyName: IntroMoveAllowed
           valueType: 2
           intValue: 0
           floatValue: 0
           boolValue: 0
           stringValue: 
           gameObjectValue: {fileID: 0}
-        - gameObjectName: IntroDot
-          componentName: AuthorablePlayerInput2D
-          propertyName: InteractAllowed
+        - gameObjectName: AllinOneManager
+          componentName: AllinOneManager
+          propertyName: IntroInteractAllowed
           valueType: 2
           intValue: 0
           floatValue: 0
           boolValue: 0
           stringValue: 
           gameObjectValue: {fileID: 0}
-        - gameObjectName: IntroDot
-          componentName: AuthorablePlayerInput2D
-          propertyName: DashAllowed
+        - gameObjectName: AllinOneManager
+          componentName: AllinOneManager
+          propertyName: IntroDashAllowed
           valueType: 2
           intValue: 0
           floatValue: 0
           boolValue: 0
           stringValue: 
           gameObjectValue: {fileID: 0}
-        - gameObjectName: IntroDot
-          componentName: AuthorablePlayerInput2D
-          propertyName: AttackAllowed
+        - gameObjectName: AllinOneManager
+          componentName: AllinOneManager
+          propertyName: IntroAttackAllowed
           valueType: 2
           intValue: 0
           floatValue: 0
@@ -307,6 +315,8 @@ MonoBehaviour:
       isCursorVisible: 0
     Choice:
       Candidates: []
+      KeyboardOnly: 0
+      ConfirmKeys: 
     Action:
       ActionName: 
     EventExe:
@@ -314,7 +324,7 @@ MonoBehaviour:
       UseCondition: 0
       Conditions: []
       ConditionSteps:
-      - rid: 3308691399027982351
+      - rid: 1899480651685167119
     JustText:
       Text: 
     Rename:
@@ -339,6 +349,7 @@ MonoBehaviour:
       isTyping: 0
     HardSpeech:
       HardSpeechKey: 101
+      AdvanceKeys: 
       HardSpeechTexts: []
       IsTyping: 0
     MoveObject:
@@ -497,19 +508,27 @@ MonoBehaviour:
         isTyping: 0
       HardSpeech:
         HardSpeechKey: 101
+        AdvanceKeys: 
         HardSpeechTexts: []
         IsTyping: 0
       IsPortraitSpeech: 0
       PortraitSpeech:
         AdvanceMode: 1
         AdvanceKey: 101
+        AdvanceKeys: 
         IsTyping: 1
         Lines: []
       IsSpeechBubble: 0
       SpeechBubble:
         GameObjectName: 
         SpeechBubbleTexts: []
+        AdvanceKeys: 
         isTyping: 0
+      IsNormalSpeech: 0
+      NormalSpeech:
+        Lines: []
+        AdvanceKeys: 7a00000078000000
+        IsTyping: 0
     Scenes:
       IsSetActiveScene: 0
       IsSceneChange: 0
@@ -642,6 +661,8 @@ MonoBehaviour:
       isCursorVisible: 0
     Choice:
       Candidates: []
+      KeyboardOnly: 0
+      ConfirmKeys: 
     Action:
       ActionName: 
     EventExe:
@@ -673,6 +694,7 @@ MonoBehaviour:
       isTyping: 0
     HardSpeech:
       HardSpeechKey: 101
+      AdvanceKeys: 
       HardSpeechTexts: []
       IsTyping: 0
     MoveObject:
@@ -772,7 +794,7 @@ MonoBehaviour:
   references:
     version: 2
     RefIds:
-    - rid: 3308691399027982351
+    - rid: 1899480651685167119
       type: {class: EventSO/EventStep, ns: JYW.Game.EventPlay, asm: JYW.Framework}
       data:
         Flags:
@@ -845,19 +867,27 @@ MonoBehaviour:
             isTyping: 0
           HardSpeech:
             HardSpeechKey: 101
+            AdvanceKeys: 
             HardSpeechTexts: []
             IsTyping: 0
           IsPortraitSpeech: 0
           PortraitSpeech:
             AdvanceMode: 1
             AdvanceKey: 101
+            AdvanceKeys: 
             IsTyping: 1
             Lines: []
           IsSpeechBubble: 0
           SpeechBubble:
             GameObjectName: 
             SpeechBubbleTexts: []
+            AdvanceKeys: 
             isTyping: 0
+          IsNormalSpeech: 0
+          NormalSpeech:
+            Lines: []
+            AdvanceKeys: 7a00000078000000
+            IsTyping: 0
         Scenes:
           IsSetActiveScene: 0
           IsSceneChange: 0
@@ -990,6 +1020,8 @@ MonoBehaviour:
           isCursorVisible: 0
         Choice:
           Candidates: []
+          KeyboardOnly: 0
+          ConfirmKeys: 
         Action:
           ActionName: 
         EventExe:
@@ -997,7 +1029,7 @@ MonoBehaviour:
           UseCondition: 0
           Conditions: []
           ConditionSteps:
-          - rid: 3308691399027982352
+          - rid: 1899480651685167120
         JustText:
           Text: 
         Rename:
@@ -1022,6 +1054,7 @@ MonoBehaviour:
           isTyping: 0
         HardSpeech:
           HardSpeechKey: 101
+          AdvanceKeys: 
           HardSpeechTexts: []
           IsTyping: 0
         MoveObject:
@@ -1111,7 +1144,7 @@ MonoBehaviour:
             CameraViewTarget: 
             CameraViewState: 0
           Timeout: 0
-    - rid: 3308691399027982352
+    - rid: 1899480651685167120
       type: {class: EventSO/EventStep, ns: JYW.Game.EventPlay, asm: JYW.Framework}
       data:
         Flags:
@@ -1183,19 +1216,27 @@ MonoBehaviour:
             isTyping: 0
           HardSpeech:
             HardSpeechKey: 101
+            AdvanceKeys: 
             HardSpeechTexts: []
             IsTyping: 0
           IsPortraitSpeech: 0
           PortraitSpeech:
             AdvanceMode: 1
             AdvanceKey: 101
+            AdvanceKeys: 
             IsTyping: 1
             Lines: []
           IsSpeechBubble: 0
           SpeechBubble:
             GameObjectName: 
             SpeechBubbleTexts: []
+            AdvanceKeys: 
             isTyping: 0
+          IsNormalSpeech: 0
+          NormalSpeech:
+            Lines: []
+            AdvanceKeys: 7a00000078000000
+            IsTyping: 0
         Scenes:
           IsSetActiveScene: 0
           IsSceneChange: 0
@@ -1352,6 +1393,8 @@ MonoBehaviour:
           isCursorVisible: 0
         Choice:
           Candidates: []
+          KeyboardOnly: 0
+          ConfirmKeys: 
         Action:
           ActionName: 
         EventExe:
@@ -1359,7 +1402,7 @@ MonoBehaviour:
           UseCondition: 0
           Conditions: []
           ConditionSteps:
-          - rid: 3308691399027982353
+          - rid: 1899480651685167121
         JustText:
           Text: 
         Rename:
@@ -1384,6 +1427,7 @@ MonoBehaviour:
           isTyping: 0
         HardSpeech:
           HardSpeechKey: 101
+          AdvanceKeys: 
           HardSpeechTexts: []
           IsTyping: 0
         MoveObject:
@@ -1473,7 +1517,7 @@ MonoBehaviour:
             CameraViewTarget: 
             CameraViewState: 0
           Timeout: 0
-    - rid: 3308691399027982353
+    - rid: 1899480651685167121
       type: {class: EventSO/EventStep, ns: JYW.Game.EventPlay, asm: JYW.Framework}
       data:
         Flags:
@@ -1546,19 +1590,27 @@ MonoBehaviour:
             isTyping: 0
           HardSpeech:
             HardSpeechKey: 101
+            AdvanceKeys: 
             HardSpeechTexts: []
             IsTyping: 0
           IsPortraitSpeech: 0
           PortraitSpeech:
             AdvanceMode: 1
             AdvanceKey: 101
+            AdvanceKeys: 
             IsTyping: 1
             Lines: []
           IsSpeechBubble: 0
           SpeechBubble:
             GameObjectName: 
             SpeechBubbleTexts: []
+            AdvanceKeys: 
             isTyping: 0
+          IsNormalSpeech: 0
+          NormalSpeech:
+            Lines: []
+            AdvanceKeys: 7a00000078000000
+            IsTyping: 0
         Scenes:
           IsSetActiveScene: 0
           IsSceneChange: 0
@@ -1691,6 +1743,8 @@ MonoBehaviour:
           isCursorVisible: 0
         Choice:
           Candidates: []
+          KeyboardOnly: 0
+          ConfirmKeys: 
         Action:
           ActionName: 
         EventExe:
@@ -1698,7 +1752,7 @@ MonoBehaviour:
           UseCondition: 0
           Conditions: []
           ConditionSteps:
-          - rid: 3308691399027982354
+          - rid: 1899480651685167122
         JustText:
           Text: 
         Rename:
@@ -1723,6 +1777,7 @@ MonoBehaviour:
           isTyping: 0
         HardSpeech:
           HardSpeechKey: 101
+          AdvanceKeys: 
           HardSpeechTexts: []
           IsTyping: 0
         MoveObject:
@@ -1812,7 +1867,7 @@ MonoBehaviour:
             CameraViewTarget: 
             CameraViewState: 0
           Timeout: 0
-    - rid: 3308691399027982354
+    - rid: 1899480651685167122
       type: {class: EventSO/EventStep, ns: JYW.Game.EventPlay, asm: JYW.Framework}
       data:
         Flags:
@@ -1893,19 +1948,27 @@ MonoBehaviour:
             isTyping: 0
           HardSpeech:
             HardSpeechKey: 101
+            AdvanceKeys: 
             HardSpeechTexts: []
             IsTyping: 0
           IsPortraitSpeech: 0
           PortraitSpeech:
             AdvanceMode: 1
             AdvanceKey: 101
+            AdvanceKeys: 
             IsTyping: 1
             Lines: []
           IsSpeechBubble: 0
           SpeechBubble:
             GameObjectName: 
             SpeechBubbleTexts: []
+            AdvanceKeys: 
             isTyping: 0
+          IsNormalSpeech: 0
+          NormalSpeech:
+            Lines: []
+            AdvanceKeys: 7a00000078000000
+            IsTyping: 0
         Scenes:
           IsSetActiveScene: 0
           IsSceneChange: 0
@@ -1975,36 +2038,36 @@ MonoBehaviour:
             DisableColliderObjectNames: []
           UpdateComponent:
             UpdateComponents:
-            - gameObjectName: IntroDot
-              componentName: AuthorablePlayerInput2D
-              propertyName: MoveAllowed
+            - gameObjectName: AllinOneManager
+              componentName: AllinOneManager
+              propertyName: IntroMoveAllowed
               valueType: 2
               intValue: 0
               floatValue: 0
               boolValue: 1
               stringValue: 
               gameObjectValue: {fileID: 0}
-            - gameObjectName: IntroDot
-              componentName: AuthorablePlayerInput2D
-              propertyName: InteractAllowed
+            - gameObjectName: AllinOneManager
+              componentName: AllinOneManager
+              propertyName: IntroInteractAllowed
               valueType: 2
               intValue: 0
               floatValue: 0
               boolValue: 1
               stringValue: 
               gameObjectValue: {fileID: 0}
-            - gameObjectName: IntroDot
-              componentName: AuthorablePlayerInput2D
-              propertyName: DashAllowed
+            - gameObjectName: AllinOneManager
+              componentName: AllinOneManager
+              propertyName: IntroDashAllowed
               valueType: 2
               intValue: 0
               floatValue: 0
               boolValue: 0
               stringValue: 
               gameObjectValue: {fileID: 0}
-            - gameObjectName: IntroDot
-              componentName: AuthorablePlayerInput2D
-              propertyName: AttackAllowed
+            - gameObjectName: AllinOneManager
+              componentName: AllinOneManager
+              propertyName: IntroAttackAllowed
               valueType: 2
               intValue: 0
               floatValue: 0
@@ -2074,6 +2137,8 @@ MonoBehaviour:
           isCursorVisible: 0
         Choice:
           Candidates: []
+          KeyboardOnly: 0
+          ConfirmKeys: 
         Action:
           ActionName: 
         EventExe:
@@ -2081,7 +2146,7 @@ MonoBehaviour:
           UseCondition: 0
           Conditions: []
           ConditionSteps:
-          - rid: 3308691399027982355
+          - rid: 1899480651685167123
         JustText:
           Text: 
         Rename:
@@ -2106,6 +2171,7 @@ MonoBehaviour:
           isTyping: 0
         HardSpeech:
           HardSpeechKey: 101
+          AdvanceKeys: 
           HardSpeechTexts: []
           IsTyping: 0
         MoveObject:
@@ -2195,7 +2261,7 @@ MonoBehaviour:
             CameraViewTarget: 
             CameraViewState: 0
           Timeout: 0
-    - rid: 3308691399027982355
+    - rid: 1899480651685167123
       type: {class: EventSO/EventStep, ns: JYW.Game.EventPlay, asm: JYW.Framework}
       data:
         Flags:
@@ -2276,19 +2342,27 @@ MonoBehaviour:
             isTyping: 0
           HardSpeech:
             HardSpeechKey: 101
+            AdvanceKeys: 
             HardSpeechTexts: []
             IsTyping: 0
           IsPortraitSpeech: 0
           PortraitSpeech:
             AdvanceMode: 1
             AdvanceKey: 101
+            AdvanceKeys: 
             IsTyping: 1
             Lines: []
           IsSpeechBubble: 0
           SpeechBubble:
             GameObjectName: 
             SpeechBubbleTexts: []
+            AdvanceKeys: 
             isTyping: 0
+          IsNormalSpeech: 0
+          NormalSpeech:
+            Lines: []
+            AdvanceKeys: 7a00000078000000
+            IsTyping: 0
         Scenes:
           IsSetActiveScene: 0
           IsSceneChange: 0
@@ -2421,6 +2495,8 @@ MonoBehaviour:
           isCursorVisible: 0
         Choice:
           Candidates: []
+          KeyboardOnly: 0
+          ConfirmKeys: 
         Action:
           ActionName: 
         EventExe:
@@ -2452,6 +2528,7 @@ MonoBehaviour:
           isTyping: 0
         HardSpeech:
           HardSpeechKey: 101
+          AdvanceKeys: 
           HardSpeechTexts: []
           IsTyping: 0
         MoveObject:

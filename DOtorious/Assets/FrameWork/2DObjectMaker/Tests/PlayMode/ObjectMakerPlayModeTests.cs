@@ -197,7 +197,7 @@ namespace JYW.Game.ObjectMaker.Tests
 
             Assert.AreEqual(ObjectBrainState.Chase, brain.State);
             Assert.AreSame(player, brain.Target);
-            Assert.AreEqual(FrameWorkFeatureGate.IsEnabled(FrameWorkModule.ObjectMaker),
+            Assert.AreEqual(FrameWorkFeatureGate.IsEnabled(FrameWorkModule.ObjectMaker) && !FrameWorkFeatureGate.IsEnabled(FrameWorkModule.Presentation),
                 GameObject.Find("2DObjectMakerAutoRunner") != null);
             yield return new WaitForFixedUpdate();
             Assert.AreEqual(0.7f, monster.Body.linearVelocity.x, 0.12f);
@@ -205,6 +205,52 @@ namespace JYW.Game.ObjectMaker.Tests
             AsyncOperation unload = SceneManager.UnloadSceneAsync(additiveScene);
             while (unload != null && !unload.isDone)
                 yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator ManagedRapidComboWaitsForManagerTicksBetweenHits()
+        {
+            var enemyDefinition = CreateDefinition(ObjectKind.Monster, data =>
+            {
+                data.attack.contactDamage = 0;
+                data.ai.rules.Clear();
+                data.ai.rules.Add(new ObjectAIRule
+                {
+                    when = ObjectAICondition.HasTarget,
+                    action = ObjectAIAction.Attack,
+                    settings = new ObjectAIActionParameters
+                    {
+                        attackPattern = ObjectAttackPattern.RapidCombo,
+                        damage = 1, knockback = 0, attackRange = 3f,
+                        groundMovement = false, prepareSeconds = 0,
+                        recoverySeconds = 5, cooldownSeconds = 5
+                    }
+                });
+            });
+            var playerDefinition = CreateDefinition(ObjectKind.Player, data =>
+            {
+                data.core.maxHealth = 10; data.core.defense = 0;
+                data.hit.knockback = 0; data.hit.blinkSeconds = 0;
+            });
+            var enemy = CreateActor("ManagedComboEnemy", enemyDefinition, Vector2.zero, true);
+            var player = CreateActor("ManagedComboTarget", playerDefinition, Vector2.right);
+            using (var world = new ManagedObjectWorld())
+            {
+                world.Bind(enemy); world.Bind(player);
+                var brain = enemy.GetComponent<ObjectMonsterBrain2D>();
+                yield return null;
+                brain.ForceTarget(player);
+                int hits = 0;
+                player.Damaged += _ => hits++;
+                float until = Time.realtimeSinceStartup + 3;
+                while (hits == 0 && Time.realtimeSinceStartup < until) { world.Tick(); yield return null; }
+                Assert.AreEqual(1, hits, "The authored RapidCombo must land its first hit.");
+                yield return new WaitForSeconds(.25f);
+                Assert.AreEqual(1, hits, "A paused manager must not advance the next two strikes.");
+                until = Time.realtimeSinceStartup + 3;
+                while (hits < 3 && Time.realtimeSinceStartup < until) { world.Tick(); yield return null; }
+                Assert.AreEqual(3, hits, "Resuming manager ticks must finish exactly three hits.");
+            }
         }
 
         [UnityTest]
@@ -853,6 +899,35 @@ namespace JYW.Game.ObjectMaker.Tests
         }
 
         [UnityTest]
+        public IEnumerator PlayerNeedsAnUpwardSupportingFaceAndCannotRechargeJumpOnTakeoff()
+        {
+            var deck = new GameObject("One-way test platform");
+            cleanup.Add(deck);
+            var platform = deck.AddComponent<PlatformEffector2D>();
+            platform.useOneWay = true;
+            var surface = deck.AddComponent<BoxCollider2D>();
+            surface.size = new Vector2(3f, .6f);
+            surface.usedByEffector = true;
+            var definition = CreateDefinition(ObjectKind.Player);
+            var player = CreateActor("Grounding player", definition, new Vector2(-1.55f, .43f));
+            player.Body.bodyType = RigidbodyType2D.Dynamic;
+            var probe = new GameObject("GroundProbe").transform;
+            probe.SetParent(player.transform, false);
+            probe.localPosition = Vector3.down * .5f;
+            var controller = player.gameObject.AddComponent<ObjectPlayerController2D>();
+            controller.Configure(player, player.Body, player.BodyCollider, probe);
+            Physics2D.SyncTransforms();
+            Assert.IsFalse(controller.RefreshGrounded(), "The side of a one-way collider is not a floor");
+            Assert.IsFalse(controller.TryJump());
+            player.Body.position = new Vector2(0, .81f);
+            Physics2D.SyncTransforms();
+            Assert.IsTrue(controller.TryJump(), "Top face should support a jump");
+            Assert.IsFalse(controller.RefreshGrounded(), "The launch frame must already be airborne");
+            Assert.IsFalse(controller.TryJump(), "The old floor contact must not recharge a second jump");
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator PlayerJumpUsesLowestAttachedColliderForGrounding()
         {
             CreateGround(new Vector2(0f, -2.67f), new Vector2(20f, 1f));
@@ -1071,8 +1146,8 @@ namespace JYW.Game.ObjectMaker.Tests
             yield return null;
 
             Assert.AreEqual(presentationEnabled,
-                GameObject.Find("PresentationAutoRunner") != null);
-            Assert.AreEqual(objectMakerEnabled,
+                GameObject.Find("AllinOneManager") != null);
+            Assert.AreEqual(objectMakerEnabled && !presentationEnabled,
                 GameObject.Find("2DObjectMakerAutoRunner") != null);
             Assert.AreEqual(objectMakerEnabled, actor.enabled);
 

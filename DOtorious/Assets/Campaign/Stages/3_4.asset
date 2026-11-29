@@ -1,0 +1,53 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0ffb743eeed940d5ad213301462c7694, type: 3}
+  m_Name: 3_4
+  m_EditorClassIdentifier: JYW.Framework::Dotorious.Campaign.CampaignStage
+  UseCondition: 0
+  Conditions: []
+  ConditionSteps: []
+  chapter: 3
+  number: 3-4
+  place: "\uB2E8\uC18D\uC758 \uACE8\uBAA9"
+  terrain: {fileID: 2801561688479891209, guid: 3bfd6fff79d5a3a489bd5d24b56e4d60, type: 3}
+  backdrop: {fileID: 21300000, guid: c4c34bbc94ae4f94b5ce6f805c31289d, type: 3}
+  clueSprite: {fileID: 0}
+  gateSprite: {fileID: 21300000, guid: 215dd7cc91e931a83e6c731d115cd33a, type: 3}
+  width: 21
+  terrainHeight: 8
+  start: {x: 1.5, y: 1.95}
+  exit: {x: 19.5, y: 2.08}
+  clue: {x: 11.97, y: 1.28}
+  clueName: 
+  boss: 1
+  optionalClue: 0
+  awardsGloves: 0
+  encounters:
+  - enemy: {fileID: 11400000, guid: 9d70f1e2e8c118044a45f0e81b2e5850, type: 2}
+    prefab: {fileID: 4498140088449341276, guid: 7ea33c14951c0f746a3582f6a7118007, type: 3}
+    position: {x: 13.860001, y: 1.7644699}
+  decor:
+  - sprite: {fileID: 21300000, guid: 955d2e91b21714b6aee3033d12ed7d32, type: 3}
+    position: {x: 3.36, y: 1.55}
+    scale: 0.85
+  - sprite: {fileID: 21300000, guid: be4eb3b11de3cc275f158a5d1886e450, type: 3}
+    position: {x: 9.87, y: 1.1151396}
+    scale: 0.68
+  - sprite: {fileID: 21300000, guid: 4bc1714fe5ac626f515f58969123818d, type: 3}
+    position: {x: 16.38, y: 1.2565196}
+    scale: 0.85
+  arrival: {fileID: 11400000, guid: 871ed6aeeb4a3e6364820cfcfc219966, type: 2}
+  investigation: {fileID: 0}
+  victory: {fileID: 11400000, guid: 2374912f9d9bd69160e83124d9b322b5, type: 2}
+  role: 0
+  keepClueVisible: 0
+  clueHeight: 1.05

@@ -256,15 +256,18 @@ internal static class EventTimelineBuilder
             var g = s.Speeches;
             if (g.IsSoftSpeech) Speech("Speeches.SoftSpeech", "Soft Speech", g.SoftSpeech?.SoftSpeechTexts);
             if (g.IsSpeechBubble) Speech("Speeches.SpeechBubble", "Speech Bubble", g.SpeechBubble?.SpeechBubbleTexts, Target(g.SpeechBubble?.GameObjectName));
+            if (g.IsNormalSpeech && g.NormalSpeech?.Lines?.Count > 0)
+                Add("Speeches.NormalSpeech", "Speech", "Normal Speech", string.Join(" → ",g.NormalSpeech.Lines.Where(l => l != null).Select(l => l.Text)),
+                    end: g.NormalSpeech.Lines.Where(l => l != null).Sum(l => Seconds(l.Duration)), variable: true, open: true, note: "최소 표시 시간 이후 입력 대기");
             if (g.IsHardSpeech && g.HardSpeech?.HardSpeechTexts?.Count > 0)
                 Add("Speeches.HardSpeech", "Speech", "Hard Speech", string.Join(" → ", g.HardSpeech.HardSpeechTexts),
                     variable: true, open: true, note: g.HardSpeech.HardSpeechKey + " 입력 대기");
             if (g.IsPortraitSpeech && g.PortraitSpeech?.Lines != null && g.PortraitSpeech.Lines.Length > 0)
             {
-                var v = g.PortraitSpeech; bool input = v.AdvanceMode == PortraitAdvanceMode.Input;
+                var v = g.PortraitSpeech; bool input = v.AdvanceMode == PortraitAdvanceMode.Input; bool normal = v.AdvanceMode == PortraitAdvanceMode.Normal;
                 Add("Speeches.PortraitSpeech", "Speech", "Portrait Speech", string.Join(" → ", v.Lines.Where(l => l != null).Select(l => l.SpeakerName + ": " + l.Text)),
-                    end: input ? 0 : v.Lines.Where(l => l != null).Sum(l => Seconds(l.Duration)), variable: input, open: input,
-                    note: input ? v.AdvanceKey + " 입력 대기" : "대사별 Duration 합계");
+                    end: input ? 0 : v.Lines.Where(l => l != null).Sum(l => Seconds(l.Duration)), variable: input || normal, open: input || normal,
+                    note: normal ? "최소 표시 시간 이후 입력 대기" : input ? v.AdvanceKey + " 입력 대기" : "대사별 Duration 합계");
             }
         }
         if (f.IsJustText && s.JustText != null) Add("JustText", "Speech", "Text", s.JustText.Text, waitEnd: 0, open: true, note: "표시 후 유지 · 다음 Phase를 막지 않음");

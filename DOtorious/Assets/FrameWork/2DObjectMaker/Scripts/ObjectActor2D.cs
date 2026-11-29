@@ -33,6 +33,7 @@ namespace JYW.Game.ObjectMaker
         public event Action<ObjectDamageResult> Damaged;
         public event Action<ObjectActor2D> Died;
 
+        public ManagedObjectWorld ManagedWorld { get; internal set; }
         public ObjectDefinitionSO Definition => definition;
         public ObjectDefinitionData Data => definition != null ? definition.Data : null;
         public ObjectKind Kind => Data != null ? Data.kind : ObjectKind.Neutral;
@@ -80,6 +81,7 @@ namespace JYW.Game.ObjectMaker
         private void OnDisable()
         {
             ObjectMakerRegistry.Unregister(this);
+            managedBlinkStart = -1f;
             if (blinkCoroutine != null)
             {
                 StopCoroutine(blinkCoroutine);
@@ -92,6 +94,14 @@ namespace JYW.Game.ObjectMaker
         private void OnValidate()
         {
             ResolveReferences();
+        }
+
+        public void UseDefinition(ObjectDefinitionSO source)
+        {
+            if (!source) throw new ArgumentNullException(nameof(source));
+            if (definition == source) return;
+            definition = source;
+            RefreshFromDefinition(true);
         }
 
         public void Configure(
@@ -345,11 +355,12 @@ namespace JYW.Game.ObjectMaker
             SetAnimatorTrigger(ObjectAnimatorGraph2D.DeadParameter);
             AudioController?.PlayDetachedOneShot(definition.Data.destruction.sound);
             GameObject effect = definition.Data.destruction.effectPrefab;
-            if (effect != null)
+            if (effect != null && ManagedWorld == null)
                 Instantiate(effect, transform.position, transform.rotation);
 
             try
             {
+                ManagedWorld?.Death(this);
                 Died?.Invoke(this);
             }
             finally
@@ -452,11 +463,35 @@ namespace JYW.Game.ObjectMaker
             body.position += Vector2.right * direction * knockback;
         }
 
+        private float managedBlinkStart = -1f;
+
+        internal void TickManagedBlink()
+        {
+            if (managedBlinkStart < 0f) return;
+            float elapsed = Time.realtimeSinceStartup - managedBlinkStart;
+            var settings = Data.hit;
+            if (elapsed >= settings.blinkSeconds)
+            {
+                managedBlinkStart = -1f;
+                RestoreVisualColor();
+                return;
+            }
+            int segment = Mathf.FloorToInt(elapsed * Mathf.Max(1, settings.blinkCount) * 2f / settings.blinkSeconds);
+            SetVisualAlpha((segment & 1) == 0 ? .2f : 1f);
+        }
+
         private void StartBlink()
         {
             if (spriteRenderer == null || definition == null || definition.Data.hit.blinkSeconds <= 0f)
                 return;
 
+            if (ManagedWorld != null)
+            {
+                if (managedBlinkStart < 0f) originalColor = spriteRenderer.color;
+                managedBlinkStart = Time.realtimeSinceStartup;
+                TickManagedBlink();
+                return;
+            }
             if (blinkCoroutine != null)
                 StopCoroutine(blinkCoroutine);
             blinkCoroutine = StartCoroutine(BlinkRoutine());

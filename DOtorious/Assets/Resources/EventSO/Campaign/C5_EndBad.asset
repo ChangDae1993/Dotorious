@@ -1,0 +1,133 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ae62fcccccff824489cb424ff73c83a1, type: 3}
+  m_Name: "C5_EndBad"
+  m_EditorClassIdentifier: "JYW.Framework::JYW.Game.EventPlay.EventSO"
+  UseCondition: 0
+  Conditions: []
+  ConditionSteps:
+  - Flags:
+      IsObjects: 1
+      IsComponents: 1
+      IsWait: 1
+      IsEventExe: 1
+    Objects:
+      IsSpawnObject: 1
+      SpawnObject:
+        SpawnDatas:
+        - prefab: {fileID: 6000, guid: 663602ced34e832a7516f6f43aec9904, type: 3}
+          naming: "EndingMist"
+          IsUI: 1
+          AnchoredPosition: {x: 0, y: 0}
+          AnchorMin: {x: 0, y: 0}
+          AnchorMax: {x: 1, y: 1}
+          Pivot: {x: 0.5, y: 0.5}
+          LocalScale: {x: 1, y: 1, z: 1}
+          LocalEulerAngles: {x: 0, y: 0, z: 0}
+    Components:
+      IsVisualFade: 1
+      VisualFade:
+        Fades:
+        - ObjectName: "EndingMist"
+          IncludeChildren: 0
+          TargetAlpha: 1
+          Duration: 1.4
+          EaseInOut: 1
+    Wait:
+      WaitTime: 2.4
+    EventExe:
+      eventSO: {fileID: 0}
+      UseCondition: 0
+      Conditions: []
+      ConditionSteps:
+      - rid: 1001
+  legacy_Condition:
+    IsCheck: 0
+    ConditionInfos: []
+  legacy_steps: []
+  legacy_noSteps: []
+  stepsGroups: []
+  elseSteps: []
+  references:
+    version: 2
+    RefIds:
+    - rid: 1001
+      type: {class: EventSO/EventStep, ns: JYW.Game.EventPlay, asm: JYW.Framework}
+      data:
+        Flags:
+          IsSpeeches: 1
+          IsLock: 1
+          IsEventExe: 1
+        Speeches:
+          IsPortraitSpeech: 1
+          PortraitSpeech:
+            AdvanceMode: 2
+            AdvanceKey: 122
+            AdvanceKeys: 7a00000078000000
+            IsTyping: 1
+            Lines:
+            - Portrait: {fileID: 21300000, guid: 8e5786b378284cfd9d76fb2d5056b4dc, type: 3}
+              SpeakerName: "도트"
+              Text: "여기까지 왔는데…… 누구 목소리였지."
+              Duration: 0.24
+            - Portrait: {fileID: 21300000, guid: 5f98ca8079e8791117f1bdf200a6ebd8, type: 3}
+              SpeakerName: "산토리니"
+              Text: "도트야?"
+              Duration: 0.24
+        Lock:
+          IsLockCamera: 0
+          IsLockMove: 1
+        EventExe:
+          eventSO: {fileID: 0}
+          UseCondition: 0
+          Conditions: []
+          ConditionSteps:
+          - rid: 1002
+    - rid: 1002
+      type: {class: EventSO/EventStep, ns: JYW.Game.EventPlay, asm: JYW.Framework}
+      data:
+        Flags:
+          IsWait: 1
+          IsEventExe: 1
+        Wait:
+          WaitTime: 0.9
+        EventExe:
+          eventSO: {fileID: 0}
+          UseCondition: 0
+          Conditions: []
+          ConditionSteps:
+          - rid: 1003
+    - rid: 1003
+      type: {class: EventSO/EventStep, ns: JYW.Game.EventPlay, asm: JYW.Framework}
+      data:
+        Flags:
+          IsSpeeches: 1
+          IsLock: 1
+        Speeches:
+          IsPortraitSpeech: 1
+          PortraitSpeech:
+            AdvanceMode: 2
+            AdvanceKey: 122
+            AdvanceKeys: 7a00000078000000
+            IsTyping: 1
+            Lines:
+            - Portrait: {fileID: 21300000, guid: 8e5786b378284cfd9d76fb2d5056b4dc, type: 3}
+              SpeakerName: "도트"
+              Text: "이름이…… 기억 속에서 자꾸 멀어져."
+              Duration: 0.24
+            - Portrait: {fileID: 21300000, guid: 83f3ad66b943377ebe9dbff7ee944f82, type: 3}
+              SpeakerName: "갇힌 도토리"
+              Text: "누군가 왔다고 생각했는데. 바람이었나 봐."
+              Duration: 0.24
+        Lock:
+          IsLockCamera: 0
+          IsLockMove: 1

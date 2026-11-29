@@ -6,7 +6,7 @@ using UnityEngine;
 /// <summary>Compatibility entry point. All authoring opens the shared workspace.</summary>
 public sealed class EventSOEditorWindow : EditorWindow
 {
-    [MenuItem("Window/FrameWork/Presentation", false, 2300)]
+
     public static void OpenWindow() => AllinOneEditor.OpenDocument(Selection.activeObject);
     public static void Open(EventSO asset) => AllinOneEditor.OpenDocument(asset);
     private void OnEnable() { EditorApplication.delayCall += Redirect; }

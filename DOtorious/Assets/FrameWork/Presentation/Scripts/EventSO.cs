@@ -75,6 +75,11 @@ namespace JYW.Game.EventPlay
 
             // 새 기능은 기존 직렬화 필드 순서를 보존하기 위해 항상 끝에 추가합니다.
             public WaitUntilConditionData WaitUntilCondition;
+
+#if UNITY_EDITOR
+            // Kept with the step so its name follows it between branches and the editor draft.
+            [HideInInspector] public string GraphNodeTitle;
+#endif
         }
 
         // ??????????????????????????????????????????
@@ -180,6 +185,8 @@ namespace JYW.Game.EventPlay
             // 새 기능은 기존 직렬화 필드 순서를 보존하기 위해 항상 끝에 추가합니다.
             public bool IsSpeechBubble = false;
             public SpeechBubbleData SpeechBubble;
+            public bool IsNormalSpeech = false;
+            public NormalSpeechData NormalSpeech;
         }
 
         [System.Serializable]
@@ -268,6 +275,16 @@ namespace JYW.Game.EventPlay
 
         [Tooltip("false이면 조건 검사 없이 ConditionSteps[0]을 실행합니다.")]
         [SerializeField] public bool UseCondition = true;
+
+        [Serializable]
+        public sealed class ReactionBinding
+        {
+            public string Signal;
+            public EventSO Cue;
+            [Min(0f)] public float MinimumInterval;
+        }
+
+        public ReactionBinding[] Reactions = Array.Empty<ReactionBinding>();
 
         [SerializeField] public ConditionGroupData[] Conditions = Array.Empty<ConditionGroupData>();
         [SerializeField] public EventStep[] ConditionSteps = Array.Empty<EventStep>();
@@ -549,7 +566,15 @@ namespace JYW.Game.EventPlay
         public class SoftSpeechData { public List<SpeechData> SoftSpeechTexts = new List<SpeechData>(); public bool isTyping = false; }
 
         [System.Serializable]
-        public class HardSpeechData { public KeyCode HardSpeechKey = KeyCode.E; public List<string> HardSpeechTexts = new List<string>(); public bool IsTyping = false; }
+        public class NormalSpeechData
+        {
+            public List<SpeechData> Lines = new List<SpeechData>();
+            public KeyCode[] AdvanceKeys = { KeyCode.Z, KeyCode.X };
+            public bool IsTyping;
+        }
+
+        [System.Serializable]
+        public class HardSpeechData { public KeyCode HardSpeechKey = KeyCode.E; public KeyCode[] AdvanceKeys = Array.Empty<KeyCode>(); public List<string> HardSpeechTexts = new List<string>(); public bool IsTyping = false; }
 
         [System.Serializable]
         public class SpeechBubbleData
@@ -557,6 +582,7 @@ namespace JYW.Game.EventPlay
             [Tooltip("비우면 이 EventSO를 호출한 오브젝트 위에 표시합니다.")]
             public string GameObjectName = "";
             public List<SpeechData> SpeechBubbleTexts = new List<SpeechData>();
+            public KeyCode[] AdvanceKeys = Array.Empty<KeyCode>();
             public bool isTyping = false;
         }
 
@@ -610,6 +636,8 @@ namespace JYW.Game.EventPlay
         [System.Serializable]
         public class SceneData { public string Scene; }
 
+        public enum SoundChannel { Presentation, Effect, Music, Ambience, Footstep, Voice }
+
         [System.Serializable]
         public class SoundData
         {
@@ -620,6 +648,9 @@ namespace JYW.Game.EventPlay
 
             // 기존 Sound 동작은 false일 때 그대로 유지합니다.
             public bool WaitForCompletion = false;
+            public SoundChannel Channel;
+            [Min(0f)] public float FadeSeconds;
+            [Min(0f)] public float MinimumInterval;
         }
 
         [System.Serializable]
@@ -645,7 +676,12 @@ namespace JYW.Game.EventPlay
         public class CursorData { public bool isCursorVisible = false; }
 
         [System.Serializable]
-        public class ChoiceData { public Candidate[] Candidates = new Candidate[0]; }
+        public class ChoiceData
+        {
+            public Candidate[] Candidates = new Candidate[0];
+            public bool KeyboardOnly;
+            public KeyCode[] ConfirmKeys = Array.Empty<KeyCode>();
+        }
 
         [System.Serializable]
         public class EventExeData
@@ -680,7 +716,7 @@ namespace JYW.Game.EventPlay
             [Min(0f)] public float Duration = 0f;
         }
 
-        public enum PortraitAdvanceMode { Timed, Input }
+        public enum PortraitAdvanceMode { Timed, Input, Normal }
 
         [System.Serializable]
         public class PortraitSpeechLineData
@@ -696,6 +732,7 @@ namespace JYW.Game.EventPlay
         {
             public PortraitAdvanceMode AdvanceMode = PortraitAdvanceMode.Input;
             public KeyCode AdvanceKey = KeyCode.E;
+            public KeyCode[] AdvanceKeys = Array.Empty<KeyCode>();
             public bool IsTyping = true;
             public PortraitSpeechLineData[] Lines = Array.Empty<PortraitSpeechLineData>();
         }
@@ -860,6 +897,10 @@ namespace JYW.Game.EventPlay
             public string ObjectName = "";
             public bool IncludeChildren = true;
             public ParticleCommand Command = ParticleCommand.Play;
+            public ParticleSystem Prefab;
+            public Vector3 Offset;
+            public bool FollowCaller;
+            [Min(0f)] public float Lifetime;
             [Min(0f), Tooltip("명령 적용 후 다음 Phase를 막는 unscaled seconds입니다.")]
             public float Duration = 0f;
         }

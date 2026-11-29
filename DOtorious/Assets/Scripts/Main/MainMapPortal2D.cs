@@ -30,7 +30,7 @@ namespace Dotorious.Winter
                 if (finishAtLastMap) stage.FinishStage();
                 return;
             }
-            if (nextMap.entryPoint == null || presentation == null || EventPlayManager.Instance == null)
+            if (nextMap.entryPoint == null || presentation == null || AllinOneManager.Instance == null)
                 return;
             pending = true;
             StartCoroutine(Transfer(actor));
@@ -38,7 +38,7 @@ namespace Dotorious.Winter
 
         private IEnumerator Transfer(ObjectActor2D actor)
         {
-            var manager = EventPlayManager.Instance;
+            var manager = AllinOneManager.Instance;
             while (manager != null && manager.IsEventRunning) yield return null;
             // The actor may leave the portal while a preceding story event is playing.
             if (manager == null || actor == null || actor.IsDead ||

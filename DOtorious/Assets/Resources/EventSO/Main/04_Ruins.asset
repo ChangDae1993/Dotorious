@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: 04_Ruins
   m_EditorClassIdentifier: JYW.Framework::JYW.Game.EventPlay.EventSO
   UseCondition: 0
+  Reactions: []
   Conditions: []
   ConditionSteps:
   - Flags:
@@ -84,12 +85,14 @@ MonoBehaviour:
         isTyping: 0
       HardSpeech:
         HardSpeechKey: 101
+        AdvanceKeys: 
         HardSpeechTexts: []
         IsTyping: 0
       IsPortraitSpeech: 0
       PortraitSpeech:
         AdvanceMode: 1
         AdvanceKey: 101
+        AdvanceKeys: 
         IsTyping: 1
         Lines: []
       IsSpeechBubble: 1
@@ -99,7 +102,13 @@ MonoBehaviour:
         - Duration: 3.5
           Text: "\uB4F1\uBD88\uC758 \uD478\uB978 \uBE5B\uC744 \uC870\uC2EC\uD558\uC790.\n\uACF5\uACA9
             \uC9C1\uD6C4\uAC00 \uAE30\uD68C\uC57C."
+        AdvanceKeys: 
         isTyping: 1
+      IsNormalSpeech: 0
+      NormalSpeech:
+        Lines: []
+        AdvanceKeys: 7a00000078000000
+        IsTyping: 0
     Scenes:
       IsSetActiveScene: 0
       IsSceneChange: 0
@@ -152,6 +161,10 @@ MonoBehaviour:
         TargetOrthographicSize: 5
         Duration: 0.5
         EaseInOut: 1
+      IsCameraFix: 0
+      CameraFix:
+        Mode: 0
+        Position: {x: 0, y: 0, z: -10}
     Components:
       IsEnableComponent: 0
       IsDisableComponent: 0
@@ -188,6 +201,10 @@ MonoBehaviour:
         ObjectName: 
         IncludeChildren: 1
         Command: 0
+        Prefab: {fileID: 0}
+        Offset: {x: 0, y: 0, z: 0}
+        FollowCaller: 0
+        Lifetime: 0
         Duration: 0
     Transforms:
       IsMoveObject: 0
@@ -220,6 +237,9 @@ MonoBehaviour:
       volume: 1
       isLoop: 0
       WaitForCompletion: 0
+      Channel: 0
+      FadeSeconds: 0
+      MinimumInterval: 0
     FadeInfo:
       FadeIn: 0
       StartTime: 0
@@ -228,6 +248,8 @@ MonoBehaviour:
       isCursorVisible: 0
     Choice:
       Candidates: []
+      KeyboardOnly: 0
+      ConfirmKeys: 
     Action:
       ActionName: 
     EventExe:
@@ -259,6 +281,7 @@ MonoBehaviour:
       isTyping: 0
     HardSpeech:
       HardSpeechKey: 101
+      AdvanceKeys: 
       HardSpeechTexts: []
       IsTyping: 0
     MoveObject:
@@ -328,6 +351,7 @@ MonoBehaviour:
         TimeCountSeconds: 0
         CollisionObjectA: 
         CollisionObjectB: 
+        CollisionMode: 0
         ObjectStateTarget: 
         ObjectState: 0
         DistanceObjectA: 

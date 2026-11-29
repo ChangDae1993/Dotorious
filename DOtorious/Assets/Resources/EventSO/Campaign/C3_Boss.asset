@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ae62fcccccff824489cb424ff73c83a1, type: 3}
+  m_Name: "C3_Boss"
+  m_EditorClassIdentifier: "JYW.Framework::JYW.Game.EventPlay.EventSO"
+  UseCondition: 0
+  Conditions: []
+  ConditionSteps:
+  - Flags:
+      IsSpeeches: 1
+      IsLock: 1
+    Speeches:
+      IsPortraitSpeech: 1
+      PortraitSpeech:
+        AdvanceMode: 2
+        AdvanceKey: 122
+        AdvanceKeys: 7a00000078000000
+        IsTyping: 1
+        Lines:
+        - Portrait: {fileID: 21300000, guid: e0082732e2233927644e77ef7aa6c4ef, type: 3}
+          SpeakerName: "람카"
+          Text: "도토리가 여기까지 왔다. 시장에 선 네 값이 얼만지나 알아?"
+          Duration: 0.24
+        - Portrait: {fileID: 21300000, guid: 8e5786b378284cfd9d76fb2d5056b4dc, type: 3}
+          SpeakerName: "도트"
+          Text: "우리를 팔아넘겼어? 누구한테?"
+          Duration: 0.24
+        - Portrait: {fileID: 21300000, guid: e0082732e2233927644e77ef7aa6c4ef, type: 3}
+          SpeakerName: "람카"
+          Text: "수요가 있으니 공급이 있는 거지."
+          Duration: 0.24
+        - Portrait: {fileID: 21300000, guid: 8e5786b378284cfd9d76fb2d5056b4dc, type: 3}
+          SpeakerName: "도트"
+          Text: "그 수요가 어디 있는지 말해."
+          Duration: 0.24
+    Lock:
+      IsLockCamera: 0
+      IsLockMove: 1
+  legacy_Condition:
+    IsCheck: 0
+    ConditionInfos: []
+  legacy_steps: []
+  legacy_noSteps: []
+  stepsGroups: []
+  elseSteps: []
+  references:
+    version: 2
+    RefIds: []

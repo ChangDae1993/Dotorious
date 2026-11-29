@@ -20,6 +20,7 @@ namespace JYW.Game.ObjectMaker.Editor
         public float tileWidth, tileHeight, tileScale = 1;
         public int alphaThreshold = 1;
         public string terrainSourceId, terrainSourceName;
+        [NonSerialized] public LinkedMapTerrain linkedTerrain;
 
         /// <summary>Creates a pen-painted mask from nontransparent pixels. Terrain is chosen separately.</summary>
         public static MapPaintDocument FromReferenceImage(string path)
@@ -278,6 +279,9 @@ namespace JYW.Game.ObjectMaker.Editor
                     }
                     color.a = (byte)((color.a * mask[index] + 127) / 255); pixels[index] = color;
                 }
+                if (source && sw == width && sh == height && textureMode == MapTextureMode.Stretch &&
+                    linkedTerrain != null && linkedTerrain.UsesOriginalPainting(terrainPng))
+                    LinkedMapTerrain.FillExposedGround(width, height, mask, pixels, sourcePixels);
                 var texture = new Texture2D(width, height, TextureFormat.RGBA32, false) { name = mapName, filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
                 texture.SetPixels32(pixels); texture.Apply(); return texture;
             }

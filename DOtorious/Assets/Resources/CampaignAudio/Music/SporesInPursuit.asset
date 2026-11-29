@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ae62fcccccff824489cb424ff73c83a1, type: 3}
+  m_Name: SporesInPursuit
+  m_EditorClassIdentifier:
+  UseCondition: 0
+  Conditions: []
+  ConditionSteps:
+  - Flags:
+      IsSound: 1
+    Sound:
+      time: 0
+      audioClip: {fileID: 8300000, guid: 348f68c1a12f5fdd8cdd5d29c77ab693, type: 3}
+      volume: 0.58
+      isLoop: 1
+      WaitForCompletion: 0
+      Channel: 2
+      FadeSeconds: 0.42
+      MinimumInterval: 0

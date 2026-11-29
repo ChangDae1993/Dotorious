@@ -1,0 +1,59 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0ffb743eeed940d5ad213301462c7694, type: 3}
+  m_Name: 2_2
+  m_EditorClassIdentifier: JYW.Framework::Dotorious.Campaign.CampaignStage
+  UseCondition: 0
+  Conditions: []
+  ConditionSteps: []
+  chapter: 2
+  number: 2-2
+  place: "\uBC84\uC12F\uC758 \uC232 2"
+  terrain: {fileID: 6674675083867933292, guid: 51862ffb6abfac84cb81d53e3c6af51c, type: 3}
+  backdrop: {fileID: 21300000, guid: fb5fdb5ba9e3462cbe221391b01dca0c, type: 3}
+  clueSprite: {fileID: 21300000, guid: 17d51c4ead3ef480211c9cfdd9467146, type: 3}
+  gateSprite: {fileID: 21300000, guid: 215dd7cc91e931a83e6c731d115cd33a, type: 3}
+  width: 26
+  terrainHeight: 8
+  start: {x: 1.5, y: 2.25}
+  exit: {x: 24.5, y: 2.83}
+  clue: {x: 14.82, y: 1.3299999}
+  clueName: "\uC6C0\uC9C1\uC774\uC9C0 \uC54A\uB294 \uBC84\uC12F"
+  boss: 0
+  optionalClue: 1
+  awardsGloves: 0
+  encounters:
+  - enemy: {fileID: 11400000, guid: c051cef4202ca5648b1d7310affc15e3, type: 2}
+    prefab: {fileID: 6390149117828518747, guid: 50e6ec0ad22ecb746b3993045e600846, type: 3}
+    position: {x: 7.28, y: 1.9224479}
+  - enemy: {fileID: 11400000, guid: f4bc0a60974627d41ad95e9e95ef97af, type: 2}
+    prefab: {fileID: 8088334951527158083, guid: 45db91eb3efc5dc46b7fb93aebd50d6b, type: 3}
+    position: {x: 14.17, y: 1.3710309}
+  - enemy: {fileID: 11400000, guid: 95ff64bebc84e1b47b035ae3642dcf5f, type: 2}
+    prefab: {fileID: 3203126758917247175, guid: 00f14b981611b4342abdef91efcd2975, type: 3}
+    position: {x: 21.06, y: 2.372448}
+  decor:
+  - sprite: {fileID: 21300000, guid: 9aa35798dacc75d16d67f2d4e3501a0f, type: 3}
+    position: {x: 4.16, y: 1.7229337}
+    scale: 0.85
+  - sprite: {fileID: 21300000, guid: 4ca499414d6b1eee694a51df48b54840, type: 3}
+    position: {x: 12.22, y: 1.0625126}
+    scale: 0.68
+  - sprite: {fileID: 21300000, guid: 955d2e91b21714b6aee3033d12ed7d32, type: 3}
+    position: {x: 20.28, y: 2.3000002}
+    scale: 0.85
+  arrival: {fileID: 0}
+  investigation: {fileID: 11400000, guid: c25962eb7c5e6a2750bd4200f6ea20a1, type: 2}
+  victory: {fileID: 0}
+  role: 0
+  keepClueVisible: 1
+  clueHeight: 1.55

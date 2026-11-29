@@ -4,11 +4,22 @@ using UnityEngine;
 
 namespace JYW.Game.ObjectMaker.Editor
 {
-    [CustomEditor(typeof(ObjectDefinitionSO))]
+    [CustomEditor(typeof(ObjectDefinitionSO), true)]
     public sealed class ObjectDefinitionSOEditor : UnityEditor.Editor
     {
         public override void OnInspectorGUI()
         {
+            if (target is PlayerSO || target is EnemySO)
+            {
+                var source = (ObjectDefinitionSO)target;
+                EditorGUILayout.LabelField(source.Data.displayName, EditorStyles.boldLabel);
+                EditorGUILayout.LabelField("Object ID", source.Data.objectId);
+                EditorGUILayout.LabelField("체력", source.Data.core.maxHealth.ToString());
+                using (new EditorGUI.DisabledScope(true))
+                    EditorGUILayout.ObjectField("프리팹", source.GeneratedPrefab, typeof(GameObject), false);
+                if (GUILayout.Button("AllinOneEditor에서 편집", GUILayout.Height(28))) ObjectMakerWindow.Open(source);
+                return;
+            }
             serializedObject.Update();
             DrawDefaultInspector();
             bool changed = serializedObject.ApplyModifiedProperties();

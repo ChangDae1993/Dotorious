@@ -57,7 +57,6 @@ namespace JYW.Game.ObjectMaker.Editor
         public static Rect LastDestructionSoundRectForTests { get; private set; }
         public ObjectDefinitionSO CurrentDefinitionForTests => currentDefinition;
 
-        [MenuItem("Window/FrameWork/2DObjectMaker", false, 2301)]
         public static void OpenWindow()
         {
             Open(Selection.activeObject);
@@ -66,14 +65,12 @@ namespace JYW.Game.ObjectMaker.Editor
         public static ObjectMakerWindow Open(UnityEngine.Object source)
         {
             if (WorkspaceOpener != null) return WorkspaceOpener(source);
-            ObjectMakerWindow window = GetWindow<ObjectMakerWindow>();
-            window.titleContent = new GUIContent("2DObjectMaker");
-            window.minSize = new Vector2(520f, 520f);
-            if (source != null)
-                window.LoadObject(source);
-            window.Show();
-            window.Focus();
-            return window;
+            // During a domain reload the default editor assembly can finish registration later.
+            var workspace = Type.GetType("AllinOneEditor, Assembly-CSharp-Editor");
+            var open = workspace?.GetMethod("OpenDocument", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public);
+            if (open != null) return open.Invoke(null, new object[] {source}) as ObjectMakerWindow;
+            Debug.LogError("AllinOneEditor를 불러올 수 없습니다. Editor 컴파일 상태를 확인하세요.");
+            return null;
         }
 
         [OnOpenAsset]

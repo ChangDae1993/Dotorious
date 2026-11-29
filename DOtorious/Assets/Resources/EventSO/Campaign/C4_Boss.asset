@@ -1,0 +1,238 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ae62fcccccff824489cb424ff73c83a1, type: 3}
+  m_Name: "C4_Boss"
+  m_EditorClassIdentifier: "JYW.Framework::JYW.Game.EventPlay.EventSO"
+  UseCondition: 0
+  Conditions: []
+  ConditionSteps:
+  - Flags:
+      IsObjects: 1
+      IsComponents: 1
+      IsTransforms: 1
+      IsWait: 1
+      IsEventExe: 1
+    Objects:
+      IsSpawnObject: 1
+      SpawnObject:
+        SpawnDatas:
+        - prefab: {fileID: 6000, guid: 587f84435bdae8e940d68ea7fbb5d461, type: 3}
+          naming: "DotSprout"
+          IsLocal: 1
+          LocalCenterName: "Player"
+          LocalOffset: {x: -0.16, y: 0.69, z: 0}
+          rotation: {x: 0, y: 0, z: -12}
+    Components:
+      IsVisualFade: 1
+      VisualFade:
+        Fades:
+        - ObjectName: "DotSprout"
+          IncludeChildren: 0
+          TargetAlpha: 1.0
+          Duration: 0.3
+          EaseInOut: 1
+    Transforms:
+      IsRotateObject: 1
+      RotateObject:
+        ObjectName: "DotSprout"
+        isLookAt: 0
+        Duration: 0.3
+        isLocal: 1
+        isDelta: 0
+        eulerAngles: {x: 0, y: 0, z: 22}
+    Wait:
+      WaitTime: 0.3
+    EventExe:
+      eventSO: {fileID: 0}
+      UseCondition: 0
+      Conditions: []
+      ConditionSteps:
+      - rid: 1001
+  legacy_Condition:
+    IsCheck: 0
+    ConditionInfos: []
+  legacy_steps: []
+  legacy_noSteps: []
+  stepsGroups: []
+  elseSteps: []
+  references:
+    version: 2
+    RefIds:
+    - rid: 1001
+      type: {class: EventSO/EventStep, ns: JYW.Game.EventPlay, asm: JYW.Framework}
+      data:
+        Flags:
+          IsComponents: 1
+          IsTransforms: 1
+          IsWait: 1
+          IsEventExe: 1
+        Components:
+          IsVisualFade: 1
+          VisualFade:
+            Fades:
+            - ObjectName: "DotSprout"
+              IncludeChildren: 0
+              TargetAlpha: 0.3
+              Duration: 0.28
+              EaseInOut: 1
+        Transforms:
+          IsRotateObject: 1
+          RotateObject:
+            ObjectName: "DotSprout"
+            isLookAt: 0
+            Duration: 0.28
+            isLocal: 1
+            isDelta: 0
+            eulerAngles: {x: 0, y: 0, z: -12}
+        Wait:
+          WaitTime: 0.28
+        EventExe:
+          eventSO: {fileID: 0}
+          UseCondition: 0
+          Conditions: []
+          ConditionSteps:
+          - rid: 1002
+    - rid: 1002
+      type: {class: EventSO/EventStep, ns: JYW.Game.EventPlay, asm: JYW.Framework}
+      data:
+        Flags:
+          IsComponents: 1
+          IsTransforms: 1
+          IsWait: 1
+          IsEventExe: 1
+        Components:
+          IsVisualFade: 1
+          VisualFade:
+            Fades:
+            - ObjectName: "DotSprout"
+              IncludeChildren: 0
+              TargetAlpha: 1.0
+              Duration: 0.28
+              EaseInOut: 1
+        Transforms:
+          IsRotateObject: 1
+          RotateObject:
+            ObjectName: "DotSprout"
+            isLookAt: 0
+            Duration: 0.28
+            isLocal: 1
+            isDelta: 0
+            eulerAngles: {x: 0, y: 0, z: 7}
+        Wait:
+          WaitTime: 0.28
+        EventExe:
+          eventSO: {fileID: 0}
+          UseCondition: 0
+          Conditions: []
+          ConditionSteps:
+          - rid: 1003
+    - rid: 1003
+      type: {class: EventSO/EventStep, ns: JYW.Game.EventPlay, asm: JYW.Framework}
+      data:
+        Flags:
+          IsComponents: 1
+          IsTransforms: 1
+          IsWait: 1
+          IsEventExe: 1
+        Components:
+          IsVisualFade: 1
+          VisualFade:
+            Fades:
+            - ObjectName: "DotSprout"
+              IncludeChildren: 0
+              TargetAlpha: 0.0
+              Duration: 0.55
+              EaseInOut: 1
+        Transforms:
+          IsRotateObject: 1
+          RotateObject:
+            ObjectName: "DotSprout"
+            isLookAt: 0
+            Duration: 0.55
+            isLocal: 1
+            isDelta: 0
+            eulerAngles: {x: 0, y: 0, z: 0}
+        Wait:
+          WaitTime: 0.55
+        EventExe:
+          eventSO: {fileID: 0}
+          UseCondition: 0
+          Conditions: []
+          ConditionSteps:
+          - rid: 1004
+    - rid: 1004
+      type: {class: EventSO/EventStep, ns: JYW.Game.EventPlay, asm: JYW.Framework}
+      data:
+        Flags:
+          IsObjects: 1
+          IsEventExe: 1
+        Objects:
+          IsDestroyObject: 1
+          DestroyObject:
+            DestroyObjectNames:
+            - "DotSprout"
+        EventExe:
+          eventSO: {fileID: 0}
+          UseCondition: 0
+          Conditions: []
+          ConditionSteps:
+          - rid: 1005
+    - rid: 1005
+      type: {class: EventSO/EventStep, ns: JYW.Game.EventPlay, asm: JYW.Framework}
+      data:
+        Flags:
+          IsSound: 1
+          IsWait: 1
+          IsEventExe: 1
+        Sound:
+          time: 0
+          audioClip: {fileID: 8300000, guid: 67efe81123024d642b7ff08219c74874, type: 3}
+          volume: 0.42
+          isLoop: 0
+          WaitForCompletion: 0
+        Wait:
+          WaitTime: 0.3
+        EventExe:
+          eventSO: {fileID: 0}
+          UseCondition: 0
+          Conditions: []
+          ConditionSteps:
+          - rid: 1006
+    - rid: 1006
+      type: {class: EventSO/EventStep, ns: JYW.Game.EventPlay, asm: JYW.Framework}
+      data:
+        Flags:
+          IsSpeeches: 1
+          IsLock: 1
+        Speeches:
+          IsPortraitSpeech: 1
+          PortraitSpeech:
+            AdvanceMode: 2
+            AdvanceKey: 122
+            AdvanceKeys: 7a00000078000000
+            IsTyping: 1
+            Lines:
+            - Portrait: {fileID: 21300000, guid: 859f4d5b212392e9b3e81c51a55cb495, type: 3}
+              SpeakerName: "라타토스크"
+              Text: "……침입자인가. 네가 평소보다 소란스러웠던 이유였군."
+              Duration: 0.24
+            - Portrait: {fileID: 21300000, guid: 8e5786b378284cfd9d76fb2d5056b4dc, type: 3}
+              SpeakerName: "도트"
+              Text: "도토리들을 어디로 데려갔어?"
+              Duration: 0.24
+            - Portrait: {fileID: 21300000, guid: 859f4d5b212392e9b3e81c51a55cb495, type: 3}
+              SpeakerName: "라타토스크"
+              Text: "곧 너도 네 입으로 듣게 될 거다. 살아남는다면."
+              Duration: 0.24
+        Lock:
+          IsLockCamera: 0
+          IsLockMove: 1

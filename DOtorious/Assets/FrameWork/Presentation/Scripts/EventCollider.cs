@@ -11,7 +11,7 @@ namespace JYW.Game.EventPlay
         {
             if (other.CompareTag("Player"))
             {
-                EventPlayManager.Instance.PlayEvent(eventSO, gameObject);
+                AllinOneManager.Instance.PlayEvent(eventSO, gameObject);
             }
         }
     }
