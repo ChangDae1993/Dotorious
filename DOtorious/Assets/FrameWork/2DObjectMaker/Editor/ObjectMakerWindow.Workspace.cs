@@ -98,6 +98,22 @@ namespace JYW.Game.ObjectMaker.Editor
             {
                 attack.effectPrefab = (GameObject)EditorGUILayout.ObjectField("스킬 연출 프리팹", attack.effectPrefab, typeof(GameObject), false);
                 attack.effectOffset = EditorGUILayout.Vector2Field("연출 위치 (전방 / 높이)", attack.effectOffset);
+                attack.visualFramesPerSecond = Mathf.Max(1, EditorGUILayout.FloatField("연출 FPS", attack.visualFramesPerSecond));
+                if (attack.visualFrames == null) attack.visualFrames = Array.Empty<Sprite>();
+                for (int frame = 0; frame < attack.visualFrames.Length; frame++)
+                {
+                    EditorGUILayout.BeginHorizontal();
+                    attack.visualFrames[frame] = (Sprite)EditorGUILayout.ObjectField("프레임 " + (frame + 1), attack.visualFrames[frame], typeof(Sprite), false);
+                    if (GUILayout.Button("−", GUILayout.Width(25)))
+                    {
+                        var frames = new System.Collections.Generic.List<Sprite>(attack.visualFrames); frames.RemoveAt(frame);
+                        attack.visualFrames = frames.ToArray(); GUI.changed = true;
+                        EditorGUILayout.EndHorizontal(); break;
+                    }
+                    EditorGUILayout.EndHorizontal();
+                }
+                if (GUILayout.Button("+ 연출 프레임")) { Array.Resize(ref attack.visualFrames, attack.visualFrames.Length + 1); GUI.changed = true; }
+
                 if (attack.pattern == ObjectPlayerAttackPattern.Projectile)
                 {
                     attack.projectileSpeed = EditorGUILayout.FloatField("투사체 속도", attack.projectileSpeed);
@@ -109,7 +125,7 @@ namespace JYW.Game.ObjectMaker.Editor
                     attack.dashSpeed = EditorGUILayout.FloatField("돌진 속도", attack.dashSpeed);
                 if (attack.pattern == ObjectPlayerAttackPattern.Dash || attack.pattern == ObjectPlayerAttackPattern.Projectile)
                     attack.obstacleMask = DrawLayerMask("지형/장애물 레이어", attack.obstacleMask);
-                EditorGUILayout.HelpBox("투사체/돌진은 지형에 막힙니다. 연출 프리팹은 SpriteRenderer + ObjectSkillVisual2D로 교체할 수 있습니다.", MessageType.None);
+                EditorGUILayout.HelpBox("투사체/돌진은 지형에 막힙니다. 연출 이미지와 프레임은 플레이어 컴포넌트가 재생합니다.", MessageType.None);
             }
             if (attack.pattern != ObjectPlayerAttackPattern.Projectile)
             {

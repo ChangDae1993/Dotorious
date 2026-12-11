@@ -62,8 +62,9 @@ public sealed partial class AllinOneEditor
                 overview?.InvalidateSources();
                 note.EnableInClassList("is-error", false);
                 note.text = "Condition 저장: " + currentEventSO.Conditions[conditionBranch].CollisionObjectA + " ↔ " + currentEventSO.Conditions[conditionBranch].CollisionObjectB + " · 현재 2D 접촉. EventSO와 씬을 저장하세요.";
-                if (!AssetDatabase.GetAssetPath(currentEventSO).Replace('\\', '/').Contains("/Resources/Presentation/" + conditionRegion.gameObject.scene.name + "/"))
-                    note.text += " 자동 감시하려면 이 씬 이름의 Resources/Presentation 폴더에 EventSO가 있어야 합니다.";
+                note.text += AllinOneSceneDocuments.Register(currentEventSO, conditionRegion.gameObject.scene)
+                    ? " 이 씬의 AllinOneManager에 자동 감시 등록했습니다."
+                    : " 자동 감시하려면 이 씬에 AllinOneManager가 있어야 합니다.";
                 EditorGUIUtility.PingObject(result);
             }
             catch (Exception ex) { note.EnableInClassList("is-error", true); note.text = ex.Message; }

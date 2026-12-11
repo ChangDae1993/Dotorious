@@ -1,0 +1,92 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0ffb743eeed940d5ad213301462c7694, type: 3}
+  m_Name: 1_3
+  m_EditorClassIdentifier: JYW.Framework::Dotorious.Campaign.CampaignStage
+  UseCondition: 0
+  Reactions: []
+  Conditions: []
+  ConditionSteps: []
+  legacy_Condition:
+    IsCheck: 0
+    ConditionInfos: []
+  legacy_steps: []
+  legacy_noSteps: []
+  stepsGroups: []
+  elseSteps: []
+  chapter: 1
+  number: 1-3
+  place: "\uC9C0\uD558 \uC218\uB85C \xB7 \uC544\uB7AB\uCE35"
+  terrain: {fileID: 100000, guid: f17a87200aad11f721cfe1517c0741dd, type: 3}
+  backdrop: {fileID: 21300000, guid: 27ee44cce61c47ada831c8fa1aa6fd10, type: 3}
+  clueSprite: {fileID: 21300000, guid: 1640ed13bbcff3c33135f4f686a6059f, type: 3}
+  gateSprite: {fileID: 0}
+  width: 341.33334
+  terrainHeight: 30.875
+  start: {x: 72.2, y: 4.7}
+  exit: {x: 79.2, y: 4.65}
+  clue: {x: 79.2, y: 3.78}
+  clueName: "\uC528\uC557\uC9C0\uAE30"
+  boss: 0
+  optionalClue: 0
+  awardsGloves: 0
+  encounters:
+  - enemy: {fileID: 0}
+    prefab: {fileID: 5324824036362215853, guid: c185a0a5e8eeaab43b7cb57b6090e2c0, type: 3}
+    special:
+      enabled: 0
+      technique: 0
+      interval: 4
+      warning: 0.42
+      dashSpeed: 8
+      reinforcement: {fileID: 0}
+      minePrefab: {fileID: 0}
+      fuse: 1.65
+      radius: 1.95
+      damage: 2
+    position: {x: 76.0833, y: 4.45}
+  decor: []
+  arrival: {fileID: 0}
+  investigation: {fileID: 11400000, guid: 09da71d05d0a5ba695690785d9386baa, type: 2}
+  victory: {fileID: 0}
+  bridgeCollapse: {fileID: 0}
+  faceLeftOnEntry: 0
+  role: 0
+  keepClueVisible: 0
+  clueHeight: 1.38
+  routeSection:
+    enabled: 1
+    allowExitWithEnemies: 0
+    interactToInvestigate: 0
+    clearEnemiesBeforeClue: 1
+    burrowAvailable: 1
+    unlockBurrowAtClue: 0
+    grappleAvailable: 0
+    objective: "\uC544\uB7AB\uCE35\uC758 \uC801\uC744 \uBB3C\uB9AC\uCE58\uC790"
+    afterClueObjective: "\uC528\uC557\uC9C0\uAE30\uAC00 \uAC74\uB124\uB294 \uAE30\uC220\uC744
+      \uC775\uD788\uC790"
+    passageHint: 
+    hintPosition: {x: 0, y: 0}
+    hintRadius: 0
+    seedKeeperFollows: 0
+    keeperJoinsAfterClue: 0
+    leverDoorClosed: 1
+    midbossBridgeCollapsed: 0
+    openLeverAfterClue: 0
+    collapseBridgeOnVictory: 0
+    openVaultOnVictory: 0
+    beforeVerdict: {fileID: 0}
+    clueRadius: 3
+    exitRadius: 2.4
+  references:
+    version: 2
+    RefIds: []

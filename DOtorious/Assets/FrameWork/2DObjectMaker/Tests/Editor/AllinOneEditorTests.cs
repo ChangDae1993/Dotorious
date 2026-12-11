@@ -138,7 +138,11 @@ namespace JYW.Game.ObjectMaker.Tests
         [Test] public void CommonHostKeepsDraftAcrossEventAndObjectNavigationAndReopen()
         {
             var type = TypeCache.GetTypesDerivedFrom<EditorWindow>().First(t => t.Name == "AllinOneEditor");
-            var first = Source("First"); var second = Source("Second");
+            var firstData = ObjectDefinitionData.CreateSG001(); firstData.displayName = "First_" + Guid.NewGuid().ToString("N");
+            var secondData = firstData.Clone(); secondData.displayName = "Second_" + Guid.NewGuid().ToString("N");
+            var firstBuild = ObjectMakerPrefabBuilder.MakePrefab(firstData); var secondBuild = ObjectMakerPrefabBuilder.MakePrefab(secondData);
+            generated.AddRange(new[] { firstBuild.PrefabPath, firstBuild.AnimatorControllerPath, secondBuild.PrefabPath, secondBuild.AnimatorControllerPath });
+            var first = firstBuild.Prefab; var second = secondBuild.Prefab;
             var host = (EditorWindow)type.GetMethod("OpenDocument").Invoke(null, new object[] { first });
             var active = type.GetProperty("ActiveObject", BindingFlags.NonPublic | BindingFlags.Instance);
             var doc = (ObjectWorkspaceDocument)active.GetValue(host); doc.Data.core.maxHealth = 99;
@@ -151,7 +155,7 @@ namespace JYW.Game.ObjectMaker.Tests
             host.Close();
             host = (EditorWindow)type.GetMethod("OpenDocument").Invoke(null, new object[] { first });
             Assert.AreEqual(99, ((ObjectWorkspaceDocument)active.GetValue(host)).Data.core.maxHealth);
-            Assert.AreEqual(first.Data.core.maxHealth, AssetDatabase.LoadAssetAtPath<ObjectDefinitionSO>(AssetDatabase.GetAssetPath(first)).Data.core.maxHealth);
+            Assert.AreEqual(firstData.core.maxHealth, AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GetAssetPath(first)).GetComponent<EnemyActor2D>().Data.core.maxHealth);
             Assert.AreSame(host, ObjectMakerWindow.Open(second));
         }
 

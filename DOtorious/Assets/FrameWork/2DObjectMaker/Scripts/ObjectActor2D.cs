@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using JYW.FrameWork;
 
@@ -8,9 +9,17 @@ namespace JYW.Game.ObjectMaker
     [DisallowMultipleComponent]
     [RequireComponent(typeof(Rigidbody2D))]
     [RequireComponent(typeof(Collider2D))]
-    public sealed class ObjectActor2D : MonoBehaviour, IObjectDamageable
+    public class ObjectActor2D : MonoBehaviour, IObjectDamageable
     {
         [SerializeField] private ObjectDefinitionSO definition;
+        // Prefab makers store a complete configuration on the component itself.
+        [SerializeField] private ObjectDefinitionData embeddedData;
+        [NonSerialized] private ObjectDefinitionSO embeddedDefinition;
+        private ActorAudio playback;
+        protected virtual ObjectKind? PrefabKind => null;
+        public bool UsesPrefabData => PrefabKind.HasValue;
+        public ObjectDefinitionData PrefabData => Data;
+        protected ActorAudio Playback => playback ??= new ActorAudio(this);
         [SerializeField] private Rigidbody2D body;
         [SerializeField] private Collider2D bodyCollider;
         [SerializeField] private Transform visualRoot;
@@ -29,13 +38,117 @@ namespace JYW.Game.ObjectMaker
         private Coroutine blinkCoroutine;
         private Color originalColor = Color.white;
         private SpriteRenderer[] facingRenderers = Array.Empty<SpriteRenderer>();
+        // A disabled actor component can still have a simulated body. Keep physical
+        // actors until destruction, independently from the enabled gameplay registry.
+        private static readonly List<ObjectActor2D> physicalActors = new List<ObjectActor2D>();
+        private readonly List<Collider2D> solidBodyColliders = new List<Collider2D>();
+        private readonly List<RaycastHit2D> terrainRayHits = new List<RaycastHit2D>();
+        protected static IReadOnlyList<ObjectActor2D> PhysicalActors => physicalActors;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetPhysicalActors() => physicalActors.Clear();
+
+        private void RegisterPhysicalActor()
+        {
+            if (!UsesPrefabData) return;
+            if (!physicalActors.Contains(this)) physicalActors.Add(this);
+            RefreshActorBodyCollisions();
+        }
+
+        private void CollectSolidBodyColliders()
+        {
+            solidBodyColliders.Clear();
+            if (!body || !body.simulated || !gameObject.activeInHierarchy) return;
+            body.GetAttachedColliders(solidBodyColliders, false);
+            for (int i = solidBodyColliders.Count - 1; i >= 0; i--)
+            {
+                var collider = solidBodyColliders[i];
+                if (!collider || !collider.enabled || collider.isTrigger || !collider.gameObject.activeInHierarchy)
+                    solidBodyColliders.RemoveAt(i);
+            }
+        }
+
+        protected void RefreshActorBodyCollisions()
+        {
+            if (!UsesPrefabData) return;
+            CollectSolidBodyColliders();
+            if (solidBodyColliders.Count == 0) return;
+            for (int i = physicalActors.Count - 1; i >= 0; i--)
+            {
+                var other = physicalActors[i];
+                if (!other) { physicalActors.RemoveAt(i); continue; }
+                if (other == this || Kind == other.Kind ||
+                    Kind != ObjectKind.Player && other.Kind != ObjectKind.Player) continue;
+                other.CollectSolidBodyColliders();
+                foreach (var ownCollider in solidBodyColliders)
+                    foreach (var otherCollider in other.solidBodyColliders)
+                        if (!Physics2D.GetIgnoreCollision(ownCollider, otherCollider))
+                            Physics2D.IgnoreCollision(ownCollider, otherCollider);
+            }
+        }
+
+        protected bool OverlapsSolidBody(ObjectActor2D other)
+        {
+            CollectSolidBodyColliders();
+            other.CollectSolidBodyColliders();
+            foreach (var ownCollider in solidBodyColliders)
+                foreach (var otherCollider in other.solidBodyColliders)
+                    if (ownCollider.bounds.Intersects(otherCollider.bounds) &&
+                        ownCollider.Distance(otherCollider).isOverlapped) return true;
+            return false;
+        }
+
+        protected RaycastHit2D RaycastTerrain(Vector2 origin, Vector2 direction, float distance, LayerMask mask)
+        {
+            var filter = new ContactFilter2D { useTriggers = false };
+            filter.SetLayerMask(mask);
+            int count = Physics2D.Raycast(origin, direction, filter, terrainRayHits, distance);
+            for (int i = 0; i < count; i++)
+                if (terrainRayHits[i].collider && !terrainRayHits[i].collider.GetComponentInParent<ObjectActor2D>())
+                    return terrainRayHits[i];
+            return default;
+        }
 
         public event Action<ObjectDamageResult> Damaged;
         public event Action<ObjectActor2D> Died;
 
         public ManagedObjectWorld ManagedWorld { get; internal set; }
-        public ObjectDefinitionSO Definition => definition;
-        public ObjectDefinitionData Data => definition != null ? definition.Data : null;
+        public ObjectDefinitionSO Definition
+        {
+            get
+            {
+                if (!UsesPrefabData) return definition;
+                if (!embeddedDefinition)
+                {
+                    embeddedDefinition = ObjectDefinitionSO.CreateFor(PrefabKind.Value);
+                    embeddedDefinition.hideFlags = HideFlags.HideAndDontSave;
+                    embeddedDefinition.UseDataReference(Data);
+                }
+                return embeddedDefinition;
+            }
+        }
+        public ObjectDefinitionData Data
+        {
+            get
+            {
+                if (!UsesPrefabData) return definition != null ? definition.Data : null;
+                if (embeddedData == null)
+                    embeddedData = definition ? definition.Data.Clone() : ObjectDefinitionData.CreateSG001();
+                embeddedData.kind = PrefabKind.Value;
+                return embeddedData;
+            }
+        }
+
+        public void SetPrefabData(ObjectDefinitionData source)
+        {
+            if (!UsesPrefabData) throw new InvalidOperationException("Use a PlayerActor2D or EnemyActor2D prefab.");
+            embeddedData = source != null ? source.Clone() : ObjectDefinitionData.CreateSG001();
+            embeddedData.kind = PrefabKind.Value;
+            embeddedData.Sanitize();
+            definition = null;
+            if (embeddedDefinition) embeddedDefinition.UseDataReference(embeddedData);
+            RefreshFromDefinition(true);
+        }
         public ObjectKind Kind => Data != null ? Data.kind : ObjectKind.Neutral;
         public Rigidbody2D Body => body;
         public Collider2D BodyCollider => bodyCollider;
@@ -47,7 +160,7 @@ namespace JYW.Game.ObjectMaker
             {
                 if (audioController == null)
                     audioController = GetComponent<ObjectAudioController2D>();
-                if (audioController == null && Application.isPlaying)
+                if (audioController == null && Application.isPlaying && !UsesPrefabData)
                     audioController = gameObject.AddComponent<ObjectAudioController2D>();
                 return audioController;
             }
@@ -61,7 +174,7 @@ namespace JYW.Game.ObjectMaker
         public bool IsFacingRight => facingRight;
         public string CurrentAnimatorState => currentAnimatorState;
 
-        private void Awake()
+        protected virtual void Awake()
         {
             if (!FrameWorkFeatureGate.IsEnabled(FrameWorkModule.ObjectMaker))
             {
@@ -69,18 +182,21 @@ namespace JYW.Game.ObjectMaker
                 return;
             }
 
-            ResolveReferences();
+            ResolveActorReferences();
             RefreshFromDefinition(true);
+            RegisterPhysicalActor();
         }
 
-        private void OnEnable()
+        protected virtual void OnEnable()
         {
             ObjectMakerRegistry.Register(this);
+            RegisterPhysicalActor();
         }
 
-        private void OnDisable()
+        protected virtual void OnDisable()
         {
             ObjectMakerRegistry.Unregister(this);
+            playback?.StopAll();
             managedBlinkStart = -1f;
             if (blinkCoroutine != null)
             {
@@ -91,14 +207,15 @@ namespace JYW.Game.ObjectMaker
             RestoreVisualColor();
         }
 
-        private void OnValidate()
+        protected virtual void OnValidate()
         {
-            ResolveReferences();
+            ResolveActorReferences();
         }
 
         public void UseDefinition(ObjectDefinitionSO source)
         {
             if (!source) throw new ArgumentNullException(nameof(source));
+            if (UsesPrefabData) { SetPrefabData(source.Data); return; }
             if (definition == source) return;
             definition = source;
             RefreshFromDefinition(true);
@@ -112,28 +229,29 @@ namespace JYW.Game.ObjectMaker
             SpriteRenderer sourceRenderer,
             Animator sourceAnimator)
         {
-            definition = sourceDefinition;
+            if (UsesPrefabData && sourceDefinition) SetPrefabData(sourceDefinition.Data);
+            else definition = sourceDefinition;
             body = sourceBody;
             bodyCollider = sourceCollider;
             visualRoot = sourceVisualRoot;
             spriteRenderer = sourceRenderer;
             animator = sourceAnimator;
-            ResolveReferences();
+            ResolveActorReferences();
         }
 
         public void RefreshFromDefinition(bool resetHealth)
         {
-            ResolveReferences();
-            if (definition == null)
+            ResolveActorReferences();
+            if (Data == null)
                 return;
 
-            definition.Data.Sanitize();
+            Data.Sanitize();
             if (spriteRenderer != null)
                 originalColor = spriteRenderer.color;
 
             if (animator != null)
             {
-                animator.runtimeAnimatorController = definition.Data.animatorController;
+                animator.runtimeAnimatorController = Data.animatorController;
                 animator.applyRootMotion = false;
                 SetAnimatorFloat(ObjectAnimatorGraph2D.SpeedParameter, 0f);
                 SetAnimatorBool(ObjectAnimatorGraph2D.AttackingParameter, false);
@@ -143,12 +261,12 @@ namespace JYW.Game.ObjectMaker
                 SetAnimatorInteger(ObjectAnimatorGraph2D.EnemyAttackPhaseParameter, 0);
             }
 
-            facingRight = definition.Data.facesRightByDefault;
+            facingRight = Data.facesRightByDefault;
             ApplyFacing();
 
             if (resetHealth || !initialized)
             {
-                currentHealth = definition.Data.core.maxHealth;
+                currentHealth = Data.core.maxHealth;
                 invulnerableUntil = float.NegativeInfinity;
                 dead = false;
             }
@@ -158,10 +276,10 @@ namespace JYW.Game.ObjectMaker
 
         public bool TryReceiveDamage(ObjectDamageRequest request)
         {
-            if (dead || definition == null || Time.time < invulnerableUntil)
+            if (dead || Data == null || Time.time < invulnerableUntil)
                 return false;
 
-            int appliedDamage = Mathf.Max(0, request.Amount - definition.Data.core.defense);
+            int appliedDamage = Mathf.Max(0, request.Amount - Data.core.defense);
             if (appliedDamage <= 0)
                 return false;
 
@@ -174,7 +292,7 @@ namespace JYW.Game.ObjectMaker
             var result = new ObjectDamageResult(request, appliedDamage, currentHealth, isDead);
             SetAnimatorTrigger(ObjectAnimatorGraph2D.HitParameter);
             if (!isDead)
-                AudioController?.PlayOneShot(definition.Data.hit.sound);
+                { if (UsesPrefabData) Playback.PlayOneShot(Data.hit.sound); else AudioController?.PlayOneShot(Data.hit.sound); }
             if (isDead)
             {
                 try
@@ -196,10 +314,10 @@ namespace JYW.Game.ObjectMaker
 
         public void RestoreFullHealth()
         {
-            if (definition == null)
+            if (Data == null)
                 return;
 
-            currentHealth = definition.Data.core.maxHealth;
+            currentHealth = Data.core.maxHealth;
             invulnerableUntil = float.NegativeInfinity;
             dead = false;
             if (bodyCollider != null)
@@ -208,7 +326,7 @@ namespace JYW.Game.ObjectMaker
 
         public void ForceDeath(GameObject source = null)
         {
-            if (dead || definition == null)
+            if (dead || Data == null)
                 return;
             currentHealth = 0;
             Die();
@@ -216,7 +334,7 @@ namespace JYW.Game.ObjectMaker
 
         public void ForceDestroy(GameObject source = null)
         {
-            if (!dead && definition != null)
+            if (!dead && Data != null)
             {
                 currentHealth = 0;
                 Die();
@@ -239,7 +357,7 @@ namespace JYW.Game.ObjectMaker
 
         public bool PlayMotion(ObjectMotionCondition condition, bool forceRestart = false)
         {
-            if (definition == null || animator == null || animator.runtimeAnimatorController == null)
+            if (Data == null || animator == null || animator.runtimeAnimatorController == null)
                 return false;
 
             ObjectMotionBinding binding = FindMotion(condition);
@@ -342,7 +460,7 @@ namespace JYW.Game.ObjectMaker
                 return;
 
             dead = true;
-            if (definition.Data.destruction.disableCollisionsImmediately && bodyCollider != null)
+            if (Data.destruction.disableCollisionsImmediately && bodyCollider != null)
                 bodyCollider.enabled = false;
 
             if (body != null)
@@ -353,8 +471,9 @@ namespace JYW.Game.ObjectMaker
             SetAnimatorInteger(ObjectAnimatorGraph2D.EnemyAttackPhaseParameter, 0);
             ResetAnimatorTrigger(ObjectAnimatorGraph2D.HitParameter);
             SetAnimatorTrigger(ObjectAnimatorGraph2D.DeadParameter);
-            AudioController?.PlayDetachedOneShot(definition.Data.destruction.sound);
-            GameObject effect = definition.Data.destruction.effectPrefab;
+            if (UsesPrefabData) Playback.PlayDetachedOneShot(Data.destruction.sound);
+            else AudioController?.PlayDetachedOneShot(Data.destruction.sound);
+            GameObject effect = Data.destruction.effectPrefab;
             if (effect != null && ManagedWorld == null)
                 Instantiate(effect, transform.position, transform.rotation);
 
@@ -373,7 +492,7 @@ namespace JYW.Game.ObjectMaker
             }
         }
 
-        private void ResolveReferences()
+        protected void ResolveActorReferences()
         {
             if (body == null)
                 body = GetComponent<Rigidbody2D>();
@@ -392,10 +511,10 @@ namespace JYW.Game.ObjectMaker
 
         private void ApplyFacing()
         {
-            if (definition == null)
+            if (Data == null)
                 return;
 
-            bool flipX = facingRight != definition.Data.facesRightByDefault;
+            bool flipX = facingRight != Data.facesRightByDefault;
             bool applied = false;
             if (facingRenderers != null)
             {
@@ -415,12 +534,12 @@ namespace JYW.Game.ObjectMaker
 
         private ObjectMotionBinding FindMotion(ObjectMotionCondition condition)
         {
-            if (definition == null || definition.Data.motions == null)
+            if (Data == null || Data.motions == null)
                 return null;
 
-            for (int i = 0; i < definition.Data.motions.Count; i++)
+            for (int i = 0; i < Data.motions.Count; i++)
             {
-                ObjectMotionBinding candidate = definition.Data.motions[i];
+                ObjectMotionBinding candidate = Data.motions[i];
                 if (candidate != null && candidate.condition == condition)
                     return candidate;
             }
@@ -432,7 +551,7 @@ namespace JYW.Game.ObjectMaker
             string parameter,
             AnimatorControllerParameterType expectedType)
         {
-            if (animator == null || animator.runtimeAnimatorController == null ||
+            if (animator == null || !animator.isActiveAndEnabled || animator.runtimeAnimatorController == null ||
                 string.IsNullOrWhiteSpace(parameter))
                 return false;
 
@@ -448,12 +567,12 @@ namespace JYW.Game.ObjectMaker
 
         private void ApplyKnockback(ObjectDamageRequest request)
         {
-            if (body == null || definition == null)
+            if (body == null || Data == null)
                 return;
 
             float knockback = request.Knockback > 0f
                 ? request.Knockback
-                : definition.Data.hit.knockback;
+                : Data.hit.knockback;
             if (knockback <= 0f)
                 return;
 
@@ -482,7 +601,7 @@ namespace JYW.Game.ObjectMaker
 
         private void StartBlink()
         {
-            if (spriteRenderer == null || definition == null || definition.Data.hit.blinkSeconds <= 0f)
+            if (spriteRenderer == null || Data == null || Data.hit.blinkSeconds <= 0f)
                 return;
 
             if (ManagedWorld != null)
@@ -499,8 +618,8 @@ namespace JYW.Game.ObjectMaker
 
         private IEnumerator BlinkRoutine()
         {
-            int count = Mathf.Max(1, definition.Data.hit.blinkCount);
-            float segment = definition.Data.hit.blinkSeconds / (count * 2f);
+            int count = Mathf.Max(1, Data.hit.blinkCount);
+            float segment = Data.hit.blinkSeconds / (count * 2f);
             originalColor = spriteRenderer.color;
 
             for (int i = 0; i < count; i++)
@@ -530,10 +649,208 @@ namespace JYW.Game.ObjectMaker
             spriteRenderer.color = color;
         }
 
+        protected virtual void OnDestroy()
+        {
+            physicalActors.Remove(this);
+            playback?.StopAll();
+            if (embeddedDefinition)
+            {
+                if (Application.isPlaying) Destroy(embeddedDefinition);
+                else DestroyImmediate(embeddedDefinition);
+            }
+        }
+
         private void RestoreVisualColor()
         {
             if (spriteRenderer != null)
                 spriteRenderer.color = originalColor;
         }
+
+    protected sealed class ActorAudio
+    {
+        private AudioSource oneShotSource;
+        private AudioSource behaviorLoopSource;
+
+        private ObjectActor2D actor;
+
+        internal void TakeOwnership(ObjectActor2D owner)
+        {
+            actor = owner;
+            StopBehavior();
+            StopAllCoroutines();
+            if (oneShotSource) oneShotSource.Stop();
+        }
+
+        private Coroutine delayedBehavior;
+        private int behaviorGeneration;
+
+        public AudioSource OneShotSource => oneShotSource;
+        public AudioSource BehaviorLoopSource => behaviorLoopSource;
+        public AudioClip LastOneShotClip { get; private set; }
+        public int OneShotPlayCount { get; private set; }
+        public AudioClip ActiveBehaviorClip =>
+            behaviorLoopSource != null && behaviorLoopSource.isPlaying
+                ? behaviorLoopSource.clip
+                : null;
+
+        public ActorAudio(ObjectActor2D owner) { actor = owner; }
+        private GameObject gameObject => actor.gameObject;
+        private Transform transform => actor.transform;
+        private bool isActiveAndEnabled => actor && actor.isActiveAndEnabled;
+        private Coroutine StartCoroutine(IEnumerator routine) => actor.StartCoroutine(routine);
+        private void StopCoroutine(Coroutine routine) { if (routine != null && actor) actor.StopCoroutine(routine); }
+        private readonly System.Collections.Generic.List<Coroutine> delayedShots = new System.Collections.Generic.List<Coroutine>();
+        private void StopAllCoroutines()
+        {
+            foreach (var routine in delayedShots) StopCoroutine(routine);
+            delayedShots.Clear();
+        }
+
+        public void StopAll()
+        {
+            StopBehavior();
+            StopAllCoroutines();
+            if (oneShotSource != null)
+                oneShotSource.Stop();
+        }
+
+        public void Configure()
+        {
+            EnsureSources();
+        }
+
+        public void PlayOneShot(ObjectSoundCue2D cue)
+        {
+            if (actor && actor.ManagedWorld != null) return;
+            if (cue == null || cue.audioClip == null)
+                return;
+
+            EnsureSources();
+            LastOneShotClip = cue.audioClip;
+            OneShotPlayCount++;
+            float delay = Mathf.Max(0f, cue.delaySeconds);
+            float volume = Mathf.Clamp01(cue.volume);
+            if (delay <= 0f)
+            {
+                oneShotSource.PlayOneShot(cue.audioClip, volume);
+                return;
+            }
+
+            delayedShots.Add(StartCoroutine(PlayOneShotAfterDelay(cue.audioClip, volume, delay)));
+        }
+
+        public void PlayBehavior(ObjectSoundCue2D cue)
+        {
+            if (actor && actor.ManagedWorld != null) return;
+            StopBehavior();
+            if (cue == null || cue.audioClip == null)
+                return;
+
+            if (!cue.isLoop)
+            {
+                PlayOneShot(cue);
+                return;
+            }
+
+            EnsureSources();
+            int generation = ++behaviorGeneration;
+            float delay = Mathf.Max(0f, cue.delaySeconds);
+            if (delay <= 0f)
+            {
+                StartBehaviorLoop(cue.audioClip, cue.volume, generation);
+                return;
+            }
+
+            delayedBehavior = StartCoroutine(StartBehaviorAfterDelay(
+                cue.audioClip,
+                cue.volume,
+                delay,
+                generation));
+        }
+
+        public void StopBehavior()
+        {
+            behaviorGeneration++;
+            if (delayedBehavior != null)
+            {
+                StopCoroutine(delayedBehavior);
+                delayedBehavior = null;
+            }
+
+            if (behaviorLoopSource == null)
+                return;
+            behaviorLoopSource.Stop();
+            behaviorLoopSource.clip = null;
+        }
+
+        public void PlayDetachedOneShot(ObjectSoundCue2D cue)
+        {
+            if (actor && actor.ManagedWorld != null) return;
+            if (cue == null || cue.audioClip == null)
+                return;
+
+            var holder = new GameObject(gameObject.name + " Death Sound");
+            holder.transform.position = transform.position;
+            AudioSource source = holder.AddComponent<AudioSource>();
+            ConfigureSource(source, false);
+            source.clip = cue.audioClip;
+            source.volume = Mathf.Clamp01(cue.volume);
+            float delay = Mathf.Max(0f, cue.delaySeconds);
+            source.PlayDelayed(delay);
+            UnityEngine.Object.Destroy(holder, delay + Mathf.Max(0.01f, cue.audioClip.length) + 0.25f);
+        }
+
+        private IEnumerator PlayOneShotAfterDelay(
+            AudioClip clip,
+            float volume,
+            float delay)
+        {
+            yield return new WaitForSeconds(delay);
+            if (oneShotSource != null && clip != null)
+                oneShotSource.PlayOneShot(clip, volume);
+        }
+
+        private IEnumerator StartBehaviorAfterDelay(
+            AudioClip clip,
+            float volume,
+            float delay,
+            int generation)
+        {
+            yield return new WaitForSeconds(delay);
+            delayedBehavior = null;
+            StartBehaviorLoop(clip, volume, generation);
+        }
+
+        private void StartBehaviorLoop(AudioClip clip, float volume, int generation)
+        {
+            if (generation != behaviorGeneration || clip == null || !isActiveAndEnabled)
+                return;
+            EnsureSources();
+            behaviorLoopSource.clip = clip;
+            behaviorLoopSource.volume = Mathf.Clamp01(volume);
+            behaviorLoopSource.loop = true;
+            behaviorLoopSource.Play();
+        }
+
+        private void EnsureSources()
+        {
+            if (oneShotSource == null)
+                oneShotSource = gameObject.AddComponent<AudioSource>();
+            if (behaviorLoopSource == null)
+                behaviorLoopSource = gameObject.AddComponent<AudioSource>();
+            ConfigureSource(oneShotSource, false);
+            ConfigureSource(behaviorLoopSource, true);
+        }
+
+        private static void ConfigureSource(AudioSource source, bool loop)
+        {
+            if (source == null)
+                return;
+            source.playOnAwake = false;
+            source.loop = loop;
+            source.spatialBlend = 0f;
+            source.dopplerLevel = 0f;
+        }
+    }
     }
 }

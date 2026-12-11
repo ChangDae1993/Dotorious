@@ -65,8 +65,12 @@ namespace Dotorious.Maps
             if (IsOpen || panel == null || mapImage == null) return;
             IsOpen = true;
             previousTimeScale = Time.timeScale;
-            var controller = FindAnyObjectByType<ObjectPlayerController2D>();
-            trackedPlayer = controller != null ? controller.GetComponent<ObjectActor2D>() : null;
+            trackedPlayer = FindAnyObjectByType<PlayerActor2D>();
+            if (trackedPlayer == null)
+            {
+                var controller = FindAnyObjectByType<ObjectPlayerController2D>();
+                trackedPlayer = controller != null ? controller.GetComponent<ObjectActor2D>() : null;
+            }
             Time.timeScale = 0;
             panel.SetActive(true);
             Canvas.ForceUpdateCanvases();

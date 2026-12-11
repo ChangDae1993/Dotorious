@@ -136,7 +136,7 @@ public class EventSOEditor : Editor
 
         EditorGUILayout.HelpBox(
             selected == 1
-                ? "Condition: 호출 시 위에서 처음 맞은 조건 분기를 실행합니다. Resources/Presentation/{씬 이름}/에 등록하면 해당 씬의 조건을 자동 감시합니다."
+                ? "Condition: 호출 시 위에서 처음 맞은 조건 분기를 실행합니다. AllinOne에서 시작 구역을 연결하면 씬 매니저가 조건을 자동 감시합니다."
                 : "None: 자동 실행하지 않습니다. 기존처럼 AllinOneManager.PlayEvent(...)로 호출해야 합니다.",
             selected == 1 ? MessageType.Info : MessageType.None);
         if (selected == 1)

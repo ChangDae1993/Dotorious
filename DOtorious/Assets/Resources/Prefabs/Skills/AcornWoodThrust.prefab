@@ -10,7 +10,6 @@ GameObject:
   m_Component:
   - component: {fileID: 7669691016765030743}
   - component: {fileID: 2356296822472621242}
-  - component: {fileID: 4286752908826294095}
   m_Layer: 0
   m_Name: AcornWoodThrust
   m_TagString: Untagged
@@ -93,24 +92,3 @@ SpriteRenderer:
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
   m_BlendShapeWeights: []
---- !u!114 &4286752908826294095
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5841110909042122845}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 0bba655a03b144f6b1877a5f68654a10, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: JYW.ObjectMaker.Runtime::JYW.Game.ObjectMaker.ObjectSkillVisual2D
-  frames:
-  - {fileID: 851694938, guid: 59c36c9ca423b544aa50802d37153697, type: 3}
-  - {fileID: 2146652294, guid: 59c36c9ca423b544aa50802d37153697, type: 3}
-  - {fileID: 1470601790, guid: 59c36c9ca423b544aa50802d37153697, type: 3}
-  - {fileID: 80435485, guid: 59c36c9ca423b544aa50802d37153697, type: 3}
-  - {fileID: 1794735797, guid: 59c36c9ca423b544aa50802d37153697, type: 3}
-  - {fileID: -1170783471, guid: 59c36c9ca423b544aa50802d37153697, type: 3}
-  framesPerSecond: 12
-  loop: 0

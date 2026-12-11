@@ -10,8 +10,8 @@ namespace Dotorious.StoryIntro.Tests
 {
     public sealed class NativeStoryboardAuthoringTests
     {
-        private const string Scene = "Assets/StoryIntro/Scenes/Dotorious_SB002_SB006.unity";
-        private const string Events = "Assets/StoryIntro/Resources/Presentation/Dotorious_SB002_SB006";
+        private const string Scene = "Assets/Scenes/Dotorious_SB002_SB006.unity";
+        private const string Events = "Assets/Events/EventSO/Story";
 
         [Test]
         public void EveryStoryboardAssetHasItsOwnRealSceneCollisionConditionAndNativeSteps()

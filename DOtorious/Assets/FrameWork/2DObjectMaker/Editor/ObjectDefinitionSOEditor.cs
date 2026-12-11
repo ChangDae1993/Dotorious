@@ -17,7 +17,8 @@ namespace JYW.Game.ObjectMaker.Editor
                 EditorGUILayout.LabelField("체력", source.Data.core.maxHealth.ToString());
                 using (new EditorGUI.DisabledScope(true))
                     EditorGUILayout.ObjectField("프리팹", source.GeneratedPrefab, typeof(GameObject), false);
-                if (GUILayout.Button("AllinOneEditor에서 편집", GUILayout.Height(28))) ObjectMakerWindow.Open(source);
+                using (new EditorGUI.DisabledScope(!ObjectPrefabCatalog.InspectEditablePrefab(source.GeneratedPrefab).Supported))
+                    if (GUILayout.Button("연결된 프리팹 편집", GUILayout.Height(28))) ObjectMakerWindow.Open(source.GeneratedPrefab);
                 return;
             }
             serializedObject.Update();

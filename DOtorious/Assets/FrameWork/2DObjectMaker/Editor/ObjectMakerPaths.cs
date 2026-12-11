@@ -36,8 +36,8 @@ namespace JYW.Game.ObjectMaker.Editor
 
         public const string GeneratedRoot = "Assets/Resources";
         public const string GeneratedPrefabs = GeneratedRoot + "/Prefabs";
-        public const string GeneratedEnemyPrefabs = GeneratedPrefabs + "/Enemy";
-        public const string GeneratedPlayerPrefabs = GeneratedPrefabs + "/Player";
+        public const string GeneratedEnemyPrefabs = "Assets/Enemies";
+        public const string GeneratedPlayerPrefabs = "Assets/Player";
         public const string GeneratedResources = GeneratedRoot;
         public const string GeneratedResourceObjectMaker = GeneratedResources + "/2DObjectMaker";
         public const string GeneratedAnimators = GeneratedResourceObjectMaker + "/Animators";
@@ -69,6 +69,13 @@ namespace JYW.Game.ObjectMaker.Editor
             EnsureFolder(GeneratedResourceObjectMaker);
             EnsureFolder(GeneratedDefinitions);
             EnsureFolder(GeneratedJson);
+        }
+
+        public static string EnsurePrefabFolder(ObjectKind kind)
+        {
+            string folder = kind == ObjectKind.Player ? GeneratedPlayerPrefabs : GeneratedEnemyPrefabs;
+            EnsureFolder(folder);
+            return folder;
         }
 
         public static string SafeFileName(string value)

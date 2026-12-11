@@ -85,8 +85,8 @@ namespace JYW.Game.ObjectMaker.Editor
 #endif
             if (definition == null)
                 return false;
-            Open(definition);
-            return true;
+            // Actor tabs edit prefab assets. Legacy SOs remain inspectable as project data.
+            return false;
         }
 
         protected virtual void OnEnable()

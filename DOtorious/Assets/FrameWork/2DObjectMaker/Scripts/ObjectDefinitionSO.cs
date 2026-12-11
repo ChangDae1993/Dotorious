@@ -159,10 +159,13 @@ namespace JYW.Game.ObjectMaker
 
         // Applies only to generated attack Animator States, never global Animator.speed.
         [Min(0.01f)] public float animationSpeed = 1f;
+        public Sprite[] visualFrames = Array.Empty<Sprite>();
+        [Min(1f)] public float visualFramesPerSecond = 12f;
 
         public ObjectPlayerAttack Clone()
         {
             var clone = (ObjectPlayerAttack)MemberwiseClone();
+            clone.visualFrames = visualFrames != null ? (Sprite[])visualFrames.Clone() : Array.Empty<Sprite>();
             clone.sound = sound != null ? sound.Clone() : new ObjectSoundCue2D();
             return clone;
         }
@@ -194,6 +197,8 @@ namespace JYW.Game.ObjectMaker
             animationSpeed = float.IsNaN(animationSpeed) || float.IsInfinity(animationSpeed) || animationSpeed <= 0f
                 ? 1f
                 : Mathf.Max(0.01f, animationSpeed);
+            visualFrames = visualFrames ?? Array.Empty<Sprite>();
+            visualFramesPerSecond = Mathf.Max(1f, visualFramesPerSecond);
         }
     }
 
@@ -751,6 +756,9 @@ namespace JYW.Game.ObjectMaker
         }
 
         public GameObject GeneratedPrefab => generatedPrefab;
+
+        // Compatibility view for a configuration owned and serialized by a prefab component.
+        internal void UseDataReference(ObjectDefinitionData source) { data = source; }
 
         public void ReplaceData(ObjectDefinitionData source)
         {

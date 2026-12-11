@@ -12,15 +12,52 @@ namespace JYW.Game.ObjectMaker.Editor
     {
         public GameObject Prefab;
         public ObjectDefinitionSO Definition;
+        public ObjectActor2D Actor;
+        public ObjectDefinitionData Data => Actor != null ? Actor.Data : Definition != null ? Definition.Data : null;
         public ObjectKind Kind;
         public string Path, Problem, Note;
         public bool HasActor;
-        public bool Supported => Definition != null && string.IsNullOrEmpty(Problem);
+        public bool Supported => (Definition != null || Actor != null) && string.IsNullOrEmpty(Problem);
     }
 
     /// <summary>Read-only inspection. Import opens a linked draft; it never converts or saves a Prefab.</summary>
     public static class ObjectPrefabCatalog
     {
+        /// <summary>Only a saved prefab with its matching self-contained actor can be edited.</summary>
+        public static ObjectPrefabEntry InspectEditablePrefab(Object source)
+        {
+            var entry = new ObjectPrefabEntry();
+            var prefab = source as GameObject;
+            if (prefab == null || !EditorUtility.IsPersistent(prefab))
+            { entry.Problem = "PlayerActor2D 또는 EnemyActor2D가 있는 프리팹 에셋을 넣어주세요."; return entry; }
+            string path = AssetDatabase.GetAssetPath(prefab);
+            if (!path.EndsWith(".prefab", StringComparison.OrdinalIgnoreCase))
+            { entry.Problem = "프로젝트에 저장된 프리팹만 불러올 수 있습니다."; return entry; }
+            prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            entry.Path = path; entry.Prefab = prefab;
+            var actors = prefab.GetComponentsInChildren<ObjectActor2D>(true);
+            entry.HasActor = actors.Length > 0;
+            if (actors.Length != 1 || actors[0].gameObject != prefab)
+            { entry.Problem = "프리팹 루트에 PlayerActor2D 또는 EnemyActor2D 하나가 있어야 합니다."; return entry; }
+            var actor = actors[0];
+            if (!(actor is PlayerActor2D) && !(actor is EnemyActor2D))
+            { entry.Problem = "전용 PlayerActor2D / EnemyActor2D 컴포넌트가 없는 프리팹입니다."; return entry; }
+            entry.Actor = actor;
+            entry.Kind = actor is PlayerActor2D ? ObjectKind.Player : ObjectKind.Monster;
+            if (actor.Data == null || actor.Data.kind != entry.Kind)
+                entry.Problem = "프리팹 컴포넌트와 설정 종류가 일치하지 않습니다.";
+            if (PrefabUtility.GetPrefabAssetType(prefab) == PrefabAssetType.Model)
+                entry.Problem = "Model Prefab은 편집할 수 없습니다.";
+            return entry;
+        }
+
+        public static string ApplyPrefabBlocker(GameObject prefab)
+        {
+            if (prefab == null) return null;
+            var entry = InspectEditablePrefab(prefab);
+            return entry.Supported ? null : entry.Problem;
+        }
+
         public static ObjectPrefabEntry Inspect(Object source)
         {
             var entry = new ObjectPrefabEntry();
@@ -75,7 +112,7 @@ namespace JYW.Game.ObjectMaker.Editor
         }
 
         public static List<ObjectPrefabEntry> Scan() => AssetDatabase.FindAssets("t:Prefab")
-            .Select(AssetDatabase.GUIDToAssetPath).Select(p => Inspect(AssetDatabase.LoadAssetAtPath<GameObject>(p)))
+            .Select(AssetDatabase.GUIDToAssetPath).Select(p => InspectEditablePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(p)))
             .Where(e => e.HasActor).OrderBy(e => e.Path, StringComparer.OrdinalIgnoreCase).ToList();
 
         public static string ApplyBlocker(ObjectDefinitionSO source)

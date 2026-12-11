@@ -16,7 +16,7 @@ public sealed partial class AllinOneEditor
     [SerializeField] private List<EventSO> eventDocuments = new List<EventSO>();
     [SerializeField] private string activeObjectKey;
     [SerializeField] private bool objectActive;
-    [SerializeField] private int assetFilter = 1;
+    [SerializeField] private int assetFilter;
     private ScrollView documentsBar, objectCanvas;
     private VisualElement eventViewBar, eventInspectorTabs;
     private Label inspectorTip;
@@ -32,6 +32,7 @@ public sealed partial class AllinOneEditor
         if (objectDocuments == null) objectDocuments = new List<ObjectWorkspaceDocument>();
         if (eventDocuments == null) eventDocuments = new List<EventSO>();
         objectDocuments.RemoveAll(d => d == null); eventDocuments.RemoveAll(e => e == null);
+        foreach (var doc in objectDocuments) doc.UsePrefabAuthoring();
         // A window already open before areas were introduced has the default Event value.
         if (objectActive && activeArea == WorkspaceArea.Event && ActiveObject != null)
         {
@@ -49,6 +50,7 @@ public sealed partial class AllinOneEditor
             try { foreach (var record in snapshot.objects) recovered.Add(ObjectWorkspaceRecovery.Restore(record)); }
             catch { foreach (var doc in recovered) DestroyImmediate(doc); throw; }
             objectDocuments = recovered;
+            foreach (var doc in objectDocuments) doc.UsePrefabAuthoring();
             foreach (string guid in snapshot.eventGuids)
             {
                 var asset = AssetDatabase.LoadAssetAtPath<EventSO>(AssetDatabase.GUIDToAssetPath(guid));
@@ -95,18 +97,17 @@ public sealed partial class AllinOneEditor
     public bool SetAnyTarget(UnityEngine.Object asset)
     {
         if (asset is EventSO eventAsset) { SetTarget(eventAsset); PersistWorkspace(); return true; }
-        var entry = ObjectPrefabCatalog.Inspect(asset);
+        var entry = ObjectPrefabCatalog.InspectEditablePrefab(asset);
         if (!entry.Supported) { ShowBrowserMessage(entry.Problem, true); return false; }
-        var definition = entry.Definition;
-        string guid = AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(definition));
+        string guid = AssetDatabase.AssetPathToGUID(entry.Path);
         var doc = objectDocuments.FirstOrDefault(d => d != null && d.SourceGuid == guid);
-        if (doc == null) { doc = ObjectWorkspaceDocument.Create(definition); objectDocuments.Add(doc); }
+        if (doc == null) { doc = ObjectWorkspaceDocument.CreatePrefab(entry.Prefab); objectDocuments.Add(doc); }
         ActivateObject(doc); return true;
     }
 
     public void NewObject(ObjectKind kind)
     {
-        var doc = ObjectWorkspaceDocument.Create(null, kind); objectDocuments.Add(doc); ActivateObject(doc);
+        var doc = ObjectWorkspaceDocument.CreatePrefab(null, kind); objectDocuments.Add(doc); ActivateObject(doc);
         ClearBrowserSearch();
     }
 
@@ -115,7 +116,7 @@ public sealed partial class AllinOneEditor
         var doc = source == null ? null : objectDocuments.FirstOrDefault(d => d != null && d.Source == source);
         if (doc == null || doc.IsDirty && ObjectMakerJson.Export(doc.Data) != ObjectMakerJson.Export(data))
         {
-            doc = ObjectWorkspaceDocument.Create(source);
+            doc = ObjectWorkspaceDocument.CreatePrefab(source != null && ObjectPrefabCatalog.InspectEditablePrefab(source.GeneratedPrefab).Supported ? source.GeneratedPrefab : null, data.kind);
             doc.Key = "legacy:" + Guid.NewGuid().ToString("N"); objectDocuments.Add(doc);
         }
         doc.Data = data.Clone(); doc.Data.Sanitize();
@@ -183,7 +184,7 @@ public sealed partial class AllinOneEditor
         {
             string section = SectionIds[i];
             if (i == 0 || i == 3 || i == 6) sections.Add(Text(i == 0 ? "기본 · 조작" : i == 3 ? "전투 · 반응" : "리소스 · 배치", "aio-section-group"));
-            if (section == "controls" && !player || section == "contact" && player) continue;
+            if (section == "spawns" || section == "controls" && !player || section == "contact" && player) continue;
             var button = ActionButton(SectionNames[i], () => SelectObjectProperty(section), "aio-section");
             button.EnableInClassList("is-active", doc.Section == section); sections.Add(button);
         }
@@ -231,13 +232,13 @@ public sealed partial class AllinOneEditor
         if (count == 0) objectCanvas.Add(Text(player ? "아직 공격이 없습니다. + 공격으로 첫 입력을 만드세요." : "아직 규칙이 없습니다. + AI 규칙으로 조건과 행동을 연결하세요.", "ew-empty-text"));
         var outputs = new VisualElement(); outputs.AddToClassList("aio-outputs"); objectCanvas.Add(outputs);
         outputs.Add(Text(player ? "PLAYER PREFAB / 생성 결과" : "MONSTER PREFAB / 생성 결과", "ew-eyebrow"));
-        outputs.Add(Text(doc.Source == null ? "만들기를 누르면 프리팹과 연결된 설정·애니메이터가 생성됩니다." : "프리팹에 적용하면 기존 설정과 애니메이터를 갱신합니다.", "ew-flow-muted"));
-        if (doc.Source != null)
+        outputs.Add(Text(doc.SourceAsset == null ? "만들기를 누르면 전용 컴포넌트에 설정을 가진 프리팹과 애니메이터가 생성됩니다." : "프리팹에 적용하면 기존 설정과 애니메이터를 갱신합니다.", "ew-flow-muted"));
+        if (doc.SourceAsset != null)
         {
-            outputs.Add(Text(doc.Source.GeneratedPrefab != null ? AssetDatabase.GetAssetPath(doc.Source.GeneratedPrefab) : "아직 연결된 Prefab이 없습니다.", "ew-flow-muted"));
-            var openPrefab = ActionButton("Prefab Mode에서 열기", () => AssetDatabase.OpenAsset(doc.Source.GeneratedPrefab)); openPrefab.SetEnabled(doc.Source.GeneratedPrefab != null); outputs.Add(openPrefab);
-            var pingPrefab = ActionButton("Project에서 Prefab 찾기", () => EditorGUIUtility.PingObject(doc.Source.GeneratedPrefab)); pingPrefab.SetEnabled(doc.Source.GeneratedPrefab != null); outputs.Add(pingPrefab);
-            outputs.Add(ActionButton("Animator 열기", () => { if (doc.Source.Data.animatorController != null) AssetDatabase.OpenAsset(doc.Source.Data.animatorController); }));
+            outputs.Add(Text(doc.GeneratedPrefab != null ? AssetDatabase.GetAssetPath(doc.GeneratedPrefab) : "아직 연결된 Prefab이 없습니다.", "ew-flow-muted"));
+            var openPrefab = ActionButton("Prefab Mode에서 열기", () => AssetDatabase.OpenAsset(doc.GeneratedPrefab)); openPrefab.SetEnabled(doc.GeneratedPrefab != null); outputs.Add(openPrefab);
+            var pingPrefab = ActionButton("Project에서 Prefab 찾기", () => EditorGUIUtility.PingObject(doc.GeneratedPrefab)); pingPrefab.SetEnabled(doc.GeneratedPrefab != null); outputs.Add(pingPrefab);
+            outputs.Add(ActionButton("Animator 열기", () => { if (doc.SourceData.animatorController != null) AssetDatabase.OpenAsset(doc.SourceData.animatorController); }));
         }
         RefreshObjectInspectorHeader(); RefreshObjectStatus(); propertyGUI?.MarkDirtyRepaint();
     }
@@ -293,7 +294,7 @@ public sealed partial class AllinOneEditor
             EditorGUIUtility.wideMode = propertyGUI.contentRect.width >= 300;
             if (!string.IsNullOrEmpty(recoveryError)) EditorGUILayout.HelpBox(recoveryError, MessageType.Error);
             if (doc.HasUnresolvedReferences) EditorGUILayout.HelpBox(doc.Notice + "\n원래 JSON은 보존됩니다. 에셋을 복구한 뒤 창을 다시 열거나 JSON으로 내보내세요.", MessageType.Warning);
-            string blocker = ObjectPrefabCatalog.ApplyBlocker(doc.Source);
+            string blocker = doc.ApplyBlocker;
             if (!string.IsNullOrEmpty(blocker)) EditorGUILayout.HelpBox(blocker, MessageType.Warning);
             if (doc.SourceMissing || doc.HasConflict) EditorGUILayout.HelpBox(doc.SourceMissing ? "원본 에셋이 없습니다. 초안은 보존되어 있습니다." : "원본이 외부에서 변경되었습니다. 적용 전에 원본과 초안을 확인하세요.", MessageType.Warning);
             Undo.RecordObject(doc.Content, "오브젝트 속성 편집");
@@ -308,29 +309,28 @@ public sealed partial class AllinOneEditor
     {
         if (documentTitle == null || !IsObjectDocument) return;
         var doc = ActiveObject; bool dirty = doc.IsDirty;
-        documentTitle.text = doc.Title; documentTitle.tooltip = doc.Source == null ? "새 오브젝트 초안" : AssetDatabase.GetAssetPath(doc.Source);
+        documentTitle.text = doc.Title; documentTitle.tooltip = doc.SourceAsset == null ? "새 오브젝트 초안" : AssetDatabase.GetAssetPath(doc.SourceAsset);
         documentState.text = dirty ? "● 초안 · 적용 전" : "✓ 적용됨"; documentState.EnableInClassList("is-dirty", dirty);
-        saveButton.text = doc.Source == null ? (doc.Data.kind == ObjectKind.Player ? "플레이어 만들기" : "몬스터 만들기") : "프리팹에 적용";
-        saveButton.SetEnabled(!EditorApplication.isPlayingOrWillChangePlaymode && !doc.SourceMissing && !doc.HasConflict && !doc.HasUnresolvedReferences && !recoveryBlocked && string.IsNullOrEmpty(ObjectPrefabCatalog.ApplyBlocker(doc.Source)));
-        status.text = !string.IsNullOrEmpty(recoveryError) ? "⚠ " + recoveryError : "OBJECT DRAFT    |    " + (doc.Notice ?? "로컬 복구 저장 · Make/Modify로 프로젝트 에셋 적용") + "    |    " + (doc.Source == null ? "새 문서" : AssetDatabase.GetAssetPath(doc.Source));
+        saveButton.text = doc.SourceAsset == null ? (doc.Data.kind == ObjectKind.Player ? "플레이어 만들기" : "몬스터 만들기") : "프리팹에 적용";
+        saveButton.SetEnabled(!EditorApplication.isPlayingOrWillChangePlaymode && !doc.SourceMissing && !doc.HasConflict && !doc.HasUnresolvedReferences && !recoveryBlocked && string.IsNullOrEmpty(doc.ApplyBlocker));
+        status.text = !string.IsNullOrEmpty(recoveryError) ? "⚠ " + recoveryError : "OBJECT DRAFT    |    " + (doc.Notice ?? "로컬 복구 저장 · Make/Modify로 프로젝트 에셋 적용") + "    |    " + (doc.SourceAsset == null ? "새 문서" : AssetDatabase.GetAssetPath(doc.SourceAsset));
         status.tooltip = ObjectWorkspaceRecovery.FilePath;
     }
 
     private void BuildObject()
     {
-        var doc = ActiveObject; if (doc == null || EditorApplication.isPlayingOrWillChangePlaymode || doc.SourceMissing || doc.HasConflict || doc.HasUnresolvedReferences || recoveryBlocked || !string.IsNullOrEmpty(ObjectPrefabCatalog.ApplyBlocker(doc.Source))) return;
+        var doc = ActiveObject; if (doc == null || EditorApplication.isPlayingOrWillChangePlaymode || doc.SourceMissing || doc.HasConflict || doc.HasUnresolvedReferences || recoveryBlocked || !string.IsNullOrEmpty(doc.ApplyBlocker)) return;
         try { doc.Apply(); simpleFingerprint = null; PersistWorkspace(); prefabEntries = null; RefreshDocument(); }
         catch (Exception exception) { doc.Notice = "적용 실패: " + exception.Message; RefreshObjectStatus(); UpdateSimpleNotice(); Debug.LogError("[AllinOneEditor] " + exception); }
     }
 
     private void RevertObject()
     {
-        var doc = ActiveObject; if (doc == null || doc.Source == null) return;
-        if (!EditorUtility.DisplayDialog("초안 되돌리기", "현재 문서의 초안을 원본 Definition으로 되돌립니다. 다른 문서의 초안은 유지됩니다.", "되돌리기", "취소")) return;
+        var doc = ActiveObject; if (doc == null || doc.SourceAsset == null) return;
+        if (!EditorUtility.DisplayDialog("초안 되돌리기", "현재 문서의 초안을 원본 프리팹으로 되돌립니다. 다른 문서의 초안은 유지됩니다.", "되돌리기", "취소")) return;
         MutateObject("초안 되돌리기", d =>
         {
-            d.Data = d.Source.Data.Clone(); d.Data.Sanitize(); ObjectBehaviorCatalog.ImportLegacyTuning(d.Data);
-            d.Baseline = ObjectMakerJson.Export(d.Data); d.SourceBaseline = ObjectMakerJson.Export(d.Source.Data); d.UnresolvedJson = null; d.Notice = "원본을 다시 읽었습니다.";
+            d.ReloadSource();
         }, true);
     }
     private void ImportObjectJson()

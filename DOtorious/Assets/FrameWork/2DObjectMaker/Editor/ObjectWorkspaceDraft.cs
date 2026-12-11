@@ -6,5 +6,7 @@ namespace JYW.Game.ObjectMaker.Editor
     public sealed class ObjectWorkspaceDraft : ScriptableObject
     {
         public ObjectDefinitionData Data;
+        public EnemyActor2D.SpecialAttackSettings SpecialAttack = new EnemyActor2D.SpecialAttackSettings();
+        public EnemyActor2D.InflictedAilment Ailment = new EnemyActor2D.InflictedAilment();
     }
 }

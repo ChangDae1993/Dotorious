@@ -48,13 +48,13 @@ public sealed partial class AllinOneEditor
         if (IsEventArea) return;
         foreach (var doc in objectDocuments.Where(d => d != null && d.Data.kind == AreaKind))
         {
-            if (!Matches(doc.Title + " " + AssetDatabase.GetAssetPath(doc.Source), assetSearch)) continue;
+            if (!Matches(doc.Title + " " + AssetDatabase.GetAssetPath(doc.SourceAsset), assetSearch)) continue;
             var captured = doc;
             var item = ActionButton(doc.Title + (doc.IsDirty ? "  ●" : ""), () => ActivateObject(captured), "ew-asset-item");
             item.name = "draft-" + doc.Key;
             item.EnableInClassList("is-selected", IsObjectDocument && ActiveObject == doc);
-            item.tooltip = doc.Source == null ? "새 프리팹 · 아직 만들기 전입니다. 초안은 자동 복구됩니다." : AssetDatabase.GetAssetPath(doc.Source);
-            AddAssetContext(item, doc.Source?.GeneratedPrefab ?? (UnityEngine.Object)doc.Source); library.Add(item);
+            item.tooltip = doc.SourceAsset == null ? "새 프리팹 · 아직 만들기 전입니다. 초안은 자동 복구됩니다." : AssetDatabase.GetAssetPath(doc.SourceAsset);
+            AddAssetContext(item, doc.SourceAsset); library.Add(item);
         }
     }
     private VisualElement SimpleSection(string title)
@@ -115,6 +115,10 @@ public sealed partial class AllinOneEditor
         var doc = ActiveObject; bool player = doc.Data.kind == ObjectKind.Player;
         var basic = SimpleSection("기본 설정");
         DraftField(basic, new TextField("이름"), doc.Data.displayName, v => doc.Data.displayName = v, "basic-name");
+        DraftField(basic, new ObjectField("기본 이미지") { objectType = typeof(Sprite), allowSceneObjects = false },
+            (UnityEngine.Object)doc.Data.previewSprite, v => doc.Data.previewSprite = v as Sprite, "basic-sprite");
+        DraftField(basic, new ObjectField("Animator") { objectType = typeof(RuntimeAnimatorController), allowSceneObjects = false },
+            (UnityEngine.Object)doc.Data.animatorController, v => doc.Data.animatorController = v as RuntimeAnimatorController, "basic-animator");
         var stats = new VisualElement(); stats.AddToClassList("aio-simple-grid"); basic.Add(stats);
         DraftField(stats, new IntegerField("체력"), doc.Data.core.maxHealth, v => doc.Data.core.maxHealth = v, "basic-health");
         DraftField(stats, new FloatField("이동 속도"), doc.Data.core.moveSpeed, v => doc.Data.core.moveSpeed = v, "basic-speed");
@@ -133,17 +137,32 @@ public sealed partial class AllinOneEditor
             }
             ai.Add(ActionButton("+ 행동 추가", () => { MutateObject("AI 규칙 추가", d => { d.Data.ai.rules.Add(new ObjectAIRule()); d.Section = "rule"; d.Index = d.Data.ai.rules.Count - 1; }); OpenObjectDetail("rule", doc.Data.ai.rules.Count - 1); }));
         }
-        var extra = SimpleFold("추가 설정 · 모션 / 피격 / 효과 / 배치"); extra.name = "basic-extra";
+        if (!player)
+        {
+            var special = SimpleFold("특수 공격"); special.name = "enemy-special-attack";
+            var specialEditor = new IMGUIContainer(() =>
+            {
+                using (var serialized = new SerializedObject(doc.Content))
+                {
+                    serialized.Update();
+                    EditorGUILayout.PropertyField(serialized.FindProperty("SpecialAttack"), new GUIContent("특수 공격 설정"), true);
+                    EditorGUILayout.PropertyField(serialized.FindProperty("Ailment"), new GUIContent("상태 이상"), true);
+                    if (serialized.ApplyModifiedProperties()) { PersistWorkspace(); RefreshObjectStatus(); UpdateSimpleNotice(); }
+                }
+            });
+            special.Add(specialEditor);
+        }
+        var extra = SimpleFold("추가 설정 · 모션 / 피격 / 효과"); extra.name = "basic-extra";
         var links = new VisualElement(); links.AddToClassList("aio-simple-links"); extra.Add(links);
         for (int i = 0; i < SectionIds.Length; i++)
         {
             string section = SectionIds[i];
-            if (section == "stats" || section == "controls" || section == "contact" && player) continue;
+            if (section == "spawns" || section == "stats" || section == "controls" || section == "contact" && player) continue;
             string label = section == "identity" ? "식별자 · 방향 · 설명" : SectionNames[i];
             links.Add(ActionButton(label, () => OpenObjectDetail(section)));
         }
         var check = SimpleSection("저장 전 확인");
-        var renderer = doc.Source?.GeneratedPrefab?.GetComponentsInChildren<SpriteRenderer>(true).FirstOrDefault(r => r.sprite != null);
+        var renderer = doc.GeneratedPrefab ? doc.GeneratedPrefab.GetComponentsInChildren<SpriteRenderer>(true).FirstOrDefault(r => r.sprite != null) : null;
         if (renderer != null)
         {
             var preview = new Image { sprite = renderer.sprite, scaleMode = ScaleMode.ScaleToFit, tooltip = "저장된 프리팹 이미지" };
@@ -151,11 +170,11 @@ public sealed partial class AllinOneEditor
         }
         simplePreview = Text("", "aio-simple-hint"); check.Add(simplePreview);
         simpleNotice = Text("", "aio-simple-notice"); check.Add(simpleNotice);
-        if (doc.Source?.GeneratedPrefab != null)
+        if (doc.GeneratedPrefab != null)
         {
             var actions = new VisualElement(); actions.AddToClassList("aio-simple-links"); check.Add(actions);
-            actions.Add(ActionButton("프리팹 열기", () => AssetDatabase.OpenAsset(doc.Source.GeneratedPrefab)));
-            actions.Add(ActionButton("Project에서 찾기", () => EditorGUIUtility.PingObject(doc.Source.GeneratedPrefab)));
+            actions.Add(ActionButton("프리팹 열기", () => AssetDatabase.OpenAsset(doc.GeneratedPrefab)));
+            actions.Add(ActionButton("Project에서 찾기", () => EditorGUIUtility.PingObject(doc.GeneratedPrefab)));
         }
     }
     private void DrawSimplePlayer(ObjectWorkspaceDocument doc)
@@ -240,12 +259,12 @@ public sealed partial class AllinOneEditor
     {
         if (!IsObjectDocument || simpleNotice == null) return;
         var doc = ActiveObject;
-        string warning = recoveryError ?? (doc.HasUnresolvedReferences ? doc.Notice : doc.SourceMissing ? "원본 파일이 없습니다. 더 보기에서 JSON으로 초안을 보관하고 원본을 복구하세요." : doc.HasConflict ? "원본이 바뀌었습니다. 더 보기에서 초안을 내보낸 뒤 원본을 다시 불러오세요." : ObjectPrefabCatalog.ApplyBlocker(doc.Source));
+        string warning = recoveryError ?? (doc.HasUnresolvedReferences ? doc.Notice : doc.SourceMissing ? "원본 파일이 없습니다. 더 보기에서 JSON으로 초안을 보관하고 원본을 복구하세요." : doc.HasConflict ? "원본이 바뀌었습니다. 더 보기에서 초안을 내보낸 뒤 원본을 다시 불러오세요." : doc.ApplyBlocker);
         if (string.IsNullOrEmpty(warning) && doc.Notice != null && doc.Notice.StartsWith("적용 실패:", StringComparison.Ordinal)) warning = doc.Notice;
         simpleNotice.text = warning ?? (doc.IsDirty ? "아직 프리팹에 저장하지 않았습니다. 위의 ‘" + saveButton.text + "’를 누르세요. 초안은 자동 복구됩니다." : "프리팹에 저장되었습니다.");
         simpleNotice.EnableInClassList("is-error", !string.IsNullOrEmpty(warning));
         simplePreview.text = doc.Title + "  ·  체력 " + doc.Data.core.maxHealth + "  ·  이동 " + doc.Data.core.moveSpeed.ToString("0.##") +
-            (doc.Source == null ? "\n새 프리팹과 연결 설정을 만듭니다. 이미지는 생성 후 프리팹에서 지정하세요." : "\n기존 이미지·애니메이션을 유지하며 프리팹의 설정을 갱신합니다.");
+            (doc.SourceAsset == null ? "\n전용 컴포넌트에 설정을 가진 프리팹을 만듭니다. 이미지는 프리팹에서 지정하세요." : "\n기존 이미지·애니메이션을 유지하며 프리팹의 설정을 갱신합니다.");
     }
     private IMGUIContainer SimpleEventGUI(Action draw)
     {
@@ -357,7 +376,7 @@ public sealed partial class AllinOneEditor
         simplePage.Clear(); simplePage.scrollOffset = Vector2.zero;
         var box = SimpleSection("새 이벤트 만들기");
         var name = new TextField("이름") { value = "새 이벤트", name = "new-event-name" }; box.Add(name);
-        string folder = currentEventSO == null ? "Assets/Resources/EventSO" : Path.GetDirectoryName(AssetDatabase.GetAssetPath(currentEventSO)).Replace('\\', '/');
+        string folder = "Assets/Events/EventSO";
         var location = new Foldout { text = "저장 위치", value = false }; box.Add(location);
         var path = new TextField("폴더") { value = folder, name = "new-event-folder" }; location.Add(path);
         location.Add(Text("Assets 아래에 저장합니다. 이름이 같으면 새 번호를 붙여 기존 파일을 보존합니다.", "aio-simple-hint"));
@@ -383,6 +402,7 @@ public sealed partial class AllinOneEditor
         foreach (var part in folder.Split('/').Skip(1)) { string next = current + "/" + part; if (!AssetDatabase.IsValidFolder(next)) AssetDatabase.CreateFolder(current, part); current = next; }
         var asset = CreateInstance<EventSO>(); asset.UseCondition = false;
         AssetDatabase.CreateAsset(asset, AssetDatabase.GenerateUniqueAssetPath(folder + "/" + title + ".asset"));
-        EventAuthoring.EnsureFirstPhase(asset, out _); AssetDatabase.SaveAssetIfDirty(asset); return asset;
+        EventAuthoring.EnsureFirstPhase(asset, out _); AssetDatabase.SaveAssetIfDirty(asset);
+        AllinOneSceneDocuments.Register(asset, UnityEngine.SceneManagement.SceneManager.GetActiveScene()); return asset;
     }
 }

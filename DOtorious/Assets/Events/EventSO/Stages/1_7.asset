@@ -1,0 +1,399 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0ffb743eeed940d5ad213301462c7694, type: 3}
+  m_Name: 1_7
+  m_EditorClassIdentifier: JYW.Framework::Dotorious.Campaign.CampaignStage
+  UseCondition: 0
+  Reactions: []
+  Conditions: []
+  ConditionSteps: []
+  legacy_Condition:
+    IsCheck: 0
+    ConditionInfos: []
+  legacy_steps: []
+  legacy_noSteps: []
+  stepsGroups: []
+  elseSteps: []
+  chapter: 1
+  number: 1-7
+  place: "\uC528\uC557 \uC6B4\uBC18\uB85C"
+  terrain: {fileID: 100000, guid: f17a87200aad11f721cfe1517c0741dd, type: 3}
+  backdrop: {fileID: 21300000, guid: daa8a44815d94f4983c88ae5c516532f, type: 3}
+  clueSprite: {fileID: 0}
+  gateSprite: {fileID: 0}
+  width: 341.33334
+  terrainHeight: 30.875
+  start: {x: 223.8, y: 4.7}
+  exit: {x: 278.9, y: 7.1}
+  clue: {x: 0, y: 0}
+  clueName: 
+  boss: 0
+  optionalClue: 0
+  awardsGloves: 0
+  encounters:
+  - enemy: {fileID: 0}
+    prefab: {fileID: 3432663736228314335, guid: e474690fd1218e840a60404b69f57db8, type: 3}
+    special:
+      enabled: 0
+      technique: 0
+      interval: 4
+      warning: 0.42
+      dashSpeed: 8
+      reinforcement: {fileID: 0}
+      minePrefab: {fileID: 0}
+      fuse: 1.65
+      radius: 1.95
+      damage: 2
+    position: {x: 226.5208, y: 15.4083}
+  - enemy: {fileID: 0}
+    prefab: {fileID: 5389645088576542428, guid: 9773a1f6bedca03418aea8f3fd1997b0, type: 3}
+    special:
+      enabled: 0
+      technique: 0
+      interval: 4
+      warning: 0.42
+      dashSpeed: 8
+      reinforcement: {fileID: 0}
+      minePrefab: {fileID: 0}
+      fuse: 1.65
+      radius: 1.95
+      damage: 2
+    position: {x: 236.7083, y: 26.2833}
+  - enemy: {fileID: 0}
+    prefab: {fileID: 2913034197418146999, guid: 5e706281f69865e4087683695cd59442, type: 3}
+    special:
+      enabled: 0
+      technique: 0
+      interval: 4
+      warning: 0.42
+      dashSpeed: 8
+      reinforcement: {fileID: 0}
+      minePrefab: {fileID: 0}
+      fuse: 1.65
+      radius: 1.95
+      damage: 2
+    position: {x: 236.7083, y: 19.4083}
+  - enemy: {fileID: 0}
+    prefab: {fileID: 3432663736228314335, guid: e474690fd1218e840a60404b69f57db8, type: 3}
+    special:
+      enabled: 0
+      technique: 0
+      interval: 4
+      warning: 0.42
+      dashSpeed: 8
+      reinforcement: {fileID: 0}
+      minePrefab: {fileID: 0}
+      fuse: 1.65
+      radius: 1.95
+      damage: 2
+    position: {x: 236.7083, y: 11.6167}
+  - enemy: {fileID: 0}
+    prefab: {fileID: 5389645088576542428, guid: 9773a1f6bedca03418aea8f3fd1997b0, type: 3}
+    special:
+      enabled: 0
+      technique: 0
+      interval: 4
+      warning: 0.42
+      dashSpeed: 8
+      reinforcement: {fileID: 0}
+      minePrefab: {fileID: 0}
+      fuse: 1.65
+      radius: 1.95
+      damage: 2
+    position: {x: 245.7083, y: 12.4917}
+  - enemy: {fileID: 0}
+    prefab: {fileID: 2913034197418146999, guid: 5e706281f69865e4087683695cd59442, type: 3}
+    special:
+      enabled: 0
+      technique: 0
+      interval: 4
+      warning: 0.42
+      dashSpeed: 8
+      reinforcement: {fileID: 0}
+      minePrefab: {fileID: 0}
+      fuse: 1.65
+      radius: 1.95
+      damage: 2
+    position: {x: 246.7917, y: 19.6167}
+  - enemy: {fileID: 0}
+    prefab: {fileID: 3432663736228314335, guid: e474690fd1218e840a60404b69f57db8, type: 3}
+    special:
+      enabled: 0
+      technique: 0
+      interval: 4
+      warning: 0.42
+      dashSpeed: 8
+      reinforcement: {fileID: 0}
+      minePrefab: {fileID: 0}
+      fuse: 1.65
+      radius: 1.95
+      damage: 2
+    position: {x: 250.2083, y: 9.4917}
+  - enemy: {fileID: 0}
+    prefab: {fileID: 5389645088576542428, guid: 9773a1f6bedca03418aea8f3fd1997b0, type: 3}
+    special:
+      enabled: 0
+      technique: 0
+      interval: 4
+      warning: 0.42
+      dashSpeed: 8
+      reinforcement: {fileID: 0}
+      minePrefab: {fileID: 0}
+      fuse: 1.65
+      radius: 1.95
+      damage: 2
+    position: {x: 251.3958, y: 26.6167}
+  - enemy: {fileID: 0}
+    prefab: {fileID: 2913034197418146999, guid: 5e706281f69865e4087683695cd59442, type: 3}
+    special:
+      enabled: 0
+      technique: 0
+      interval: 4
+      warning: 0.42
+      dashSpeed: 8
+      reinforcement: {fileID: 0}
+      minePrefab: {fileID: 0}
+      fuse: 1.65
+      radius: 1.95
+      damage: 2
+    position: {x: 255.4167, y: 12.4917}
+  - enemy: {fileID: 0}
+    prefab: {fileID: 3432663736228314335, guid: e474690fd1218e840a60404b69f57db8, type: 3}
+    special:
+      enabled: 0
+      technique: 0
+      interval: 4
+      warning: 0.42
+      dashSpeed: 8
+      reinforcement: {fileID: 0}
+      minePrefab: {fileID: 0}
+      fuse: 1.65
+      radius: 1.95
+      damage: 2
+    position: {x: 258.6042, y: 15.4083}
+  - enemy: {fileID: 0}
+    prefab: {fileID: 5389645088576542428, guid: 9773a1f6bedca03418aea8f3fd1997b0, type: 3}
+    special:
+      enabled: 0
+      technique: 0
+      interval: 4
+      warning: 0.42
+      dashSpeed: 8
+      reinforcement: {fileID: 0}
+      minePrefab: {fileID: 0}
+      fuse: 1.65
+      radius: 1.95
+      damage: 2
+    position: {x: 259.6042, y: 9.5333}
+  - enemy: {fileID: 0}
+    prefab: {fileID: 2913034197418146999, guid: 5e706281f69865e4087683695cd59442, type: 3}
+    special:
+      enabled: 0
+      technique: 0
+      interval: 4
+      warning: 0.42
+      dashSpeed: 8
+      reinforcement: {fileID: 0}
+      minePrefab: {fileID: 0}
+      fuse: 1.65
+      radius: 1.95
+      damage: 2
+    position: {x: 261.4583, y: 18.45}
+  - enemy: {fileID: 0}
+    prefab: {fileID: 3432663736228314335, guid: e474690fd1218e840a60404b69f57db8, type: 3}
+    special:
+      enabled: 0
+      technique: 0
+      interval: 4
+      warning: 0.42
+      dashSpeed: 8
+      reinforcement: {fileID: 0}
+      minePrefab: {fileID: 0}
+      fuse: 1.65
+      radius: 1.95
+      damage: 2
+    position: {x: 261.4583, y: 9.5333}
+  - enemy: {fileID: 0}
+    prefab: {fileID: 5389645088576542428, guid: 9773a1f6bedca03418aea8f3fd1997b0, type: 3}
+    special:
+      enabled: 0
+      technique: 0
+      interval: 4
+      warning: 0.42
+      dashSpeed: 8
+      reinforcement: {fileID: 0}
+      minePrefab: {fileID: 0}
+      fuse: 1.65
+      radius: 1.95
+      damage: 2
+    position: {x: 262.5625, y: 28.95}
+  - enemy: {fileID: 0}
+    prefab: {fileID: 2913034197418146999, guid: 5e706281f69865e4087683695cd59442, type: 3}
+    special:
+      enabled: 0
+      technique: 0
+      interval: 4
+      warning: 0.42
+      dashSpeed: 8
+      reinforcement: {fileID: 0}
+      minePrefab: {fileID: 0}
+      fuse: 1.65
+      radius: 1.95
+      damage: 2
+    position: {x: 264.9375, y: 12.4917}
+  - enemy: {fileID: 0}
+    prefab: {fileID: 3432663736228314335, guid: e474690fd1218e840a60404b69f57db8, type: 3}
+    special:
+      enabled: 0
+      technique: 0
+      interval: 4
+      warning: 0.42
+      dashSpeed: 8
+      reinforcement: {fileID: 0}
+      minePrefab: {fileID: 0}
+      fuse: 1.65
+      radius: 1.95
+      damage: 2
+    position: {x: 266.0417, y: 23.1167}
+  - enemy: {fileID: 0}
+    prefab: {fileID: 5389645088576542428, guid: 9773a1f6bedca03418aea8f3fd1997b0, type: 3}
+    special:
+      enabled: 0
+      technique: 0
+      interval: 4
+      warning: 0.42
+      dashSpeed: 8
+      reinforcement: {fileID: 0}
+      minePrefab: {fileID: 0}
+      fuse: 1.65
+      radius: 1.95
+      damage: 2
+    position: {x: 269.0833, y: 9.5333}
+  - enemy: {fileID: 0}
+    prefab: {fileID: 2913034197418146999, guid: 5e706281f69865e4087683695cd59442, type: 3}
+    special:
+      enabled: 0
+      technique: 0
+      interval: 4
+      warning: 0.42
+      dashSpeed: 8
+      reinforcement: {fileID: 0}
+      minePrefab: {fileID: 0}
+      fuse: 1.65
+      radius: 1.95
+      damage: 2
+    position: {x: 271, y: 9.5333}
+  - enemy: {fileID: 0}
+    prefab: {fileID: 3432663736228314335, guid: e474690fd1218e840a60404b69f57db8, type: 3}
+    special:
+      enabled: 0
+      technique: 0
+      interval: 4
+      warning: 0.42
+      dashSpeed: 8
+      reinforcement: {fileID: 0}
+      minePrefab: {fileID: 0}
+      fuse: 1.65
+      radius: 1.95
+      damage: 2
+    position: {x: 273.0208, y: 12.4917}
+  - enemy: {fileID: 0}
+    prefab: {fileID: 5389645088576542428, guid: 9773a1f6bedca03418aea8f3fd1997b0, type: 3}
+    special:
+      enabled: 0
+      technique: 0
+      interval: 4
+      warning: 0.42
+      dashSpeed: 8
+      reinforcement: {fileID: 0}
+      minePrefab: {fileID: 0}
+      fuse: 1.65
+      radius: 1.95
+      damage: 2
+    position: {x: 273.2917, y: 26.6167}
+  - enemy: {fileID: 0}
+    prefab: {fileID: 2913034197418146999, guid: 5e706281f69865e4087683695cd59442, type: 3}
+    special:
+      enabled: 0
+      technique: 0
+      interval: 4
+      warning: 0.42
+      dashSpeed: 8
+      reinforcement: {fileID: 0}
+      minePrefab: {fileID: 0}
+      fuse: 1.65
+      radius: 1.95
+      damage: 2
+    position: {x: 275.5417, y: 19.6167}
+  - enemy: {fileID: 0}
+    prefab: {fileID: 3432663736228314335, guid: e474690fd1218e840a60404b69f57db8, type: 3}
+    special:
+      enabled: 0
+      technique: 0
+      interval: 4
+      warning: 0.42
+      dashSpeed: 8
+      reinforcement: {fileID: 0}
+      minePrefab: {fileID: 0}
+      fuse: 1.65
+      radius: 1.95
+      damage: 2
+    position: {x: 276.875, y: 15.4917}
+  - enemy: {fileID: 0}
+    prefab: {fileID: 5389645088576542428, guid: 9773a1f6bedca03418aea8f3fd1997b0, type: 3}
+    special:
+      enabled: 0
+      technique: 0
+      interval: 4
+      warning: 0.42
+      dashSpeed: 8
+      reinforcement: {fileID: 0}
+      minePrefab: {fileID: 0}
+      fuse: 1.65
+      radius: 1.95
+      damage: 2
+    position: {x: 278.5625, y: 23.1167}
+  decor: []
+  arrival: {fileID: 0}
+  investigation: {fileID: 0}
+  victory: {fileID: 0}
+  bridgeCollapse: {fileID: 0}
+  faceLeftOnEntry: 0
+  role: 0
+  keepClueVisible: 0
+  clueHeight: 1.38
+  routeSection:
+    enabled: 1
+    allowExitWithEnemies: 1
+    interactToInvestigate: 0
+    clearEnemiesBeforeClue: 0
+    burrowAvailable: 1
+    unlockBurrowAtClue: 0
+    grappleAvailable: 1
+    objective: "\uC528\uC557 \uC6B4\uBC18\uB85C \uB05D\uAE4C\uC9C0 \uAC00\uC790"
+    afterClueObjective: 
+    passageHint: 
+    hintPosition: {x: 0, y: 0}
+    hintRadius: 0
+    seedKeeperFollows: 1
+    keeperJoinsAfterClue: 0
+    leverDoorClosed: 0
+    midbossBridgeCollapsed: 1
+    openLeverAfterClue: 0
+    collapseBridgeOnVictory: 0
+    openVaultOnVictory: 0
+    beforeVerdict: {fileID: 0}
+    clueRadius: 2.6
+    exitRadius: 3.4
+  references:
+    version: 2
+    RefIds: []

@@ -337,11 +337,22 @@ namespace JYW.Game.EventPlay.Editor
             }
         }
 
+        private static bool HasEmbeddedManagerScene()
+        {
+            var scripts = AssetDatabase.FindAssets("AllinOneManager t:MonoScript")
+                .Select(AssetDatabase.GUIDToAssetPath)
+                .Where(path => AssetDatabase.LoadAssetAtPath<MonoScript>(path)?.GetClass() == typeof(AllinOneManager))
+                .ToHashSet(StringComparer.Ordinal);
+            return EditorBuildSettings.scenes.Where(scene => scene.enabled)
+                .Any(scene => AssetDatabase.GetDependencies(scene.path, true).Any(scripts.Contains));
+        }
+
         private static bool RegisterPresentationScene()
         {
             string scenePath = AssetDatabase.GUIDToAssetPath(PresentationSceneGuid);
             if (string.IsNullOrEmpty(scenePath))
             {
+                if (HasEmbeddedManagerScene()) return true;
                 Debug.LogError("[Presentation AutoSetup] Presentation.unity 또는 해당 .meta 파일을 찾지 못했습니다.");
                 return false;
             }
@@ -374,7 +385,7 @@ namespace JYW.Game.EventPlay.Editor
             if (EditorApplication.isPlayingOrWillChangePlaymode) return false;
 
             string scenePath = AssetDatabase.GUIDToAssetPath(PresentationSceneGuid);
-            if (string.IsNullOrEmpty(scenePath)) return false;
+            if (string.IsNullOrEmpty(scenePath)) return HasEmbeddedManagerScene();
 
             Scene scene = SceneManager.GetSceneByPath(scenePath);
             bool openedForSetup = !scene.IsValid() || !scene.isLoaded;

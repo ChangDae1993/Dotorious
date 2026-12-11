@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Dotorious.Maps;
-using Dotorious.Winter;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEditor.U2D.Sprites;
@@ -57,14 +56,17 @@ public static class MapIngredientLibraryBuilder
         Debug.Log("MAP_LIBRARY_BUILT: 100 prefabs, 10 matching seasonal families; existing stage/player untouched.");
     }
 
-    // Used once for installation, separate from the public library rebuild command.
+    // Keep the existing installation API, using the open gameplay scene's HUD.
     public static void BuildAndConnectMain()
     {
+        var scene = SceneManager.GetActiveScene();
+        if (!scene.IsValid() || !scene.isLoaded || string.IsNullOrEmpty(scene.path))
+            throw new InvalidOperationException("Open a saved gameplay scene before connecting the map HUD.");
+        var parent = scene.GetRootGameObjects()
+            .SelectMany(root => root.GetComponentsInChildren<Canvas>(true))
+            .FirstOrDefault(canvas => canvas.name == "HUD_UI" || canvas.name == "CampaignHUD")?.transform;
+        if (parent == null) throw new InvalidOperationException("The open scene's gameplay HUD was not found; no scene changes saved.");
         BuildLibrary();
-        var scene = EditorSceneManager.OpenScene("Assets/Scenes/Main.unity", OpenSceneMode.Single);
-        var stage = UnityEngine.Object.FindAnyObjectByType<WinterStageRuntime>();
-        Transform parent = stage != null && stage.hud != null ? stage.hud.transform : GameObject.Find("HUD_UI")?.transform;
-        if (parent == null) throw new InvalidOperationException("Main HUD was not found; no scene changes saved.");
         var installed = parent.GetComponentInChildren<MapMinimapHUD>(true);
         if (installed == null)
         {
@@ -72,7 +74,7 @@ public static class MapIngredientLibraryBuilder
             hud.transform.SetParent(parent, false);
             installed = hud.GetComponent<MapMinimapHUD>();
         }
-        // The prefab is a root canvas when authored, but a nested canvas in Main.
+        // The prefab is a root canvas when authored, but a nested canvas in the gameplay HUD.
         // Recalculate its canvas role before recording the stretch overrides.
         Canvas.ForceUpdateCanvases();
         var rect = installed.GetComponent<RectTransform>();

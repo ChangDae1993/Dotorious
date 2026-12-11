@@ -1,0 +1,79 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0ffb743eeed940d5ad213301462c7694, type: 3}
+  m_Name: 1_1
+  m_EditorClassIdentifier: JYW.Framework::Dotorious.Campaign.CampaignStage
+  UseCondition: 0
+  Reactions: []
+  Conditions: []
+  ConditionSteps: []
+  legacy_Condition:
+    IsCheck: 0
+    ConditionInfos: []
+  legacy_steps: []
+  legacy_noSteps: []
+  stepsGroups: []
+  elseSteps: []
+  chapter: 1
+  number: 1-1
+  place: "\uB2E4\uB9AC \uC544\uB798"
+  terrain: {fileID: 100000, guid: f17a87200aad11f721cfe1517c0741dd, type: 3}
+  backdrop: {fileID: 21300000, guid: 27ee44cce61c47ada831c8fa1aa6fd10, type: 3}
+  clueSprite: {fileID: 21300000, guid: 88c102f3d5f66c24572cc6b3db128db0, type: 3}
+  gateSprite: {fileID: 0}
+  width: 341.33334
+  terrainHeight: 30.875
+  start: {x: 22.3, y: 4.9}
+  exit: {x: 47.7, y: 5.25}
+  clue: {x: 24.9, y: 3.75}
+  clueName: "\uC218\uD638\uC790"
+  boss: 0
+  optionalClue: 0
+  awardsGloves: 0
+  encounters: []
+  decor: []
+  arrival: {fileID: 11400000, guid: 4fd2d4c5f9b95fcbaa2a2d295c8beaae, type: 2}
+  investigation: {fileID: 11400000, guid: d7d5a98fa9f95285988567ef2b36c7b1, type: 2}
+  victory: {fileID: 0}
+  bridgeCollapse: {fileID: 0}
+  faceLeftOnEntry: 0
+  role: 0
+  keepClueVisible: 0
+  clueHeight: 1.38
+  routeSection:
+    enabled: 1
+    allowExitWithEnemies: 0
+    interactToInvestigate: 1
+    clearEnemiesBeforeClue: 0
+    burrowAvailable: 0
+    unlockBurrowAtClue: 0
+    grappleAvailable: 0
+    objective: "\uB2E4\uB9AC \uC544\uB798\uC758 \uC218\uD638\uC790\uC5D0\uAC8C \uB9D0\uC744
+      \uAC78\uC790"
+    afterClueObjective: "\uBB3C\uAE38\uC744 \uB530\uB77C\uAC00\uC790"
+    passageHint: "\uBC29\uD5A5\uD0A4\uB97C \uB204\uB978 \uCC44 Shift\uB97C \uC9E7\uAC8C
+      \uB20C\uB7EC \uAD6C\uB974\uAE30"
+    hintPosition: {x: 43.15, y: 5.7}
+    hintRadius: 3.1
+    seedKeeperFollows: 0
+    keeperJoinsAfterClue: 0
+    leverDoorClosed: 1
+    midbossBridgeCollapsed: 0
+    openLeverAfterClue: 0
+    collapseBridgeOnVictory: 0
+    openVaultOnVictory: 0
+    beforeVerdict: {fileID: 0}
+    clueRadius: 2.8
+    exitRadius: 1.3
+  references:
+    version: 2
+    RefIds: []

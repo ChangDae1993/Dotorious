@@ -1,0 +1,86 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0ffb743eeed940d5ad213301462c7694, type: 3}
+  m_Name: 2_9
+  m_EditorClassIdentifier: JYW.Framework::Dotorious.Campaign.CampaignStage
+  UseCondition: 0
+  Reactions: []
+  Conditions: []
+  ConditionSteps: []
+  legacy_Condition:
+    IsCheck: 0
+    ConditionInfos: []
+  legacy_steps: []
+  legacy_noSteps: []
+  stepsGroups: []
+  elseSteps: []
+  chapter: 2
+  number: 2-9
+  place: "\uD1B5\uD589\uB85C\uC758 \uAC08\uB9BC\uAE38"
+  terrain: {fileID: 5049205940291246277, guid: 918ae4b393ef87145b84ef0d85649a46, type: 3}
+  backdrop: {fileID: 21300000, guid: 72ea3624826a471a93a17fd8a6ab64f9, type: 3}
+  clueSprite: {fileID: 0}
+  gateSprite: {fileID: 21300000, guid: 215dd7cc91e931a83e6c731d115cd33a, type: 3}
+  width: 19
+  terrainHeight: 8
+  start: {x: 1.5, y: 2}
+  exit: {x: 17.5, y: 2.78}
+  clue: {x: 10.83, y: 2.1825}
+  clueName: 
+  boss: 0
+  optionalClue: 0
+  awardsGloves: 0
+  encounters: []
+  decor:
+  - sprite: {fileID: 21300000, guid: 4ca499414d6b1eee694a51df48b54840, type: 3}
+    position: {x: 3.04, y: 1.4731407}
+    scale: 0.85
+  - sprite: {fileID: 21300000, guid: 955d2e91b21714b6aee3033d12ed7d32, type: 3}
+    position: {x: 8.93, y: 1.6915001}
+    scale: 0.68
+  - sprite: {fileID: 21300000, guid: 9aa35798dacc75d16d67f2d4e3501a0f, type: 3}
+    position: {x: 14.82, y: 2.1229336}
+    scale: 0.85
+  arrival: {fileID: 0}
+  investigation: {fileID: 0}
+  victory: {fileID: 0}
+  bridgeCollapse: {fileID: 0}
+  faceLeftOnEntry: 0
+  role: 2
+  keepClueVisible: 0
+  clueHeight: 1.05
+  routeSection:
+    enabled: 0
+    allowExitWithEnemies: 0
+    interactToInvestigate: 0
+    clearEnemiesBeforeClue: 0
+    burrowAvailable: 0
+    unlockBurrowAtClue: 0
+    grappleAvailable: 0
+    objective: 
+    afterClueObjective: 
+    passageHint: 
+    hintPosition: {x: 0, y: 0}
+    hintRadius: 0
+    seedKeeperFollows: 0
+    keeperJoinsAfterClue: 0
+    leverDoorClosed: 0
+    midbossBridgeCollapsed: 0
+    openLeverAfterClue: 0
+    collapseBridgeOnVictory: 0
+    openVaultOnVictory: 0
+    beforeVerdict: {fileID: 0}
+    clueRadius: 2.6
+    exitRadius: 2.5
+  references:
+    version: 2
+    RefIds: []

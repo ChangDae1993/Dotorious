@@ -47,7 +47,7 @@ namespace JYW.Game.EventPlay
                 return;
 
             string resourcePath = ResourceRoot + "/" + scene.name;
-            List<EventSO> sceneEvents = Resources.LoadAll<EventSO>(resourcePath)
+            List<EventSO> sceneEvents = manager.GetSceneEvents(scene)
                 .Where(asset => asset != null && asset.UseCondition)
                 .OrderBy(asset => asset.name, StringComparer.Ordinal)
                 .ToList();

@@ -1,4 +1,4 @@
-using JYW.Game.ObjectMaker;
+﻿using JYW.Game.ObjectMaker;
 using JYW.Game.EventPlay;
 using UnityEngine;
 
@@ -8,6 +8,7 @@ namespace Dotorious.StoryIntro
     public sealed class GamePresentationSO : EventSO
     {
         public PlayerSO openingPlayer;
+        public GameObject openingPlayerPrefab;
         public LayerMask openingObstacles = ~0;
         public string openingScene = "Dotorious_SB002_SB006";
         public string campaignScene = "AcornCampaign";

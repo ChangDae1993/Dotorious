@@ -10,7 +10,6 @@ GameObject:
   m_Component:
   - component: {fileID: 3024460847938411938}
   - component: {fileID: 2103987576704374400}
-  - component: {fileID: 6380689553298901737}
   m_Layer: 0
   m_Name: AcornThrow
   m_TagString: Untagged
@@ -93,24 +92,3 @@ SpriteRenderer:
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
   m_BlendShapeWeights: []
---- !u!114 &6380689553298901737
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5406314685379861049}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 0bba655a03b144f6b1877a5f68654a10, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: JYW.ObjectMaker.Runtime::JYW.Game.ObjectMaker.ObjectSkillVisual2D
-  frames:
-  - {fileID: 1856999068, guid: ae623cf1bbb068940abcc2d067683b24, type: 3}
-  - {fileID: -1572052482, guid: ae623cf1bbb068940abcc2d067683b24, type: 3}
-  - {fileID: 1235079435, guid: ae623cf1bbb068940abcc2d067683b24, type: 3}
-  - {fileID: 853769140, guid: ae623cf1bbb068940abcc2d067683b24, type: 3}
-  - {fileID: -10166921, guid: ae623cf1bbb068940abcc2d067683b24, type: 3}
-  - {fileID: -237283423, guid: ae623cf1bbb068940abcc2d067683b24, type: 3}
-  framesPerSecond: 12
-  loop: 0

@@ -1,0 +1,131 @@
+Shader "Sprites/First Journey Terrain"
+{
+    Properties
+    {
+        [PerRendererData] _MainTex("Sprite Texture", 2D) = "white" {}
+        _RockTex("Root and rock face", 2D) = "white" {}
+        _Color("Tint", Color) = (1,1,1,1)
+        _RockTint("Rock tint", Color) = (0.72,0.83,0.94,1)
+        _DetailRegion("Detail region: min X, max X, max Y, fade", Vector) = (0,32.5,17,0.7)
+        _BoundaryRegion("Forest boundary: min X, max X, min Y, max Y", Vector) = (86,100,17.8,31)
+        _MinimumOriginY("Campaign instance minimum origin height", Float) = 8
+        _HideOutsideCampaign("Hide decorative rim outside campaign", Float) = 0
+        _NaturalEdges("Natural campaign cut-face alpha", Float) = 1
+        [MaterialToggle] PixelSnap("Pixel snap", Float) = 0
+        [HideInInspector] _RendererColor("Renderer color", Color) = (1,1,1,1)
+        [HideInInspector] _Flip("Flip", Vector) = (1,1,1,1)
+        [PerRendererData] _AlphaTex("External alpha", 2D) = "white" {}
+        [PerRendererData] _EnableExternalAlpha("Enable external alpha", Float) = 0
+    }
+    SubShader
+    {
+        Tags { "Queue"="Transparent" "RenderType"="Transparent" "CanUseSpriteAtlas"="False" "DisableBatching"="True" }
+        Cull Off Lighting Off ZWrite Off
+        Blend One OneMinusSrcAlpha
+        Pass
+        {
+            CGPROGRAM
+            #pragma vertex TerrainVert
+            #pragma fragment TerrainFrag
+            #pragma target 3.0
+            #pragma multi_compile_instancing
+            #pragma multi_compile_local _ PIXELSNAP_ON
+            #pragma multi_compile _ ETC1_EXTERNAL_ALPHA
+            #include "UnitySprites.cginc"
+            sampler2D _RockTex;
+            float4 _MainTex_TexelSize, _DetailRegion, _BoundaryRegion;
+            float _MinimumOriginY, _HideOutsideCampaign, _NaturalEdges;
+            fixed4 _RockTint;
+            struct terrain_v2f
+            {
+                float4 vertex : SV_POSITION;
+                fixed4 color : COLOR;
+                float2 texcoord : TEXCOORD0;
+                float2 world : TEXCOORD1;
+                float campaignInstance : TEXCOORD2;
+                UNITY_VERTEX_OUTPUT_STEREO
+            };
+            terrain_v2f TerrainVert(appdata_t input)
+            {
+                terrain_v2f output;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
+                input.vertex = UnityFlipSprite(input.vertex, _Flip);
+                output.vertex = UnityObjectToClipPos(input.vertex);
+                output.texcoord = input.texcoord;
+                output.color = input.color * _Color * _RendererColor;
+                output.world = mul(unity_ObjectToWorld, input.vertex).xy;
+                output.campaignInstance = step(_MinimumOriginY, unity_ObjectToWorld._m13);
+                #ifdef PIXELSNAP_ON
+                output.vertex = UnityPixelSnap(output.vertex);
+                #endif
+                return output;
+            }
+            fixed4 TerrainFrag(terrain_v2f input) : SV_Target
+            {
+                fixed4 original = SampleSpriteTexture(input.texcoord);
+                float fade = max(.01, _DetailRegion.w);
+                float region = smoothstep(_DetailRegion.x, _DetailRegion.x + fade, input.world.x)
+                    * (1 - smoothstep(_DetailRegion.y - fade, _DetailRegion.y, input.world.x))
+                    * (1 - smoothstep(_DetailRegion.z - fade, _DetailRegion.z, input.world.y))
+                    * input.campaignInstance;
+                float boundary = smoothstep(_BoundaryRegion.x, _BoundaryRegion.x + fade, input.world.x)
+                    * (1 - smoothstep(_BoundaryRegion.y - fade, _BoundaryRegion.y, input.world.x))
+                    * smoothstep(_BoundaryRegion.z, _BoundaryRegion.z + fade, input.world.y)
+                    * (1 - smoothstep(_BoundaryRegion.w - fade, _BoundaryRegion.w, input.world.y))
+                    * input.campaignInstance;
+                region = max(region, boundary);
+                // Keep the painted snow and supporting ledge. Only the old dark fill
+                // uses the existing cave artwork; geometry and collision stay authored.
+                float luminance = dot(original.rgb, float3(.2126,.7152,.0722));
+                float interior = (1 - smoothstep(.12,.32,luminance)) * region;
+                float2 rockUV = abs(frac(input.world / float2(28,15.75)) * 2 - 1);
+                fixed3 rock = tex2D(_RockTex, rockUV).rgb * _RockTint.rgb;
+                original.rgb = lerp(original.rgb, rock, interior);
+                // Keep one snowy walking rim (the upper 0.1 m). The baked repeating
+                // snow-tile sides beneath it become the same continuous rock/soil face.
+                // Both intervals fade at their ends and affect only the campaign instance.
+                float landingFloor = smoothstep(14,15.2,input.world.x)
+                    * (1-smoothstep(30.8,32,input.world.x))
+                    * (1-smoothstep(3.32,3.62917,input.world.y));
+                float boundaryFloor = smoothstep(83.5,85,input.world.x)
+                    * (1-smoothstep(92.5,94,input.world.x))
+                    * (1-smoothstep(18.57,18.87917,input.world.y));
+                float soilFace = max(landingFloor,boundaryFloor)
+                    * input.campaignInstance * _NaturalEdges;
+                original.rgb = lerp(original.rgb,rock * .78,soilFace);
+                // The landing chamber corner is an authored solid at x19.458/y5.833.
+                // Weather its visual face inward only; the top walkway and all colliders
+                // keep their exact layout. Long and short rock curves avoid a cut rectangle.
+                float sideDepth = 19.45833 - input.world.x;
+                float roofDepth = input.world.y - 5.83333;
+                float sideCut = .43 + .19 * sin(input.world.y * 2.1)
+                    + .11 * sin(input.world.y * 5.5 + .8);
+                float roofCut = .43 + .18 * sin(input.world.x * 1.8)
+                    + .12 * sin(input.world.x * 4.6 + 1.2);
+                float a = sideDepth - sideCut;
+                float b = roofDepth - roofCut;
+                float h = saturate((.65 - abs(a-b)) / .65);
+                float rockDepth = min(a,b) - h*h * .1625;
+                float chamber = (1-smoothstep(19.6,20.2,input.world.x))
+                    * smoothstep(4.6,5.4,input.world.y)
+                    * (1-smoothstep(16.2,17.1,input.world.y))
+                    * input.campaignInstance * _NaturalEdges;
+                original.a *= lerp(1,smoothstep(0,.20,rockDepth),chamber);
+                // The complete cedar/buttress artwork now supplies this surface boundary.
+                // Clear only its old opaque rectangular face, above the untouched snow floor.
+                float forestFace = smoothstep(87.95,88.08,input.world.x)
+                    * (1-smoothstep(99,100,input.world.x))
+                    * smoothstep(18.98,19.12,input.world.y)
+                    * input.campaignInstance * _NaturalEdges;
+                original.a *= 1-forestFace;
+                original.a *= lerp(1, input.campaignInstance, _HideOutsideCampaign);
+                original *= input.color;
+                original.rgb *= original.a;
+                return original;
+            }
+            ENDCG
+        }
+    }
+    Fallback "Sprites/Default"
+}

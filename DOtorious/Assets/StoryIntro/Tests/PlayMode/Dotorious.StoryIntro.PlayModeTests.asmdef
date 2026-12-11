@@ -1,2 +1,2 @@
-{"name":"Dotorious.StoryIntro.PlayModeTests","references":["JYW.Framework","Unity.InputSystem","Unity.InputSystem.TestFramework","UnityEngine.UI"],"optionalUnityReferences":["TestAssemblies"],"autoReferenced":false}
+{"name":"Dotorious.StoryIntro.PlayModeTests","references":["JYW.Framework","JYW.ObjectMaker.Runtime","Unity.InputSystem","Unity.InputSystem.TestFramework","UnityEngine.UI"],"optionalUnityReferences":["TestAssemblies"],"autoReferenced":false}
 

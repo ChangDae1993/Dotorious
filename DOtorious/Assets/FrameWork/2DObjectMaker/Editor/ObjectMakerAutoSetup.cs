@@ -92,9 +92,12 @@ namespace JYW.Game.ObjectMaker.Editor
             running = true;
             try
             {
-                ObjectMakerPaths.EnsureStructure();
+                // Importing scripts must not recreate old output/resource/test folders.
+                // Prefab output folders are created only when the user saves a prefab.
+                if (!AssetDatabase.IsValidFolder(ObjectMakerPaths.Root))
+                    throw new InvalidOperationException("AllinOne ObjectMaker 코드 폴더를 찾을 수 없습니다.");
                 if (verbose)
-                    Debug.Log("[2DObjectMaker] 폴더 구조와 자동 멀티씬 런타임을 확인했습니다.");
+                    Debug.Log("[2DObjectMaker] 프리팹 제작 코드 연결을 확인했습니다.");
                 return true;
             }
             catch (Exception exception)

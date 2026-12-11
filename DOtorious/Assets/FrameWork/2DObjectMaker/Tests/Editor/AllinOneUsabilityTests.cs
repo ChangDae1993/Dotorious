@@ -43,22 +43,22 @@ namespace JYW.Game.ObjectMaker.Tests
         {
             var data = ObjectDefinitionData.CreateSG001(); data.kind = kind; data.displayName = "Usability_" + Guid.NewGuid().ToString("N");
             data.player.attacks[0].animationSpeed = 2.75f; data.player.attacks[0].comboSteps = 3;
-            var result = ObjectMakerPrefabBuilder.Make(data);
-            generated.AddRange(new[] { result.DefinitionPath, result.PrefabPath, result.AnimatorControllerPath }); return result;
+            var result = ObjectMakerPrefabBuilder.MakePrefab(data);
+            generated.AddRange(new[] { result.PrefabPath, result.AnimatorControllerPath }); return result;
         }
         private static Object Event(string name, string folder = Folder) => (Object)Host.GetMethod("CreateNamedEvent", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, new object[] { name, folder });
 
         [Test] public void InlineEditingIsDraftOnlyAndUndoWorksWithoutSelectingAnInspectorSection()
         {
             var source = Build(ObjectKind.Monster); var window = Window(); Call(window, "SetAnyTarget", source.Prefab);
-            var doc = Current(window); int health = source.Definition.Data.core.maxHealth;
+            var doc = Current(window); int health = source.Prefab.GetComponent<ObjectActor2D>().Data.core.maxHealth;
             Assert.AreEqual(DisplayStyle.None, window.rootVisualElement.Q<ScrollView>("documents").style.display.value);
             var field = window.rootVisualElement.Q<IntegerField>("basic-health"); Assert.NotNull(field);
             field.value = 127; Undo.FlushUndoRecordObjects();
-            Assert.AreEqual(127, doc.Data.core.maxHealth); Assert.AreEqual(health, source.Definition.Data.core.maxHealth); Assert.IsTrue(doc.IsDirty);
+            Assert.AreEqual(127, doc.Data.core.maxHealth); Assert.AreEqual(health, source.Prefab.GetComponent<ObjectActor2D>().Data.core.maxHealth); Assert.IsTrue(doc.IsDirty);
             Undo.PerformUndo(); Assert.AreEqual(health, doc.Data.core.maxHealth);
             Undo.PerformRedo(); Assert.AreEqual(127, doc.Data.core.maxHealth);
-            Call(window, "Save"); Assert.AreEqual(127, source.Definition.Data.core.maxHealth); Assert.IsFalse(doc.IsDirty);
+            Call(window, "Save"); Assert.AreEqual(127, source.Prefab.GetComponent<ObjectActor2D>().Data.core.maxHealth); Assert.IsFalse(doc.IsDirty);
         }
         [Test] public void BasicAndDetailedEditorsShareChangesAndFoldedAttackSettingsSurviveApply()
         {
@@ -78,11 +78,11 @@ namespace JYW.Game.ObjectMaker.Tests
             Call(window, "SetDetailed", false);
             Assert.AreEqual(83, window.rootVisualElement.Q<IntegerField>("basic-health").value);
             Call(window, "Save");
-            Assert.AreEqual(13, source.Definition.Data.player.jumpForce);
-            Assert.AreEqual(14, source.Definition.Data.player.attacks[0].damage);
-            Assert.AreEqual(2.75f, source.Definition.Data.player.attacks[0].animationSpeed);
-            Assert.AreEqual(3, source.Definition.Data.player.attacks[0].comboSteps);
-            Assert.NotNull(source.Definition.GeneratedPrefab);
+            Assert.AreEqual(13, source.Prefab.GetComponent<ObjectActor2D>().Data.player.jumpForce);
+            Assert.AreEqual(14, source.Prefab.GetComponent<ObjectActor2D>().Data.player.attacks[0].damage);
+            Assert.AreEqual(2.75f, source.Prefab.GetComponent<ObjectActor2D>().Data.player.attacks[0].animationSpeed);
+            Assert.AreEqual(3, source.Prefab.GetComponent<ObjectActor2D>().Data.player.attacks[0].comboSteps);
+            Assert.NotNull(source.Prefab);
         }
         [Test] public void InlineDraftSurvivesAreaSwitchAndCloseReopen()
         {

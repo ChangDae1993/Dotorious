@@ -42,6 +42,7 @@ public static class EventConditionRegion2DPlacement
             PrefabUtility.RecordPrefabInstancePropertyModifications(region);
             PrefabUtility.RecordPrefabInstancePropertyModifications(binding);
             EditorSceneManager.MarkSceneDirty(region.gameObject.scene);
+            AllinOneSceneDocuments.Register(asset, region.gameObject.scene);
             Undo.CollapseUndoOperations(undo);
             return binding;
         }
@@ -58,6 +59,7 @@ public static class EventConditionRegion2DPlacement
         Undo.IncrementCurrentGroup();
         int group = Undo.GetCurrentGroup();
         GameObject created = null;
+        string prefabPath = null;
         try
         {
             created = new GameObject(GameObjectUtility.GetUniqueNameForSibling(null, "Start_" + asset.name));
@@ -69,10 +71,22 @@ public static class EventConditionRegion2DPlacement
             Undo.RegisterCompleteObjectUndo(region, "Size EventSO Start Region");
             region.size = size;
             var result = Assign(asset, region, actor, conditionIndex);
+            const string folder = "Assets/Events/Colliders";
+            if (!AssetDatabase.IsValidFolder("Assets/Events")) AssetDatabase.CreateFolder("Assets", "Events");
+            if (!AssetDatabase.IsValidFolder(folder)) AssetDatabase.CreateFolder("Assets/Events", "Colliders");
+            string name = created.name;
+            foreach (char invalid in System.IO.Path.GetInvalidFileNameChars()) name = name.Replace(invalid, '_');
+            prefabPath = AssetDatabase.GenerateUniqueAssetPath(folder + "/" + name + ".prefab");
+            result.Actor = null; // Scene references belong to the instance, never to its prefab asset.
+            PrefabUtility.SaveAsPrefabAssetAndConnect(created, prefabPath, InteractionMode.UserAction);
+            result = created.GetComponent<EventConditionRegion2D>();
+            result.Actor = actor;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(result);
+            EditorUtility.SetDirty(result);
             Undo.CollapseUndoOperations(group);
             return result;
         }
-        catch { Undo.RevertAllDownToGroup(group); if (created != null) UnityEngine.Object.DestroyImmediate(created); throw; }
+        catch { Undo.RevertAllDownToGroup(group); if (created != null) UnityEngine.Object.DestroyImmediate(created); if (!string.IsNullOrEmpty(prefabPath)) AssetDatabase.DeleteAsset(prefabPath); throw; }
     }
 
     private static void Validate(EventSO asset, BoxCollider2D region, Collider2D actor, int index)

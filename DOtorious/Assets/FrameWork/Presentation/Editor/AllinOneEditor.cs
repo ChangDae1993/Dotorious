@@ -88,6 +88,7 @@ public sealed partial class AllinOneEditor : ObjectMakerWindow
     }
     public void CreateGUI()
     {
+        simpleFingerprint = null;
         var root = rootVisualElement; root.Clear(); root.focusable = true; root.AddToClassList("ew-root");
         string script = AssetDatabase.GetAssetPath(MonoScript.FromScriptableObject(this));
         var theme = AssetDatabase.LoadAssetAtPath<StyleSheet>(System.IO.Path.GetDirectoryName(script).Replace('\\', '/') + "/EventWorkspace.uss");
@@ -157,8 +158,8 @@ public sealed partial class AllinOneEditor : ObjectMakerWindow
         options.menu.AppendAction("Prefab 가져오기 / 목록", _ => { assetFilter = 0; RebuildBrowser(); assetField?.Focus(); ShowBrowserMessage("Prefab을 가져오기 칸에 놓거나 아래 목록에서 선택하세요."); }, _ => IsEventArea ? DropdownMenuAction.Status.Disabled : DropdownMenuAction.Status.Normal);
         options.menu.AppendAction("초안 JSON 가져오기…", _ => ImportObjectJson());
         options.menu.AppendAction("초안 JSON 내보내기…", _ => ExportObjectJson(), _ => IsObjectDocument ? DropdownMenuAction.Status.Normal : DropdownMenuAction.Status.Disabled);
-        options.menu.AppendAction("현재 초안 되돌리기…", _ => RevertObject(), _ => IsObjectDocument && ActiveObject.Source != null ? DropdownMenuAction.Status.Normal : DropdownMenuAction.Status.Disabled);
-        options.menu.AppendAction("Project에서 위치 찾기", _ => { var asset = IsObjectDocument ? ActiveObject.Source : (UnityEngine.Object)currentEventSO; if (asset != null) EditorGUIUtility.PingObject(asset); });
+        options.menu.AppendAction("현재 초안 되돌리기…", _ => RevertObject(), _ => IsObjectDocument && ActiveObject.SourceAsset != null ? DropdownMenuAction.Status.Normal : DropdownMenuAction.Status.Disabled);
+        options.menu.AppendAction("Project에서 위치 찾기", _ => { var asset = IsObjectDocument ? ActiveObject.SourceAsset : currentEventSO; if (asset != null) EditorGUIUtility.PingObject(asset); });
         options.menu.AppendAction("이벤트 전체 구조 편집", _ => { SetDetailed(true); SetInspectorMode(2); }, _ => !IsObjectDocument && currentEventSO != null ? DropdownMenuAction.Status.Normal : DropdownMenuAction.Status.Disabled); bar.Add(options);
         saveButton = ActionButton("이벤트 저장", () => { if (IsMapArea) MakeMap(); else Save(); }, "ew-primary-button"); saveButton.name = "document-save"; saveButton.tooltip = "Ctrl+S"; bar.Add(saveButton);
     }

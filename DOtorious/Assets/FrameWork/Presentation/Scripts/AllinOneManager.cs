@@ -18,7 +18,8 @@ namespace JYW.Game.EventPlay
     public partial class AllinOneManager : Singleton<AllinOneManager>
     {
         public static string OwningSceneName =>
-            FrameWorkFeatureGate.IsEnabled(FrameWorkModule.Presentation) ? "Presentation" : string.Empty;
+            FrameWorkFeatureGate.IsEnabled(FrameWorkModule.Presentation) &&
+            Application.CanStreamedLevelBeLoaded("Presentation") ? "Presentation" : string.Empty;
 
         [SerializeField] private GameObject softSpeechPrefab;
         [SerializeField] private GameObject hardSpeechPrefab;
@@ -2142,7 +2143,8 @@ namespace JYW.Game.EventPlay
                 // SceneChange
                 if (scenes.IsSceneChange && scenes.SceneChange != null)
                 {
-                    SceneManager.LoadScene(scenes.SceneChange.Scene);
+                    if (!TryEnterSceneSection(scenes.SceneChange.Scene))
+                        SceneManager.LoadScene(scenes.SceneChange.Scene);
                     yield break;
                 }
 

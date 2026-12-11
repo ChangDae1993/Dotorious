@@ -323,7 +323,15 @@ internal static class EventInvocationIndex
         string path = AssetDatabase.GetAssetPath(asset).Replace('\\', '/');
         const string marker = "/Resources/Presentation/";
         int index = path.IndexOf(marker, StringComparison.Ordinal);
-        if (index < 0) return "자동감시 경로 밖 · 직접 호출 또는 씬 트리거가 필요합니다.\n자동감시 등록 경로: Assets/.../Resources/Presentation/{씬 이름}/하위 폴더/EventSO.asset";
+        if (index < 0)
+        {
+            var owners = Resources.FindObjectsOfTypeAll<AllinOneManager>()
+                .Where(manager => manager.gameObject.scene.IsValid() && manager.AuthoredDocuments.Contains(asset))
+                .Select(manager => manager.gameObject.scene.name).Distinct().ToArray();
+            if (owners.Length > 0) return "씬 매니저에 등록됨: " + string.Join(", ", owners) +
+                (asset.UseCondition ? " · 씬 로드당 조건 충족 시 1회 자동 실행" : " · 직접 호출로 실행");
+            return "Assets/Events/EventSO에 저장하고 시작 구역을 연결하면 해당 씬 매니저에 등록됩니다. 등록 씬을 열어 연결을 확인하세요.";
+        }
         string relative = path.Substring(index + marker.Length);
         int slash = relative.IndexOf('/');
         if (slash < 0) return "씬 이름 폴더가 없습니다. Resources/Presentation/{씬 이름}/ 아래에 등록하세요.";

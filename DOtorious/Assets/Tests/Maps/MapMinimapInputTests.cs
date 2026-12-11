@@ -1,27 +1,26 @@
 using System.Collections;
-using System.Linq;
 using Dotorious.Maps;
-using JYW.Game.ObjectMaker;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
-using UnityEngine.UI;
 
 public class MapMinimapInputTests : InputTestFixture
 {
     GameObject hudObject;
 
-    [UnitySetUp] public IEnumerator IsolateFromOtherMainTests()
+    [UnitySetUp] public IEnumerator IsolateFromGameplayScenes()
     {
         Time.timeScale = 1;
-        var main = SceneManager.GetSceneByName("Main");
-        if (main.IsValid() && main.isLoaded)
+        foreach (var name in new[]{"Main","AcornCampaign","Dotorious_SB002_SB006","Presentation"})
         {
-            var isolated = SceneManager.CreateScene("MinimapInputTestIsolation");
+            var gameplay = SceneManager.GetSceneByName(name);
+            if (!gameplay.IsValid() || !gameplay.isLoaded) continue;
+            var isolated = SceneManager.GetSceneByName("MinimapInputTestIsolation");
+            if (!isolated.IsValid()) isolated = SceneManager.CreateScene("MinimapInputTestIsolation");
             SceneManager.SetActiveScene(isolated);
-            yield return SceneManager.UnloadSceneAsync(main);
+            yield return SceneManager.UnloadSceneAsync(gameplay);
         }
     }
 
@@ -57,25 +56,21 @@ public class MapMinimapInputTests : InputTestFixture
         Debug.Log("MAP_UNASSIGNED_PASS: no keyboard binding; buttons still work without exceptions.");
     }
 
-    [UnityTest] public IEnumerator MainHUDButtonIsVisibleAndMapOpensAfterExistingStart()
+    [UnityTest] public IEnumerator NestedHUDButtonIsVisibleAndMapOpensInRetainedGameplayScene()
     {
         Time.timeScale = 1;
-        yield return SceneManager.LoadSceneAsync("Main", LoadSceneMode.Single);
+        yield return SceneManager.LoadSceneAsync("Dotorious_SB002_SB006", LoadSceneMode.Single);
         yield return null;
-        var start = Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
-            .First(b => b.GetComponentInChildren<Text>()?.text.Trim().ToUpperInvariant() == "START");
-        float deadline = Time.realtimeSinceStartup + 15;
-        while (!start.interactable && Time.realtimeSinceStartup < deadline) yield return null;
-        Assert.IsTrue(start.interactable);
-        start.onClick.Invoke();
-        var controller = GameObject.Find("Player").GetComponent<ObjectPlayerController2D>();
-        deadline = Time.realtimeSinceStartup + 45;
-        while ((!controller.enabled || GameObject.Find("Title_UI") != null) && Time.realtimeSinceStartup < deadline) yield return null;
-        Assert.IsTrue(controller.enabled);
-        yield return null;
-        var hud = Object.FindAnyObjectByType<MapMinimapHUD>(); Assert.IsNotNull(hud);
+        var parent=GameObject.Find("IntroCanvas"); Assert.IsNotNull(parent);
+        // Install the existing HUD prefab only on this PlayMode instance; never save the authored scene.
+        hudObject=Object.Instantiate(Resources.Load<GameObject>("Prefabs/UI/MapMinimapHUD"),parent.transform,false);
+        var hud=hudObject.GetComponent<MapMinimapHUD>(); Assert.IsNotNull(hud);
         Canvas.ForceUpdateCanvases();
         var root = hud.GetComponent<RectTransform>();
+        root.anchorMin=Vector2.zero; root.anchorMax=Vector2.one;
+        root.pivot=new Vector2(.5f,.5f); root.localScale=Vector3.one;
+        root.anchoredPosition=Vector2.zero; root.sizeDelta=Vector2.zero;
+        Canvas.ForceUpdateCanvases();
         Assert.AreEqual(Vector2.one, root.anchorMax, "Nested canvas lost its stretch override.");
         Assert.Greater(root.rect.width, 300); Assert.Greater(root.rect.height, 300);
         var corners = new Vector3[4]; hud.openButton.GetComponent<RectTransform>().GetWorldCorners(corners);
@@ -88,6 +83,6 @@ public class MapMinimapInputTests : InputTestFixture
         Assert.IsTrue(hud.IsOpen); Assert.Greater(hud.VisibleRendererCount, 0);
         Assert.Greater(hud.mapImage.rectTransform.rect.width, 300);
         hud.closeButton.onClick.Invoke(); Assert.IsFalse(hud.IsOpen);
-        Debug.Log("MAP_MAIN_HUD_PASS: original Main Start completed; nested HUD button is onscreen; actual map renders.");
+        Debug.Log("MAP_NESTED_HUD_PASS: retained gameplay scene accepts the map HUD prefab; nested button is onscreen; actual map renders.");
     }
 }

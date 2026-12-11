@@ -101,10 +101,9 @@ public class Singleton<T> : MonoBehaviour where T : MonoBehaviour
 
     protected virtual void Awake()
     {
-        // (주의) 여기서는 이미 오브젝트가 존재한다=씬이 로드되었다는 뜻이므로
-        // EnsureOwnerSceneLoadedAdditively는 사실상 대부분 no-op 입니다.
-        EnsureOwnerSceneLoadedAdditively();
-
+        // This component is already arriving with its scene. Reloading that scene
+        // during Awake duplicates embedded managers before scene.isLoaded becomes true.
+        // Instance still loads an owning scene when no instance exists.
         if (_instance == null)
         {
             _instance = this as T;

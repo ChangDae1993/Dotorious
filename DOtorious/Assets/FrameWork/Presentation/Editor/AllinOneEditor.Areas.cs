@@ -86,12 +86,14 @@ public sealed partial class AllinOneEditor
     {
         for (int i = 0; i < areaButtons.Count; i++) areaButtons[i].EnableInClassList("is-active", activeArea == DocumentAreas[i]);
         if (browserTitle == null) return;
-        browserTitle.text = IsEventArea ? "이벤트 목록" : activeArea == WorkspaceArea.Player ? "플레이어 목록" : "몬스터 목록";
-        browserCaption.text = IsEventArea ? "선택해서 편집" : "에셋을 선택해서 편집";
+        browserTitle.text = IsEventArea ? "이벤트 목록" : activeArea == WorkspaceArea.Player ? "플레이어 프리팹" : "적 프리팹";
+        browserCaption.text = IsEventArea ? "선택해서 편집" : "전용 컴포넌트가 있는 프리팹만 불러오기";
         newDocumentButton.text = "+ 새로 만들기";
-        assetField.tooltip = IsEventArea ? "EventSO를 놓으면 이 Event 영역에서 엽니다." : "해당 종류의 Prefab / Definition / 연결된 씬 오브젝트를 가져옵니다. 원본은 자동 저장하지 않습니다.";
-        browserFilters.style.display = IsEventArea ? DisplayStyle.None : DisplayStyle.Flex;
-        unsupportedToggle.style.display = IsEventArea ? DisplayStyle.None : DisplayStyle.Flex;
+        assetField.tooltip = IsEventArea ? "EventSO를 놓으면 이 Event 영역에서 엽니다." : "Player는 PlayerActor2D, Enemy는 EnemyActor2D가 있는 프리팹만 불러옵니다.";
+        browserFilters.style.display = DisplayStyle.None;
+        assetField.objectType = IsEventArea ? typeof(EventSO) : typeof(GameObject);
+        assetField.allowSceneObjects = false;
+        unsupportedToggle.style.display = DisplayStyle.None;
         for (int i = 0; i < assetFilterButtons.Count; i++) assetFilterButtons[i].EnableInClassList("is-active", assetFilter == i);
     }
     private void DrawDocuments(VisualElement root)
@@ -119,8 +121,8 @@ public sealed partial class AllinOneEditor
                 var captured = doc;
                 var tab = ActionButton(doc.Title + (doc.IsDirty ? "  ●" : ""), () => ActivateObject(captured), "aio-document-tab");
                 tab.EnableInClassList("is-active", IsObjectDocument && ActiveObject == doc);
-                tab.tooltip = doc.Source == null ? "새 Prefab 초안 · Make 전" : AssetDatabase.GetAssetPath(doc.Source);
-                AddAssetContext(tab, doc.Source); documentsBar.Add(tab); count++;
+                tab.tooltip = doc.SourceAsset == null ? "새 Prefab 초안 · Make 전" : AssetDatabase.GetAssetPath(doc.SourceAsset);
+                AddAssetContext(tab, doc.SourceAsset); documentsBar.Add(tab); count++;
             }
         if (count == 0) documentsBar.Add(Text("왼쪽에서 열거나 새로 만드세요.", "aio-document-hint"));
     }
@@ -132,11 +134,11 @@ public sealed partial class AllinOneEditor
         newDocumentButton = ActionButton("", () => { if (IsEventArea) CreateEvent(); else NewObject(AreaKind); }, "aio-new-document");
         head.Add(newDocumentButton); left.Add(head);
         browserCaption = Text("", "aio-browser-caption"); left.Add(browserCaption);
-        assetField = new ObjectField { objectType = typeof(UnityEngine.Object), allowSceneObjects = true, name = "asset-drop" };
+        assetField = new ObjectField { objectType = typeof(UnityEngine.Object), allowSceneObjects = false, name = "asset-drop" };
         assetField.AddToClassList("ew-asset-field");
         assetField.RegisterValueChangedCallback(e =>
         {
-            if (!TryOpenInArea(e.newValue)) assetField.SetValueWithoutNotify(IsObjectDocument ? (UnityEngine.Object)ActiveObject.Source : IsEventArea ? currentEventSO : null);
+            if (!TryOpenInArea(e.newValue)) assetField.SetValueWithoutNotify(IsObjectDocument ? ActiveObject.SourceAsset : IsEventArea ? currentEventSO : null);
         });
         left.Add(assetField);
         browserMessage = Text("파일을 여기에 놓아 불러오기", "aio-browser-message"); left.Add(browserMessage);
@@ -144,7 +146,7 @@ public sealed partial class AllinOneEditor
         var follow = new Toggle("Project 선택으로 문서 열기") { value = workspaceFollowSelection };
         follow.AddToClassList("ew-follow"); follow.RegisterValueChangedCallback(e => { workspaceFollowSelection = e.newValue; if (e.newValue) TryUseSelection(); }); browserOptions.Add(follow);
         browserFilters = new VisualElement(); browserFilters.AddToClassList("ew-small-tabs"); browserOptions.Add(browserFilters); assetFilterButtons.Clear();
-        string[] filters = { "Prefab", "SO" };
+        string[] filters = { "Prefab" };
         for (int i = 0; i < filters.Length; i++)
         { int index = i; var b = ActionButton(filters[i], () => { assetFilter = index; RebuildBrowser(); }, "ew-small-tab"); assetFilterButtons.Add(b); browserFilters.Add(b); }
         unsupportedToggle = new Toggle("연결 문제도 표시") { value = showUnsupported };
@@ -166,21 +168,15 @@ public sealed partial class AllinOneEditor
     private bool TryOpenInArea(UnityEngine.Object asset)
     {
         if (asset == null) return false;
-        if (asset is PlayerSO || asset is EnemySO)
-        {
-            bool typedAssetOpened = SetAnyTarget(asset);
-            if (typedAssetOpened) ShowBrowserMessage(asset.name + " 설정을 열었습니다.");
-            return typedAssetOpened;
-        }
         if (IsEventArea)
         {
             if (asset is EventSO eventAsset) { SetTarget(eventAsset); ShowBrowserMessage("이벤트를 열었습니다."); return true; }
             ShowBrowserMessage("Event 영역에는 EventSO를 넣어주세요. Prefab은 Monster / Player에서 엽니다.", true); return false;
         }
-        var entry = ObjectPrefabCatalog.Inspect(asset);
+        var entry = ObjectPrefabCatalog.InspectEditablePrefab(asset);
         if (!entry.Supported) { ShowBrowserMessage(entry.Problem, true); return false; }
         if (entry.Kind != AreaKind) { ShowBrowserMessage("이 대상은 " + (entry.Kind == ObjectKind.Player ? "Player" : "Monster") + "입니다. 해당 영역에서 열어주세요.", true); return false; }
-        bool opened = SetAnyTarget(entry.Definition);
+        bool opened = SetAnyTarget(entry.Prefab);
         ShowBrowserMessage(entry.Note ?? (entry.Prefab == null ? "설정을 불러왔습니다. 만들기를 누르면 프리팹이 생성됩니다." : "불러왔습니다. 수정 후 프리팹에 적용하세요."));
         return opened;
     }
@@ -189,15 +185,13 @@ public sealed partial class AllinOneEditor
         if (library == null) return;
         RefreshAreaChrome(); library.Clear();
         AddDraftsToBrowser();
-        if (IsEventArea || assetFilter == 1)
+        if (IsEventArea)
         {
-            var paths = AssetDatabase.FindAssets(IsEventArea ? "t:EventSO" : "t:ObjectDefinitionSO").Select(AssetDatabase.GUIDToAssetPath).OrderBy(p => p);
+            var paths = AssetDatabase.FindAssets("t:EventSO").Select(AssetDatabase.GUIDToAssetPath).OrderBy(p => p);
             foreach (var path in paths)
             {
                 if (!Matches(path, assetSearch)) continue;
                 var asset = AssetDatabase.LoadMainAssetAtPath(path);
-                if (!IsEventArea && objectDocuments.Any(d => d != null && d.Data.kind == AreaKind && d.Source == asset)) continue;
-                if (!IsEventArea && (!(asset is ObjectDefinitionSO d) || d.Data.kind != AreaKind)) continue;
                 AddBrowserAsset(asset, path, IsEventArea ? "EventSO" : asset.GetType().Name, null, true);
             }
         }
@@ -206,14 +200,14 @@ public sealed partial class AllinOneEditor
             if (prefabEntries == null) prefabEntries = ObjectPrefabCatalog.Scan();
             foreach (var entry in prefabEntries)
             {
-                if (entry.Supported && objectDocuments.Any(d => d != null && d.Data.kind == AreaKind && d.Source == entry.Definition)) continue;
-                if (entry.Definition != null && entry.Kind != AreaKind || !entry.Supported && !showUnsupported) continue;
-                if (!Matches(entry.Path + " " + (entry.Definition != null ? entry.Definition.name : "") + " " + entry.Problem, assetSearch)) continue;
-                AddBrowserAsset(entry.Prefab, entry.Path, entry.Supported ? "Prefab → " + entry.Definition.name : "연결 확인", entry.Problem, entry.Supported);
+                if (entry.Supported && objectDocuments.Any(d => d != null && d.Data.kind == AreaKind && d.Prefab == entry.Prefab)) continue;
+                if (!entry.Supported || entry.Kind != AreaKind) continue;
+                if (!Matches(entry.Path + " " + (entry.Prefab != null ? entry.Prefab.name : "") + " " + entry.Problem, assetSearch)) continue;
+                AddBrowserAsset(entry.Prefab, entry.Path, entry.Supported ? entry.Kind == ObjectKind.Player ? "PlayerActor2D" : "EnemyActor2D" : "연결 확인", entry.Problem, entry.Supported);
             }
         }
         if (library.childCount == 0)
-            library.Add(Text(string.IsNullOrEmpty(assetSearch) ? (IsEventArea ? "이벤트가 없습니다. 새 이벤트를 만드세요." : "연결된 Prefab이 없습니다. 새로 만들거나 Definition 보기를 선택하세요.") : "검색 결과가 없습니다. 검색어와 필터를 확인하세요.", "ew-empty-text"));
+            library.Add(Text(string.IsNullOrEmpty(assetSearch) ? (IsEventArea ? "이벤트가 없습니다. 새 이벤트를 만드세요." : "전용 컴포넌트가 있는 프리팹이 없습니다. 새로 만들기를 선택하세요.") : "검색 결과가 없습니다. 검색어와 필터를 확인하세요.", "ew-empty-text"));
     }
     private void AddBrowserAsset(UnityEngine.Object asset, string path, string detail, string problem, bool supported)
     {
@@ -221,7 +215,7 @@ public sealed partial class AllinOneEditor
         item.Add(Text(asset != null ? asset.name + (EditorUtility.IsDirty(asset) ? "  ●" : "") : "연결 없음", "ew-outline-title"));
         
         
-        item.EnableInClassList("is-selected", IsObjectDocument ? asset == ActiveObject.Source || asset == ActiveObject.Source?.GeneratedPrefab : IsEventArea && currentEventSO == asset);
+        item.EnableInClassList("is-selected", IsObjectDocument ? asset == ActiveObject.SourceAsset : IsEventArea && currentEventSO == asset);
         item.EnableInClassList("is-unsupported", !supported); item.tooltip = string.IsNullOrEmpty(problem) ? path : problem + "\n" + path;
         AddAssetContext(item, asset); library.Add(item);
     }
@@ -239,9 +233,8 @@ public sealed partial class AllinOneEditor
         panel.RegisterCallback<DragUpdatedEvent>(e =>
         {
             var objects = DragAndDrop.objectReferences;
-            bool valid = objects.Length == 1 && (objects[0] is PlayerSO || objects[0] is EnemySO ||
-                (IsEventArea ? objects[0] is EventSO : ObjectPrefabCatalog.Inspect(objects[0]).Supported &&
-                 ObjectPrefabCatalog.Inspect(objects[0]).Kind == AreaKind));
+            bool valid = objects.Length == 1 && (IsEventArea ? objects[0] is EventSO :
+                ObjectPrefabCatalog.InspectEditablePrefab(objects[0]).Supported && ObjectPrefabCatalog.InspectEditablePrefab(objects[0]).Kind == AreaKind);
             DragAndDrop.visualMode = valid ? DragAndDropVisualMode.Link : DragAndDropVisualMode.Rejected;
             e.StopPropagation();
         });
@@ -262,7 +255,7 @@ public sealed partial class AllinOneEditor
         emptyArea.style.display = empty ? DisplayStyle.Flex : DisplayStyle.None;
         propertyScroll.style.display = empty ? DisplayStyle.None : DisplayStyle.Flex;
         if (!IsEventArea) flow.style.display = overview.style.display = timelineGUI.style.display = DisplayStyle.None;
-        assetField?.SetValueWithoutNotify(IsObjectDocument ? (UnityEngine.Object)ActiveObject.Source : IsEventArea ? currentEventSO : null);
+        assetField?.SetValueWithoutNotify(IsObjectDocument ? ActiveObject.SourceAsset : IsEventArea ? currentEventSO : null);
     }
     private void RefreshEmptyArea()
     {

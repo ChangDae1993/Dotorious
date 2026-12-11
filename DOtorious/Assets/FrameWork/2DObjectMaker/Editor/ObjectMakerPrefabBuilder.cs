@@ -35,6 +35,161 @@ namespace JYW.Game.ObjectMaker.Editor
 
     public static class ObjectMakerPrefabBuilder
     {
+        private const string GeneratedAnimatorLabel = "AllinOneGeneratedAnimator";
+        private const string AnimatorOwnerPrefix = "AllinOnePrefab_";
+
+        /// <summary>Creates or updates one prefab. Settings are serialized on its actor component.</summary>
+        public static ObjectMakerBuildResult MakePrefab(ObjectDefinitionData source, GameObject existingPrefab = null, EnemyActor2D.SpecialAttackSettings specialAttack = null, EnemyActor2D.InflictedAilment ailment = null)
+        {
+            if (source == null) throw new ArgumentNullException(nameof(source));
+            if (source.kind != ObjectKind.Player && source.kind != ObjectKind.Monster)
+                throw new InvalidOperationException("Player 또는 Enemy 프리팹만 만들 수 있습니다.");
+            string blocker = ObjectPrefabCatalog.ApplyPrefabBlocker(existingPrefab);
+            if (!string.IsNullOrEmpty(blocker)) throw new InvalidOperationException(blocker);
+            return SavePrefab(source, existingPrefab, specialAttack, ailment);
+        }
+
+        /// <summary>Explicit migration entry point; normal editor import never converts other prefabs.</summary>
+        public static ObjectMakerBuildResult UpgradePrefab(GameObject existingPrefab)
+        {
+            if (!existingPrefab || !EditorUtility.IsPersistent(existingPrefab))
+                throw new ArgumentException("저장된 프리팹이 필요합니다.", nameof(existingPrefab));
+            var actor = existingPrefab.GetComponent<ObjectActor2D>();
+            if (!actor || actor.Data == null)
+                throw new InvalidOperationException("기존 ObjectActor2D 설정이 없는 프리팹입니다.");
+            return SavePrefab(actor.Data, existingPrefab);
+        }
+
+        private static ObjectMakerBuildResult SavePrefab(ObjectDefinitionData source, GameObject existingPrefab, EnemyActor2D.SpecialAttackSettings specialAttack = null, EnemyActor2D.InflictedAilment ailment = null)
+        {
+            var data = source.Clone(); CopyLegacyVisualSettings(data); data.Sanitize();
+            string folder = ObjectMakerPaths.EnsurePrefabFolder(data.kind);
+            string safeName = ObjectMakerPaths.SafeFileName(data.displayName);
+            string path = existingPrefab ? AssetDatabase.GetAssetPath(existingPrefab) :
+                AssetDatabase.GenerateUniqueAssetPath(folder + "/" + safeName + ".prefab");
+            bool created = !existingPrefab;
+            GameObject root = null;
+            string createdControllerPath = null;
+            try
+            {
+                root = created ? new GameObject(data.displayName) : PrefabUtility.LoadPrefabContents(path);
+                if (!root) throw new InvalidOperationException("프리팹을 열 수 없습니다: " + path);
+                if (data.animatorController == null)
+                {
+                    createdControllerPath = AssetDatabase.GenerateUniqueAssetPath(folder + "/" + safeName + ".controller");
+                    var generated = AnimatorController.CreateAnimatorControllerAtPath(createdControllerPath);
+                    data.UseCommonAnimatorLayout();
+                    EnsureCommonAnimatorLayout(generated, data);
+                    data.animatorController = generated;
+                    AssetDatabase.SetLabels(generated, new[] { GeneratedAnimatorLabel });
+                }
+                else if (data.animatorController is AnimatorController editable &&
+                    AssetDatabase.GetLabels(editable).Contains(GeneratedAnimatorLabel))
+                {
+                    string owner = AnimatorOwnerPrefix + AssetDatabase.AssetPathToGUID(path);
+                    if (!AssetDatabase.GetLabels(editable).Contains(owner))
+                    {
+                        createdControllerPath = AssetDatabase.GenerateUniqueAssetPath(folder + "/" + safeName + ".controller");
+                        if (!AssetDatabase.CopyAsset(AssetDatabase.GetAssetPath(editable), createdControllerPath))
+                            throw new InvalidOperationException("프리팹 전용 Animator 복제에 실패했습니다.");
+                        editable = AssetDatabase.LoadAssetAtPath<AnimatorController>(createdControllerPath);
+                        data.animatorController = editable;
+                    }
+                    data.UseCommonAnimatorLayout();
+                    EnsureCommonAnimatorLayout(editable, data);
+                }
+                ConfigurePrefabRoot(root, data);
+                if (root.TryGetComponent<EnemyActor2D>(out var enemy))
+                { if (specialAttack != null) enemy.specialAttack = specialAttack.Clone(); if (ailment != null) enemy.ailment = ailment.Clone(); }
+                var prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
+                if (!prefab) throw new InvalidOperationException("프리팹을 저장할 수 없습니다: " + path);
+                if (data.animatorController && AssetDatabase.GetLabels(data.animatorController).Contains(GeneratedAnimatorLabel))
+                {
+                    var labels = AssetDatabase.GetLabels(data.animatorController).Where(label => !label.StartsWith(AnimatorOwnerPrefix, StringComparison.Ordinal)).ToList();
+                    labels.Add(AnimatorOwnerPrefix + AssetDatabase.AssetPathToGUID(path));
+                    AssetDatabase.SetLabels(data.animatorController, labels.ToArray());
+                }
+                AssetDatabase.SaveAssets();
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+                return new ObjectMakerBuildResult(null, prefab, data.animatorController as AnimatorController,
+                    string.Empty, path, AssetDatabase.GetAssetPath(data.animatorController));
+            }
+            catch
+            {
+                if (created && AssetDatabase.LoadAssetAtPath<GameObject>(path)) AssetDatabase.DeleteAsset(path);
+                if (createdControllerPath != null) AssetDatabase.DeleteAsset(createdControllerPath);
+                throw;
+            }
+            finally
+            {
+                if (root)
+                {
+                    if (created) UnityEngine.Object.DestroyImmediate(root);
+                    else PrefabUtility.UnloadPrefabContents(root);
+                }
+            }
+        }
+
+        public static void CopyLegacyVisualSettings(ObjectDefinitionData data)
+        {
+            if (data?.player?.attacks == null) return;
+            foreach (var attack in data.player.attacks)
+            {
+                if (attack == null || attack.visualFrames != null && attack.visualFrames.Length > 0 || !attack.effectPrefab) continue;
+                var old = attack.effectPrefab.GetComponentInChildren<ObjectSkillVisual2D>(true);
+                if (!old || old.frames == null || old.frames.Length == 0) continue;
+                attack.visualFrames = (Sprite[])old.frames.Clone();
+                attack.visualFramesPerSecond = Mathf.Max(1, old.framesPerSecond);
+            }
+        }
+
+        private static void ConfigurePrefabRoot(GameObject root, ObjectDefinitionData data)
+        {
+            root.name = data.displayName;
+            var previous = root.GetComponent<ObjectActor2D>();
+            var renderer = FindPrimarySpriteRenderer(root, previous);
+            var body = root.GetComponent<Rigidbody2D>();
+            if (!body) body = root.AddComponent<Rigidbody2D>();
+            var collider = root.GetComponent<Collider2D>();
+            bool createdCollider = !collider;
+            if (!collider) collider = root.AddComponent<CapsuleCollider2D>();
+            body.bodyType = RigidbodyType2D.Dynamic;
+            body.gravityScale = data.kind == ObjectKind.Player ? data.player.gravityScale : data.movement.groundWalker ? 1 : 0;
+            body.freezeRotation = true;
+            body.interpolation = RigidbodyInterpolation2D.Interpolate;
+            body.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
+            if (!renderer)
+            {
+                var visual = root.transform.Find("Visual");
+                if (!visual) { visual = new GameObject("Visual").transform; visual.SetParent(root.transform, false); }
+                renderer = visual.GetComponent<SpriteRenderer>();
+                if (!renderer) renderer = visual.gameObject.AddComponent<SpriteRenderer>();
+            }
+            if (data.previewSprite) renderer.sprite = data.previewSprite;
+            var animator = renderer.GetComponent<Animator>();
+            if (!animator) animator = renderer.gameObject.AddComponent<Animator>();
+            animator.runtimeAnimatorController = data.animatorController; animator.applyRootMotion = false;
+            Vector2 size = renderer.sprite ? (Vector2)renderer.sprite.bounds.size : new Vector2(1, 1.8f);
+            if (createdCollider && collider is CapsuleCollider2D capsule)
+            { capsule.direction = CapsuleDirection2D.Vertical; capsule.size = size; }
+            var probe = root.transform.Find("GroundProbe");
+            if (!probe)
+            { probe = new GameObject("GroundProbe").transform; probe.SetParent(root.transform, false); probe.localPosition = new Vector3(0, -size.y * .5f, 0); }
+            // Old behaviour components are explicitly removed during migration. Native physics/rendering stay.
+            foreach (var legacy in root.GetComponents<MonoBehaviour>())
+                if (legacy is ObjectPlayerController2D || legacy is ObjectMonsterBrain2D ||
+                    legacy is ObjectAudioController2D || legacy is ObjectFxController2D)
+                    UnityEngine.Object.DestroyImmediate(legacy);
+            bool correct = data.kind == ObjectKind.Player ? previous is PlayerActor2D : previous is EnemyActor2D;
+            if (previous && !correct) UnityEngine.Object.DestroyImmediate(previous);
+            var actor = root.GetComponent<ObjectActor2D>();
+            if (!actor) actor = data.kind == ObjectKind.Player ? (ObjectActor2D)root.AddComponent<PlayerActor2D>() : root.AddComponent<EnemyActor2D>();
+            actor.Configure(null, body, collider, renderer.transform, renderer, animator);
+            actor.SetPrefabData(data);
+            if (actor is PlayerActor2D player) player.ConfigureControls(probe);
+            if (actor is EnemyActor2D enemy) enemy.ConfigureControls(probe);
+        }
+
         public static ObjectMakerBuildResult Make(
             ObjectDefinitionData source,
             ObjectDefinitionSO existingDefinition = null)

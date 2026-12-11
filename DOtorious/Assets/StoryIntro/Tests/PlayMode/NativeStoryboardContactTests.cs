@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Linq;
 using JYW.Game.EventPlay;
+using JYW.Game.ObjectMaker;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -18,12 +19,16 @@ namespace Dotorious.StoryIntro.Tests
     public sealed class NativeStoryboardContactTests : InputTestFixture
     {
         private const string Prefix = "Dotorious.Intro.";
+        private const string CheckpointKey = "Dotorious.Campaign.Checkpoint.1";
+        private const string InventoryKey = "Dotorious.Campaign.Satchel.1";
         private const float Dt = .02f;
         private Keyboard keyboard;
         private PhysicsScene2D physics;
         private AllinOneManager actor;
         private Rigidbody2D body;
         private AllinOneManager presentation;
+        private string priorCheckpoint, priorInventory;
+        private bool prefsCaptured;
 #if UNITY_EDITOR
         private Scene priorScene, loadedStoryboard;
 #endif
@@ -32,8 +37,24 @@ namespace Dotorious.StoryIntro.Tests
         public IEnumerator AllTenNativeEventsPlayFromContactAndActualInput()
         {
 #if UNITY_EDITOR
-            const string path = "Assets/StoryIntro/Scenes/Dotorious_SB002_SB006.unity";
+            priorCheckpoint = PlayerPrefs.HasKey(CheckpointKey) ? PlayerPrefs.GetString(CheckpointKey) : null;
+            priorInventory = PlayerPrefs.HasKey(InventoryKey) ? PlayerPrefs.GetString(InventoryKey) : null;
+            prefsCaptured = true;
+            const string path = "Assets/Scenes/Dotorious_SB002_SB006.unity";
             priorScene = SceneManager.GetActiveScene();
+            // The retained scene now owns its manager. Remove any gameplay scene left by another
+            // fixture before loading this isolated copy, so Singleton cannot bind a different actor.
+            foreach (string name in new[] { "Dotorious_SB002_SB006", "AcornCampaign", "Presentation" })
+            {
+                var existing = SceneManager.GetSceneByName(name);
+                if (!existing.IsValid() || !existing.isLoaded) continue;
+                if (existing == priorScene)
+                {
+                    priorScene = SceneManager.CreateScene("Storyboard Contact Test Isolation");
+                    SceneManager.SetActiveScene(priorScene);
+                }
+                yield return SceneManager.UnloadSceneAsync(existing);
+            }
             var request = EditorSceneManager.LoadSceneAsyncInPlayMode(path,
                 new LoadSceneParameters(LoadSceneMode.Additive, LocalPhysicsMode.Physics2D));
             Assert.That(request, Is.Not.Null, "Build the native storyboard before running this test.");
@@ -53,6 +74,11 @@ namespace Dotorious.StoryIntro.Tests
             {
                 yield return WaitFor(() => (presentation = AllinOneManager.Instance) != null, "Presentation manager");
                 actor = presentation; actor.IntroAutoStep = false;
+                Assert.That(presentation.gameObject.scene, Is.EqualTo(scene), "The loaded scene must use its embedded manager.");
+                var player = body.GetComponent<PlayerActor2D>();
+                Assert.That(player, Is.Not.Null);
+                Assert.That(player.Opening, Is.Not.Null);
+                Assert.That(player.Opening.IntroAutoStep, Is.False, "Only this fixture may step the local physics scene.");
                 Assert.That(actor.IntroMoveAllowed || actor.IntroDashAllowed || actor.IntroInteractAllowed || actor.IntroAttackAllowed, Is.False);
                 var camera = Named("IntroCamera").transform;
                 Assert.That(camera.position.y, Is.EqualTo(13f).Within(.02f));
@@ -108,12 +134,20 @@ namespace Dotorious.StoryIntro.Tests
                 // Walk through the forest without dashing to prove there is no artificial barrier.
                 yield return TravelUntil(() => body.position.x >= 38f, 1, "Walk past unapplied forest event");
                 Assert.That(Flag("ForestSeen"), Is.False);
+                var forest = regions.Single(region => region.Event.name == "SB004_DamagedForest");
+                var forestBox = forest.GetComponent<BoxCollider2D>();
+                Assert.That(forest.Actor.IsTouching(forestBox), Is.True,
+                    "The widened forest region must still require the successful first dash.");
+                forestBox.enabled = false;
                 actor.RequestIntroDash();
                 yield return WaitFor(() => Flag("DashComplete"), "Actually successful dash");
                 Assert.That(actor.IntroDashCount, Is.EqualTo(1));
                 Assert.That(Named("IntroDashPrompt").activeInHierarchy, Is.False);
-                Assert.That(Flag("ForestSeen"), Is.False, "Early forest overlap may not replay after the dash.");
-                yield return TravelUntil(() => Flag("ForestSeen"), -1, "Re-enter the physical forest start region");
+                Assert.That(Flag("ForestSeen"), Is.False, "A successful dash cannot replace live forest collider contact.");
+                forestBox.enabled = true;
+                Step(); yield return null;
+                Assert.That(forest.Actor.IsTouching(forestBox), Is.True);
+                yield return WaitFor(() => Flag("ForestSeen"), "The widened forest region accepts a late first dash without backtracking");
 
                 yield return TravelUntil(() => Flag("OutskirtsSeen"), 1, "Outskirts");
                 yield return TravelUntil(() => Flag("ApproachSeen"), 1, "Well approach");
@@ -178,7 +212,7 @@ namespace Dotorious.StoryIntro.Tests
             }
             yield return null;
 #else
-            Assert.Ignore("The standalone storyboard is editor-opened and not in Build Settings.");
+            Assert.Ignore("This contact fixture opens the retained scene with an isolated editor physics scene.");
             yield break;
 #endif
         }
@@ -204,7 +238,20 @@ namespace Dotorious.StoryIntro.Tests
             }
             loadedStoryboard = default;
 #endif
+            if (prefsCaptured)
+            {
+                RestorePref(CheckpointKey, priorCheckpoint);
+                RestorePref(InventoryKey, priorInventory);
+                PlayerPrefs.Save();
+                prefsCaptured = false;
+            }
             yield return null;
+        }
+
+        private static void RestorePref(string key, string value)
+        {
+            if (value == null) PlayerPrefs.DeleteKey(key);
+            else PlayerPrefs.SetString(key, value);
         }
 
         private void Step()

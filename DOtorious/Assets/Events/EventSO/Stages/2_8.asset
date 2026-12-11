@@ -1,0 +1,128 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0ffb743eeed940d5ad213301462c7694, type: 3}
+  m_Name: 2_8
+  m_EditorClassIdentifier: JYW.Framework::Dotorious.Campaign.CampaignStage
+  UseCondition: 0
+  Reactions: []
+  Conditions: []
+  ConditionSteps: []
+  legacy_Condition:
+    IsCheck: 0
+    ConditionInfos: []
+  legacy_steps: []
+  legacy_noSteps: []
+  stepsGroups: []
+  elseSteps: []
+  chapter: 2
+  number: 2-8
+  place: "\uAE4A\uC740 \uC232\uC758 \uD1B5\uD589\uB85C"
+  terrain: {fileID: 7183146810355402995, guid: 2be5737fdc0f5e94a86451e9cdda4056, type: 3}
+  backdrop: {fileID: 21300000, guid: 72ea3624826a471a93a17fd8a6ab64f9, type: 3}
+  clueSprite: {fileID: 21300000, guid: be4eb3b11de3cc275f158a5d1886e450, type: 3}
+  gateSprite: {fileID: 21300000, guid: 215dd7cc91e931a83e6c731d115cd33a, type: 3}
+  width: 28
+  terrainHeight: 8
+  start: {x: 1.5, y: 2.5}
+  exit: {x: 26.5, y: 3.13}
+  clue: {x: 15.96, y: 1.866111}
+  clueName: "\uB450 \uACF5\uD130\uB85C \uD5A5\uD558\uB294 \uD45C\uC9C0"
+  boss: 0
+  optionalClue: 0
+  awardsGloves: 0
+  encounters:
+  - enemy: {fileID: 0}
+    prefab: {fileID: 4520090461957590532, guid: 71a65e964d97c17438a60c9499ea24a1, type: 3}
+    special:
+      enabled: 0
+      technique: 0
+      interval: 4
+      warning: 0.42
+      dashSpeed: 8
+      reinforcement: {fileID: 0}
+      minePrefab: {fileID: 0}
+      fuse: 1.65
+      radius: 1.95
+      damage: 2
+    position: {x: 7.84, y: 2.1715}
+  - enemy: {fileID: 0}
+    prefab: {fileID: 2064182063737784389, guid: 2cd5805425cd1114da3ff76b71dcc1b3, type: 3}
+    special:
+      enabled: 0
+      technique: 0
+      interval: 4
+      warning: 0.42
+      dashSpeed: 8
+      reinforcement: {fileID: 0}
+      minePrefab: {fileID: 0}
+      fuse: 1.65
+      radius: 1.95
+      damage: 2
+    position: {x: 15.26, y: 3.822186}
+  - enemy: {fileID: 0}
+    prefab: {fileID: 7426948374898378107, guid: b89231f89e98ac041a62d5bc0ae4b9f8, type: 3}
+    special:
+      enabled: 0
+      technique: 0
+      interval: 4
+      warning: 0.42
+      dashSpeed: 8
+      reinforcement: {fileID: 0}
+      minePrefab: {fileID: 0}
+      fuse: 1.65
+      radius: 1.95
+      damage: 2
+    position: {x: 22.68, y: 2.6719642}
+  decor:
+  - sprite: {fileID: 21300000, guid: 9aa35798dacc75d16d67f2d4e3501a0f, type: 3}
+    position: {x: 4.48, y: 1.9729337}
+    scale: 0.85
+  - sprite: {fileID: 21300000, guid: 4ca499414d6b1eee694a51df48b54840, type: 3}
+    position: {x: 13.16, y: 1.2250125}
+    scale: 0.68
+  - sprite: {fileID: 21300000, guid: 955d2e91b21714b6aee3033d12ed7d32, type: 3}
+    position: {x: 21.84, y: 2.6}
+    scale: 0.85
+  arrival: {fileID: 0}
+  investigation: {fileID: 11400000, guid: b09d80a84f5767a42bdca295f621d13c, type: 2}
+  victory: {fileID: 0}
+  bridgeCollapse: {fileID: 0}
+  faceLeftOnEntry: 0
+  role: 0
+  keepClueVisible: 0
+  clueHeight: 1.05
+  routeSection:
+    enabled: 0
+    allowExitWithEnemies: 0
+    interactToInvestigate: 0
+    clearEnemiesBeforeClue: 0
+    burrowAvailable: 0
+    unlockBurrowAtClue: 0
+    grappleAvailable: 0
+    objective: 
+    afterClueObjective: 
+    passageHint: 
+    hintPosition: {x: 0, y: 0}
+    hintRadius: 0
+    seedKeeperFollows: 0
+    keeperJoinsAfterClue: 0
+    leverDoorClosed: 0
+    midbossBridgeCollapsed: 0
+    openLeverAfterClue: 0
+    collapseBridgeOnVictory: 0
+    openVaultOnVictory: 0
+    beforeVerdict: {fileID: 0}
+    clueRadius: 2.6
+    exitRadius: 2.5
+  references:
+    version: 2
+    RefIds: []

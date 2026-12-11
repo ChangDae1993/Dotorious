@@ -5,7 +5,7 @@ using UnityEngine.SceneManagement;
 
 namespace JYW.Game.ObjectMaker
 {
-    /// <summary>The native objects adopted and advanced by one AllinOneManager.</summary>
+    /// <summary>Event bindings and legacy object execution for one AllinOneManager.</summary>
     public sealed class ManagedObjectWorld : IDisposable
     {
         private sealed class Binding
@@ -44,6 +44,7 @@ namespace JYW.Game.ObjectMaker
 
         internal void Death(ObjectActor2D actor) => ActorDied?.Invoke(actor);
         internal void Jump(ObjectActor2D actor) => Jumped?.Invoke(actor);
+        internal void Thrown(ObjectActor2D actor) => ProjectileThrown?.Invoke(actor);
         internal void Track(ObjectActor2D actor, ObjectPlayerProjectile2D shot)
         {
             shot.ManagedWorld = this;
@@ -64,7 +65,8 @@ namespace JYW.Game.ObjectMaker
             {
                 var binding = actors[i];
                 if (!binding.actor) { actors.RemoveAt(i); continue; }
-                if (binding.actor.isActiveAndEnabled) binding.actor.TickManagedBlink();
+                // Standalone prefab components advance their own lifetime and controls.
+                if (binding.actor.isActiveAndEnabled && !binding.actor.UsesPrefabData) binding.actor.TickManagedBlink();
                 if (binding.player && binding.player.isActiveAndEnabled) binding.player.Tick();
                 if (binding.enemy && binding.enemy.isActiveAndEnabled) binding.enemy.Tick();
             }

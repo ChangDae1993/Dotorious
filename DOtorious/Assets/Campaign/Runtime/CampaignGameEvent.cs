@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using JYW.Game.EventPlay;
 using JYW.Game.ObjectMaker;
 using UnityEngine;
@@ -40,6 +40,7 @@ namespace Dotorious.Campaign
         public CampaignStage[] stages;
         public CampaignStage paralysisStage;
         public PlayerSO player;
+        public GameObject playerPrefab;
         public EventSO fork, verdict, summitVerdict, trueEnding, darkEnding, badEnding;
         public CampaignEconomy economy;
         public EventSO economySetup, cameraSetup, impactSetup;
