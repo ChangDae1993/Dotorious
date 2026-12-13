@@ -72,7 +72,7 @@ MonoBehaviour:
             AdvanceKeys: 7a00000078000000
             IsTyping: 1
             Lines:
-            - Portrait: {fileID: 21300000, guid: 1640ed13bbcff3c33135f4f686a6059f, type: 3}
+            - Portrait: {fileID: 21300000, guid: b805b3752ab083b9d9846e2033f4af56, type: 3}
               SpeakerName: "씨앗지기"
               Text: "들리니? 머리 위의 지반이 갈라지고 있어."
               Duration: 0.24
@@ -80,7 +80,7 @@ MonoBehaviour:
               SpeakerName: "도트"
               Text: "끝난 거 아니었어?"
               Duration: 0.24
-            - Portrait: {fileID: 21300000, guid: 1640ed13bbcff3c33135f4f686a6059f, type: 3}
+            - Portrait: {fileID: 21300000, guid: b805b3752ab083b9d9846e2033f4af56, type: 3}
               SpeakerName: "씨앗지기"
               Text: "아직 봄의 기운도, 씨앗들의 숨결도 느껴지지 않아. 미안하지만 조금만 더 가 보자."
               Duration: 0.24

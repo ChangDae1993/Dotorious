@@ -1150,7 +1150,7 @@ MonoBehaviour:
         apexSpeed: 1.8
         landingSeconds: 0.13
         soleAdjustment: 0.11
-        rollHeightFraction: 0.68
+        rollHeightFraction: 0.62
       maxGroundAngle: 50
       groundSnapDistance: 0.24
       gravityScale: 1.42
@@ -1249,7 +1249,7 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 0
+  m_SortingOrder: 9
   m_MaskInteraction: 0
   m_Sprite: {fileID: 1874434857, guid: 0e8f74abaa5f8a64799b7a00847ff129, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}

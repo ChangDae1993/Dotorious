@@ -9732,6 +9732,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 6446274531417912716}
     m_Modifications:
+    - target: {fileID: 167232968654733724, guid: 55be0ea569def4b41ab7ecf9b2b9d5bd, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: c04e4271571dbf1408301d73d8e600c8, type: 2}
     - target: {fileID: 7428804015526841948, guid: 55be0ea569def4b41ab7ecf9b2b9d5bd, type: 3}
       propertyPath: m_Name
       value: FirstJourneyEast

@@ -27,7 +27,7 @@ MonoBehaviour:
         AdvanceKeys: 7a00000078000000
         IsTyping: 1
         Lines:
-        - Portrait: {fileID: 21300000, guid: 1640ed13bbcff3c33135f4f686a6059f, type: 3}
+        - Portrait: {fileID: 21300000, guid: b805b3752ab083b9d9846e2033f4af56, type: 3}
           SpeakerName: "씨앗지기"
           Text: "저 안에 있는 씨앗들이 점점 식어 가. 나 혼자서는 여기서 더 못 가."
           Duration: 0.24
@@ -35,7 +35,7 @@ MonoBehaviour:
           SpeakerName: "도트"
           Text: "……좋아. 보관소까지만이야. 내 뒤를 따라와."
           Duration: 0.24
-        - Portrait: {fileID: 21300000, guid: 1640ed13bbcff3c33135f4f686a6059f, type: 3}
+        - Portrait: {fileID: 21300000, guid: b805b3752ab083b9d9846e2033f4af56, type: 3}
           SpeakerName: "씨앗지기"
           Text: "발소리가 나면 바로 몸을 낮출게."
           Duration: 0.24

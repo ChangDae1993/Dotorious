@@ -110,9 +110,9 @@ MonoBehaviour:
     grappleAvailable: 0
     objective: 
     afterClueObjective: 
-    passageHint: 
-    hintPosition: {x: 0, y: 0}
-    hintRadius: 0
+    passageHint: "Shift \uc9e7\uac8c \u2192 \uad6c\ub974\uae30"
+    hintPosition: {x: 6.9, y: 2.05}
+    hintRadius: 1.5
     seedKeeperFollows: 0
     keeperJoinsAfterClue: 0
     leverDoorClosed: 0

@@ -381,9 +381,9 @@ MonoBehaviour:
     grappleAvailable: 1
     objective: "\uC528\uC557 \uC6B4\uBC18\uB85C \uB05D\uAE4C\uC9C0 \uAC00\uC790"
     afterClueObjective: 
-    passageHint: 
-    hintPosition: {x: 0, y: 0}
-    hintRadius: 0
+    passageHint: "왼쪽 이끼 발판부터 지그재그로 점프"
+    hintPosition: {x: 233.42, y: 11.75}
+    hintRadius: 2.55
     seedKeeperFollows: 1
     keeperJoinsAfterClue: 0
     leverDoorClosed: 0
@@ -393,7 +393,7 @@ MonoBehaviour:
     openVaultOnVictory: 0
     beforeVerdict: {fileID: 0}
     clueRadius: 2.6
-    exitRadius: 3.4
+    exitRadius: 2.45
   references:
     version: 2
     RefIds: []

@@ -82,6 +82,36 @@ Shader "Sprites/First Journey Terrain"
                 float2 rockUV = abs(frac(input.world / float2(28,15.75)) * 2 - 1);
                 fixed3 rock = tex2D(_RockTex, rockUV).rgb * _RockTint.rgb;
                 original.rgb = lerp(original.rgb, rock, interior);
+                // Continue the cave face through the underground passages in both tiles.
+                // Keep their bright painted rims and the original collision silhouette.
+                float tunnel = smoothstep(29.1,30.4,input.world.x)
+                    * max(smoothstep(100,102,input.world.x), 1-smoothstep(15.5,17,input.world.y))
+                    * input.campaignInstance * _NaturalEdges;
+                float fill = tunnel * (1-smoothstep(.11,.235,luminance));
+                float2 stoneUV = input.world * float2(.047,.077);
+                stoneUV += float2(.12,.31) + .036 * sin(input.world.yx * float2(1.07,.57));
+                fixed3 stone = tex2D(_RockTex,abs(frac(stoneUV * .5)*2-1)).rgb;
+                original.rgb = lerp(original.rgb,stone * _RockTint.rgb * .87,fill);
+                // Erode only the dark underside and side fill, never the walking surface.
+                // Sampling the sprite keeps thin platforms and painted edges intact.
+                if (fill > .01)
+                {
+                    float2 pixel = _MainTex_TexelSize.xy;
+                    float2 uv = input.texcoord;
+                    float2 w = input.world;
+                    float leftRight = 7 + 3.5*sin(w.y*3.31+w.x*.4) + 2.1*sin(w.y*8.72);
+                    float bottom = 7 + 3.8*sin(w.x*3.75) + 2.3*sin(w.x*8.4+w.y);
+                    float roof = SampleSpriteTexture(uv+float2(0,pixel.y*16)).a;
+                    float solid = SampleSpriteTexture(uv-float2(0,pixel.y*bottom)).a
+                        * SampleSpriteTexture(uv+float2(pixel.x*leftRight,0)).a
+                        * SampleSpriteTexture(uv-float2(pixel.x*leftRight,0)).a;
+                    float trim = smoothstep(.18,.65,roof) * tunnel;
+                    // Avoid fine residual outlines in the semi-transparent outer texels.
+                    solid = smoothstep(.2,.8,solid);
+                    original.a *= lerp(1,solid,trim);
+                    float lip = SampleSpriteTexture(uv-float2(0,pixel.y*(bottom+3))).a;
+                    original.rgb *= 1 - .33*(1-lip)*trim;
+                }
                 // Keep one snowy walking rim (the upper 0.1 m). The baked repeating
                 // snow-tile sides beneath it become the same continuous rock/soil face.
                 // Both intervals fade at their ends and affect only the campaign instance.
@@ -90,6 +120,7 @@ Shader "Sprites/First Journey Terrain"
                     * (1-smoothstep(3.32,3.62917,input.world.y));
                 float boundaryFloor = smoothstep(83.5,85,input.world.x)
                     * (1-smoothstep(92.5,94,input.world.x))
+                    * smoothstep(17.55,17.85,input.world.y)
                     * (1-smoothstep(18.57,18.87917,input.world.y));
                 float soilFace = max(landingFloor,boundaryFloor)
                     * input.campaignInstance * _NaturalEdges;

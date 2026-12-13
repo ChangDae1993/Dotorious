@@ -75,6 +75,7 @@ namespace Dotorious.Campaign
         public EventSO arrival, investigation, victory;
         public EventSO bridgeCollapse;
         public bool faceLeftOnEntry;
+        public bool skipArrivalOnRetry;
         public StageRole role;
         public bool keepClueVisible;
         [Min(.01f)] public float clueHeight=1.05f;

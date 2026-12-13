@@ -27,7 +27,7 @@ MonoBehaviour:
         AdvanceKeys: 7a00000078000000
         IsTyping: 1
         Lines:
-        - Portrait: {fileID: 21300000, guid: 1640ed13bbcff3c33135f4f686a6059f, type: 3}
+        - Portrait: {fileID: 21300000, guid: b805b3752ab083b9d9846e2033f4af56, type: 3}
           SpeakerName: "씨앗지기"
           Text: "겨울이 더 길어지면 땅속의 씨앗들이 깨어나지 못해. 보관소까지 같이 가 주겠니?"
           Duration: 0.24
@@ -35,7 +35,7 @@ MonoBehaviour:
           SpeakerName: "도트"
           Text: "나는 집부터 찾아야 해."
           Duration: 0.24
-        - Portrait: {fileID: 21300000, guid: 1640ed13bbcff3c33135f4f686a6059f, type: 3}
+        - Portrait: {fileID: 21300000, guid: b805b3752ab083b9d9846e2033f4af56, type: 3}
           SpeakerName: "씨앗지기"
           Text: "그럼 이 재주라도 가져가. 금빛이 새어 나오는 땅에서 쓰면 흙 속을 달렸다가 튀어 오를 수 있어."
           Duration: 0.24

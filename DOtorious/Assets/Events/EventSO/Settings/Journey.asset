@@ -94,7 +94,7 @@ MonoBehaviour:
   ailments: []
   rewardSprite: {fileID: 21300000, guid: 96f577aa081f7e7af8a0dd4a998e6653, type: 3}
   leverDoorSprite: {fileID: 21300000, guid: 215dd7cc91e931a83e6c731d115cd33a, type: 3}
-  travelingKeeper: {fileID: 21300000, guid: 1640ed13bbcff3c33135f4f686a6059f, type: 3}
+  travelingKeeper: {fileID: 21300000, guid: b805b3752ab083b9d9846e2033f4af56, type: 3}
   burrowMarker: {fileID: 6000, guid: 7bb9ecc62b000b5341ec8108655bc1bd, type: 3}
   grappleMarker: {fileID: 6000, guid: 5ea1de945e8a23d7ba7ea4dbfb8e09b8, type: 3}
   mobilityPoints:
@@ -183,6 +183,12 @@ MonoBehaviour:
     tuckWidth: 0
     releaseInAir: 0
   - kind: 1
+    position: {x: 160.54, y: 21.54}
+    destination: {x: 161.5, y: 22.208}
+    approach: {x: 159.54, y: 22.36}
+    tuckWidth: 0
+    releaseInAir: 0
+  - kind: 1
     position: {x: 167.0156, y: 26.1042}
     destination: {x: 169, y: 25.083}
     approach: {x: 168.02, y: 25.17}
@@ -212,6 +218,7 @@ MonoBehaviour:
     approach: {x: 0, y: 0}
     tuckWidth: 0
     releaseInAir: 1
+    chainOnHold: 1
   - kind: 0
     position: {x: 220.4323, y: 23.0052}
     destination: {x: 224.106, y: 22.542}

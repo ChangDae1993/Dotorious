@@ -110,9 +110,9 @@ MonoBehaviour:
     grappleAvailable: 0
     objective: 
     afterClueObjective: 
-    passageHint: 
-    hintPosition: {x: 0, y: 0}
-    hintRadius: 0
+    passageHint: "Shift를 짧게 눌러 구른 뒤 등불 앞에서 점프"
+    hintPosition: {x: 8.47, y: 2.04}
+    hintRadius: 1.55
     seedKeeperFollows: 0
     keeperJoinsAfterClue: 0
     leverDoorClosed: 0

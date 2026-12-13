@@ -28,7 +28,7 @@ MonoBehaviour:
   place: "\uD759 \uC18D\uC758 \uAE08\uBE5B"
   terrain: {fileID: 100000, guid: f17a87200aad11f721cfe1517c0741dd, type: 3}
   backdrop: {fileID: 21300000, guid: 27ee44cce61c47ada831c8fa1aa6fd10, type: 3}
-  clueSprite: {fileID: 21300000, guid: 1640ed13bbcff3c33135f4f686a6059f, type: 3}
+  clueSprite: {fileID: 21300000, guid: b805b3752ab083b9d9846e2033f4af56, type: 3}
   gateSprite: {fileID: 0}
   width: 341.33334
   terrainHeight: 30.875

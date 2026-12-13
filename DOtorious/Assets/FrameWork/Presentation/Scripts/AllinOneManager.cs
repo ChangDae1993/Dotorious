@@ -4274,6 +4274,10 @@ namespace JYW.Game.EventPlay
             Highlight();
             // The input that finished a preceding line must not also choose the first option.
             while (ChoiceKeyDown(keys, false)) yield return null;
+            // A boss verdict shares its confirm buttons with attacks. Keep navigation live
+            // while repeated presses settle, then require a fresh confirmation.
+            float quietTime = Mathf.Max(0f, choice.ConfirmReleaseSeconds);
+            float readyAt = Time.unscaledTime + quietTime;
             while (true)
             {
                 if (ChoiceEdge(KeyCode.UpArrow) || ChoiceEdge(KeyCode.LeftArrow))
@@ -4286,7 +4290,11 @@ namespace JYW.Game.EventPlay
                     focus = (focus + 1) % buttons.Count;
                     Highlight();
                 }
-                if (ChoiceKeyDown(keys, true))
+                if (Time.unscaledTime < readyAt)
+                {
+                    if (ChoiceKeyDown(keys, false)) readyAt = Time.unscaledTime + quietTime;
+                }
+                else if (ChoiceKeyDown(keys, true))
                 {
                     choose(buttons[focus].Key);
                     yield break;

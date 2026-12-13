@@ -419,7 +419,9 @@ namespace JYW.Game.ObjectMaker
             if (Mathf.Abs(velocity.x) < .01f && velocity.y <= .01f) return;
             var foot = LowestSolidCollider();
             float dx = velocity.x * Time.fixedDeltaTime;
-            float reach = StepReach(dx);
+            // At an uphill stop the next step is zero, but the last step can still lift the body.
+            bool stopping = dx == 0f && velocity.y > 0f && !IsAttacking && Time.time >= hitLockUntil;
+            float reach = stopping ? Settings.groundSnapDistance : StepReach(dx);
             if (!TryFloor(foot, dx, reach, out float gap, out _)) return;
             // Follow the same foot shape one physics step ahead, including the small risers in painted maps.
             velocity.y = (Physics2D.defaultContactOffset - gap) / Time.fixedDeltaTime;
@@ -492,7 +494,10 @@ namespace JYW.Game.ObjectMaker
                 horizontalVelocity = attackDirection * distance / Time.fixedDeltaTime;
             }
             body.linearVelocity = new Vector2(horizontalVelocity, body.linearVelocity.y);
-            actor.SetLocomotionAnimation(Mathf.Abs(horizontalVelocity), grounded);
+            // A sampled roll covers the base pose. Keep that pose ready for the input at recovery.
+            float animationSpeed = combat?.IsDodging == true && Settings.motion?.roll
+                ? Mathf.Abs(moveInput) * Data.core.moveSpeed : Mathf.Abs(horizontalVelocity);
+            actor.SetLocomotionAnimation(animationSpeed, grounded);
             actor.SetAnimatorBool(
                 ObjectAnimatorGraph2D.RunningParameter,
                 !movementLocked && IsRunning && Mathf.Abs(horizontalVelocity) > 0.001f);
@@ -524,7 +529,9 @@ namespace JYW.Game.ObjectMaker
             attackStepStartedAt = Time.time;
             phaseEndsAt = Time.time + attack.inputDelaySeconds;
 
-            actor.SetPlayerAttackAnimation(true, attackIndex, comboStep);
+            // Do not blend the generic dash attack out underneath a dedicated roll clip.
+            if (combat?.IsDodging != true || !Settings.motion?.roll)
+                actor.SetPlayerAttackAnimation(true, attackIndex, comboStep);
             audioController?.PlayOneShot(attack.sound);
             ApplyHorizontalMovement();
         }
@@ -835,7 +842,6 @@ namespace JYW.Game.ObjectMaker
                 float verticalSpeed, bool show, float rollProgress)
             {
                 if (!renderer || profile == null) return;
-                if (airborne && grounded && verticalSpeed < -.9f) grounded = false;
                 if (!grounded)
                 {
                     rose |= verticalSpeed > .1f;
@@ -913,6 +919,7 @@ namespace JYW.Game.ObjectMaker
             private Transform rollVisual;
             private Quaternion restRotation;
             private float rollStarted, rollDuration, rollDirection;
+            private float tuckedX, tuckedPhase;
             private readonly RaycastHit2D[] obstacles = new RaycastHit2D[12];
             public bool IsDodging => DodgeSlot >= 0 && controller && controller.isActiveAndEnabled && controller.ControlsEnabled && controller.CurrentAttackIndex == DodgeSlot;
             public int ComboIndex => LightSlot >= 0 && controller && controller.isActiveAndEnabled && controller.ControlsEnabled && controller.CurrentAttackIndex == LightSlot ? controller.CurrentComboStep + 1 : 0;
@@ -971,13 +978,19 @@ namespace JYW.Game.ObjectMaker
                 float height = Mathf.Max(standingSize.x, standingSize.y * fraction);
                 if (height >= standingSize.y) return;
                 tuckedCollider = capsule;
+                tuckedX = actor.Body.position.x;
+                tuckedPhase = 0;
                 capsule.size = new Vector2(standingSize.x, height);
                 capsule.offset = standingOffset + Vector2.down * ((standingSize.y - height) * .5f);
             }
 
             private void StandWhenClear()
             {
-                if (!tuckedCollider || IsDodging) return;
+                if (tuckedCollider && !IsDodging && CanStand()) RestoreStandingSize();
+            }
+
+            private bool CanStand()
+            {
                 var tr = tuckedCollider.transform;
                 Vector2 size = Vector2.Scale(standingSize, new Vector2(Mathf.Abs(tr.lossyScale.x), Mathf.Abs(tr.lossyScale.y)));
                 var filter = new ContactFilter2D { useTriggers = false };
@@ -988,9 +1001,9 @@ namespace JYW.Game.ObjectMaker
                 for (int i = 0; i < hits; i++)
                 {
                     var other = standingObstacles[i];
-                    if (other.attachedRigidbody != actor.Body && !other.GetComponentInParent<ObjectActor2D>()) return;
+                    if (other.attachedRigidbody != actor.Body && !other.GetComponentInParent<ObjectActor2D>()) return false;
                 }
-                RestoreStandingSize();
+                return true;
             }
 
             private void RestoreStandingSize()
@@ -1054,7 +1067,8 @@ namespace JYW.Game.ObjectMaker
                     shiftDuration += Mathf.Max(Time.deltaTime, Time.unscaledDeltaTime);
                 }
                 if (!holding && shiftHeld && shiftDuration < tuning.sprintHold) dodgeUntil = Time.time + tuning.inputBuffer;
-                controller.SetRunInput(holding && shiftHeld && shiftDuration >= tuning.sprintHold);
+                // A held key can outlive a room or dialogue. Only a fresh press can arm a tap.
+                controller.SetRunInput(holding && (!shiftHeld || shiftDuration >= tuning.sprintHold));
                 if (!holding) shiftHeld = false;
                 if (Time.time <= dodgeUntil && TryRoll()) dodgeUntil = -1;
                 if (LightSlot >= 0 && Time.time <= lightUntil && controller.TryStartAttack(LightSlot)) lightUntil = -1;
@@ -1075,6 +1089,29 @@ namespace JYW.Game.ObjectMaker
                 if (Time.time <= jumpUntil && controller.IsGrounded && controller.TryJump()) jumpUntil = -1;
             }
 
+            private float RollProgress(bool rolling)
+            {
+                float progress = rolling ? (Time.time - rollStarted) / Mathf.Max(.01f, rollDuration) : -1f;
+                if (!tuckedCollider) return progress;
+
+                // The roll clip opens and recovers upright. Loop only the curled poses under a low roof.
+                const float tuck = .12f, recover = .74f;
+                float x = actor.Body.position.x;
+                // The attack may end in Update before the next physics tick restores the capsule.
+                if ((rolling && progress < recover) || CanStand())
+                {
+                    tuckedX = x;
+                    tuckedPhase = 0;
+                    return progress;
+                }
+
+                // Use actual displacement so walls, hit stops and changes of direction cannot spin in place.
+                float circumference = Mathf.PI * Mathf.Max(.01f, tuckedCollider.bounds.size.y);
+                tuckedPhase = Mathf.Repeat(tuckedPhase + Mathf.Abs(x - tuckedX) / circumference, 1f);
+                tuckedX = x;
+                return Mathf.Lerp(tuck, recover, tuckedPhase);
+            }
+
             internal void DrawMotion()
             {
                 if (!actor || !controller) return;
@@ -1082,7 +1119,7 @@ namespace JYW.Game.ObjectMaker
                 bool show = controller.isActiveAndEnabled && controller.ControlsEnabled && !actor.IsDead && (!controller.IsAttacking || rolling);
                 if (show && actor.Animator && actor.Animator.isActiveAndEnabled)
                     show = actor.Animator.GetCurrentAnimatorStateInfo(0).shortNameHash != Animator.StringToHash(ObjectAnimatorGraph2D.HitParameter);
-                float progress = rolling ? (Time.time - rollStarted) / Mathf.Max(.01f, rollDuration) : tuckedCollider ? .55f : -1;
+                float progress = RollProgress(rolling);
                 motion.Draw(actor.SpriteRenderer, actor.Data.player.motion, controller.IsGrounded,
                     actor.Body.linearVelocity.y, show, progress);
                 AlignBoots(actor.SpriteRenderer, show && controller.IsGrounded ? controller.GroundHit : default,
@@ -1362,7 +1399,7 @@ namespace JYW.Game.ObjectMaker
                 if (IntroAutoStep) SimulateIntroControls(Time.fixedDeltaTime);
             }
             public void DrawMotion() => motion.Draw(actor.SpriteRenderer, actor.Data.player.motion, IsGrounded,
-                verticalSpeed, IntroMoveAllowed, rollTime > 0 ? 1 - rollTime / Mathf.Max(.01f, introRollDuration) : -1);
+                verticalSpeed, IntroMoveAllowed, rollTime > .0001f ? 1 - rollTime / Mathf.Max(.01f, introRollDuration) : -1);
 
         private float introHorizontal, introFacing = 1, rollFacing, rollTime, shiftTime, verticalSpeed;
         private float previousIntroX, introFootDistance;
@@ -1386,6 +1423,11 @@ namespace JYW.Game.ObjectMaker
             if (!IntroDashAllowed) shiftArmed = sprinting = false;
             else if (pressed && !shiftArmed) { shiftArmed = true; shiftTime = Time.unscaledTime; }
             if (shiftArmed && held && Time.unscaledTime-shiftTime >= threshold) sprinting = true;
+            // Release the sprint pose on the input frame, even if physics has already run.
+            if (sprinting && (!held || introHorizontal == 0) && introAnimator && introAnimator.isActiveAndEnabled) {
+                introAnimator.SetBool("IsRunning",false);
+                if (introHorizontal == 0) introAnimator.SetFloat("MoveSpeed",0);
+            }
             if (shiftArmed && !held) {
                 if (!sprinting && Time.unscaledTime-shiftTime < threshold) RequestIntroDash();
                 shiftArmed = sprinting = false;
@@ -1442,8 +1484,9 @@ namespace JYW.Game.ObjectMaker
             if (rolling) rollTime = lastTravel ? Mathf.Max(0,rollTime-dt) : 0;
             if (introAnimator && introAnimator.isActiveAndEnabled) {
                 introAnimator.SetBool("IsGrounded",grounded && !jumpRequested);
-                introAnimator.SetBool("IsRunning",rolling || sprinting);
-                introAnimator.SetFloat("MoveSpeed",distance/dt);
+                bool rollClip = rolling && data.player.motion?.roll;
+                introAnimator.SetBool("IsRunning",sprinting || (rolling && !rollClip));
+                introAnimator.SetFloat("MoveSpeed",rollClip ? Mathf.Abs(introHorizontal)*speed : distance/dt);
             }
             if (rollTime > 0 && !data.player.motion?.roll) introVisual.Rotate(0,0,-rollFacing*dt*1800);
             else introVisual.localRotation = Quaternion.identity;
@@ -1502,7 +1545,7 @@ namespace JYW.Game.ObjectMaker
             public MobilityKind kind;
             public Vector2 position, destination, approach;
             public float tuckWidth;
-            public bool releaseInAir;
+            public bool releaseInAir, chainOnHold;
         }
         public sealed class MobilityMotor
         {
@@ -1510,10 +1553,20 @@ namespace JYW.Game.ObjectMaker
             private readonly Func<bool> allowed;
             private LineRenderer tether;
             public bool IsTraveling => boardTravel != null;
+            private float chainUntil;
+            public bool CanChainUp => Time.time < chainUntil && !actor.IsGrounded;
             public MobilityMotor(PlayerActor2D actor, Func<bool> allowed) { this.actor=actor; this.allowed=allowed; }
         private readonly Collider2D[] boardOverlaps = new Collider2D[24];
         private readonly RaycastHit2D[] boardHits = new RaycastHit2D[24];
         private MobilityPoint boardTravel;
+        private bool travelPaused;
+
+        public void SetTravelPaused(bool paused)
+        {
+            if (boardTravel == null) return;
+            travelPaused = paused;
+            actor.Body.simulated = !paused && boardTravel.kind != MobilityKind.Burrow;
+        }
         private Vector2 boardOrigin, boardTarget, boardWaypoint;
         private float boardElapsed;
         private PlayerActor2D boardController;
@@ -1526,6 +1579,7 @@ namespace JYW.Game.ObjectMaker
         public bool Begin(MobilityPoint selected, LineRenderer line)
         {
             if (IsTraveling || !actor || actor.IsDead || (allowed != null && !allowed())) return false;
+            chainUntil = 0;
             tether = line;
             Vector2 pos = actor.Body.position;
             var shape = actor.BodyCollider.bounds;
@@ -1595,7 +1649,10 @@ namespace JYW.Game.ObjectMaker
 
         private void TickBoardTravel()
         {
-            if (!(allowed == null || allowed()) || !actor || actor.IsDead) { EndBoardTravel(false); return; }
+            if (!actor || actor.IsDead) { EndBoardTravel(false); return; }
+            // The satchel leaves the clock running, unlike the pause menu.
+            if (travelPaused) return;
+            if (allowed != null && !allowed()) { EndBoardTravel(false); return; }
             var settings = actor.Data.player;
             var body = actor.Body;
             boardElapsed += Time.fixedDeltaTime;
@@ -1649,6 +1706,7 @@ namespace JYW.Game.ObjectMaker
             if (boardTravel == null) return;
             var point = boardTravel;
             boardTravel = null;
+            travelPaused = false;
             if (tether) tether.enabled = false;
             if (!actor || !actor.Body) return;
             var body = actor.Body;
@@ -1683,7 +1741,11 @@ namespace JYW.Game.ObjectMaker
                         enemy.TryReceiveDamage(new ObjectDamageRequest(damage, actor.gameObject, body.position, .15f, 1.5f, ObjectDamageCause.Attack));
             }
             else if (point.releaseInAir)
+            {
                 body.linearVelocity = new Vector2(actor.IsFacingRight ? 2f : -2f, 1.4f);
+                // Only a successful release at an authored chain point arms the next pull.
+                if (point.chainOnHold) chainUntil = Time.time + .5f;
+            }
         }
 
         }
@@ -1997,7 +2059,8 @@ namespace JYW.Game.ObjectMaker
             if ((ActionAllowed != null && !ActionAllowed()) || keyboard == null || settings.boardAbilityKey == Key.None ||
                 Status.IsParalyzed || !ControlsEnabled || IsAttacking || IsDead || targets == null) return MobilityInputResult.None;
             Vector2 position = transform.position;
-            bool aimHigh = keyboard.upArrowKey.isPressed;
+            bool chain = Mobility.CanChainUp;
+            bool aimHigh = keyboard.upArrowKey.isPressed || chain;
             float best = float.PositiveInfinity;
             foreach (var candidate in targets)
             {
@@ -2010,12 +2073,19 @@ namespace JYW.Game.ObjectMaker
                 if (offset.sqrMagnitude > range * range) continue;
                 float score = offset.magnitude / Mathf.Max(.1f, range);
                 if (burrow == aimHigh) score += 1.1f;
+                // Above an aerial release, aiming up should chain to a reachable higher hook.
+                // Keep this one as a fallback when there is no next hook in range.
+                if (!burrow && aimHigh && !IsGrounded && point.releaseInAir && position.y >= point.destination.y)
+                    score += 1.1f;
                 if (!burrow && Mathf.Abs(offset.x) > 1f && (offset.x > 0) != IsFacingRight) score += .18f;
                 if (score >= best) continue;
                 selected = candidate; best = score;
             }
             if (selected == null) return MobilityInputResult.None;
-            if (!keyboard[settings.boardAbilityKey].wasPressedThisFrame) return MobilityInputResult.Available;
+            var key = keyboard[settings.boardAbilityKey];
+            bool continueUp = chain && key.isPressed && selected.point.kind == MobilityKind.Grapple &&
+                !selected.point.releaseInAir && selected.point.position.y > position.y;
+            if (!key.wasPressedThisFrame && !continueUp) return MobilityInputResult.Available;
             return Mobility.Begin(selected.point, selected.tether) ? MobilityInputResult.Started : MobilityInputResult.Blocked;
         }
 

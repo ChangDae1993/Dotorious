@@ -59,6 +59,7 @@ namespace JYW.Game.EventPlay
         public bool BlocksCombatInput => IsBusy || Time.frameCount <= consumedInputFrame + 1;
         private int consumedInputFrame = -100;
         private bool controllerReleasePending, retreatPlaying, returnArmed;
+        private bool awaitingExitLanding, awaitingClueLanding;
         private static bool ConfirmPressed => Keyboard.current != null &&
             (Keyboard.current.zKey.wasPressedThisFrame || Keyboard.current.xKey.wasPressedThisFrame);
         private static bool ConfirmHeld => Keyboard.current != null &&
@@ -194,8 +195,11 @@ namespace JYW.Game.EventPlay
             room=null; Player=null;ActiveStage=null; CampaignRoot=null; CampaignRules=null; worldCamera=null;
             campaignScene=default;IsBusy=false;EndingMusic=0;
         }
+        private Sprite trestleWood;
         private void ClearCombat()
         {
+            if (trestleWood) Destroy(trestleWood);
+            trestleWood = null;
             EndBoardTravel(false);
             boardLinks.Clear();
             foreach(var pair in impacts) if(pair.Key)pair.Key.Damaged-=pair.Value;
@@ -217,9 +221,11 @@ namespace JYW.Game.EventPlay
             room.transform.SetParent(CampaignRoot, false);
             investigated = false; encounterOver = saved.resolvedRoom == ActiveStage.number;
             bossActor = null; retreatPlaying = false; controllerReleasePending = false;
+            awaitingExitLanding = awaitingClueLanding = false;
             sectionItems = null;
             terrainRoot = Instantiate(ActiveStage.terrain, room.transform);
             terrainRoot.transform.position = new Vector3(ActiveStage.width / 2, ActiveStage.terrainHeight / 2, 0);
+            if (ActiveStage.number is "2-1" or "2-2" or "2-3" or "2-4" or "2-6" or "2-7" or "2-8" or "3-1" or "3-2" or "3-3" or "3-5" or "4-1" or "4-3" or "4-5" or "5-2") PlaceForestTrestles();
             openingBridge = ActiveStage.role == StageRole.Retreat && ActiveStage.bridgeCollapse &&
                 !string.IsNullOrEmpty(CampaignRules.tutorialBridgeName)
                 ? terrainRoot.transform.Find(CampaignRules.tutorialBridgeName)?.GetComponent<Collider2D>() : null;
@@ -259,6 +265,7 @@ namespace JYW.Game.EventPlay
             Physics2D.SyncTransforms();
             title.text = ActiveStage.number + "    " + ActiveStage.place;
             action.text = "";
+            RefreshRoomHud(LivingEnemies());
             StoreCheckpoint();
             UpdateCamera(true);
         }
@@ -303,7 +310,11 @@ namespace JYW.Game.EventPlay
             enemies.Clear();
             if (sectionItems) { sectionItems.SetActive(false); Destroy(sectionItems); }
             ActiveStage = stages[saved.stage];
-            if (background) background.sprite = ActiveStage.backdrop;
+            if (background && background.sprite != ActiveStage.backdrop)
+            {
+                if (background.sprite && ActiveStage.backdrop) StartCoroutine(BlendSectionBackdrop(ActiveStage.backdrop));
+                else background.sprite = ActiveStage.backdrop;
+            }
             room.name = ActiveStage.number + " " + ActiveStage.place;
             bossActor = null; surrendered = null; investigated = false; encounterOver = false;
             CreateSectionItems();
@@ -312,9 +323,30 @@ namespace JYW.Game.EventPlay
             ConfigureBoard();
             Physics2D.SyncTransforms();
             title.text = ActiveStage.number + "    " + ActiveStage.place;
+            condition.text = ActiveStage.boss && bossActor ? BossStatus() : ActiveStage.routeSection.objective;
             action.text = "";
             StoreCheckpoint();
         }
+        private IEnumerator BlendSectionBackdrop(Sprite next)
+        {
+            // Adjacent sections share a camera. Keep the outgoing art aligned while it fades.
+            var previous = Instantiate(background, background.transform, false);
+            previous.transform.localPosition = Vector3.zero;
+            previous.transform.localRotation = Quaternion.identity;
+            previous.sortingOrder = background.sortingOrder + 1;
+            var size = previous.sprite.bounds.size;
+            var nextSize = next.bounds.size;
+            previous.transform.localScale = Vector3.one * Mathf.Max(nextSize.x / size.x, nextSize.y / size.y);
+            background.sprite = next;
+            const float duration = .36f;
+            for (float t = 0; previous && t < duration; t += Time.deltaTime)
+            {
+                previous.color = new Color(1, 1, 1, 1 - Mathf.SmoothStep(0, 1, t / duration));
+                yield return null;
+            }
+            if (previous) Destroy(previous.gameObject);
+        }
+
         private void ConfigureBoard()
         {
             boardRewards.Clear(); keeperFootsteps.Clear();
@@ -343,7 +375,7 @@ namespace JYW.Game.EventPlay
         private void JoinSeedKeeper()
         {
             if (travelingKeeper || !CampaignRules.travelingKeeper) return;
-            travelingKeeper = WorldSprite("동행하는 씨앗지기", CampaignRules.travelingKeeper, Player.transform.position, 5);
+            travelingKeeper = WorldSprite("동행하는 씨앗지기", CampaignRules.travelingKeeper, Player.transform.position, -1);
             travelingKeeper.transform.localScale = Vector3.one * (1.25f / travelingKeeper.sprite.bounds.size.y);
             TickTravelingKeeper();
         }
@@ -388,18 +420,94 @@ namespace JYW.Game.EventPlay
             var foot = new Vector2(Player.transform.position.x, Player.BodyCollider.bounds.min.y);
             if (keeperFootsteps.Count == 0 || Vector2.Distance(foot, keeperFootsteps[keeperFootsteps.Count - 1]) >= .10f)
                 keeperFootsteps.Add(foot);
-            float distance = 0;
+            const float trail = 1.35f;
             int first = keeperFootsteps.Count - 1;
-            while (first > 0 && distance < 1.35f)
+            float distance = Vector2.Distance(foot, keeperFootsteps[first]);
+            while (first > 0 && distance < trail)
             {
                 distance += Vector2.Distance(keeperFootsteps[first], keeperFootsteps[first - 1]);
                 first--;
             }
             if (first > 0) keeperFootsteps.RemoveRange(0, first);
             var target = keeperFootsteps[0];
+            // Follow the recorded path between samples, including on a change of direction.
+            if (keeperFootsteps.Count > 1 && distance > trail)
+                target = Vector2.MoveTowards(target, keeperFootsteps[1], distance - trail);
+            // At a stop the last step may be in mid-air or directly behind the player.
+            // Rest beside them only when the ground is clear and supported on that side.
+            bool resting = !BoardTraveling && Player is PlayerActor2D hero &&
+                (hero.IsGrounded || IsBusy && !Player.Body.simulated) && Mathf.Abs(Player.Body.linearVelocity.x) < .1f;
+            if (resting)
+            {
+                float side = Player.IsFacingRight ? -1.15f : 1.15f;
+                if (TryKeeperFooting(foot, side, out var spot) || TryKeeperFooting(foot, -side, out spot))
+                    target = spot;
+            }
+            float scale = travelingKeeper.transform.localScale.x;
+            float breath = resting ? .018f * Mathf.Sin(Time.time * 3.5f) : 0;
+            travelingKeeper.transform.localScale = new Vector3(scale, scale * (1 + breath), scale);
             target.y -= travelingKeeper.sprite.bounds.min.y * travelingKeeper.transform.localScale.y;
-            travelingKeeper.transform.position = target;
-            travelingKeeper.flipX = !Player.IsFacingRight;
+            Vector2 current = travelingKeeper.transform.position;
+            travelingKeeper.transform.position = Vector2.MoveTowards(current, target, 18f * Time.deltaTime);
+            travelingKeeper.flipX = resting ? target.x > foot.x : !Player.IsFacingRight;
+        }
+
+        private bool TryKeeperFooting(Vector2 foot, float offset, out Vector2 spot)
+        {
+            var mask = Player.Data.player.groundMask;
+            var origin = foot + Vector2.up * .65f;
+            var side = Vector2.right * offset;
+            var floor = Physics2D.Raycast(origin + side, Vector2.down, 1.1f, mask);
+            spot = floor.point;
+            return floor.collider && floor.normal.y > .7f &&
+                !Physics2D.Raycast(origin, side.normalized, Mathf.Abs(offset) + .35f, mask).collider;
+        }
+
+        // The exported forest terrain flattens the log decks into the ground sprite.
+        // Derive the timber and its anchors from the same ledges, behind all walkable surfaces.
+        private void PlaceForestTrestles()
+        {
+            if (!terrainRoot.TryGetComponent<SpriteRenderer>(out var map)) return;
+            var terrain = map.sprite;
+            var shape = terrainRoot.GetComponent<PolygonCollider2D>();
+            if (!shape || !terrain || terrain.packed) return;
+            var corners = new List<Vector2>(4);
+            for (int i = 0; i < shape.pathCount; i++)
+            {
+                if (shape.GetPath(i, corners) != 4) continue;
+                Vector2 min = Vector2.Min(corners[0], corners[2]);
+                Vector2 max = Vector2.Max(corners[0], corners[2]);
+                // Only the separate log decks are 1/3 unit thick. Skip the ground and slope strips.
+                if (max.x - min.x < 3f || Mathf.Abs(max.y - min.y - 1f / 3f) > .01f) continue;
+                if (!trestleWood)
+                {
+                    Vector2 uv = (min + new Vector2(.1f, .025f)) * terrain.pixelsPerUnit + terrain.pivot;
+                    Rect cut = new Rect(uv, new Vector2(3f, .28f) * terrain.pixelsPerUnit);
+                    trestleWood = Sprite.Create(terrain.texture, cut, new Vector2(0, .5f), terrain.pixelsPerUnit,
+                        0, SpriteMeshType.FullRect);
+                }
+                Vector2 left = terrainRoot.transform.TransformPoint(min);
+                Vector2 right = left + Vector2.right * (max.x - min.x);
+                float leftInset = ActiveStage.number == "4-3" && left.x > 15f ? 2.15f : .54f;
+                Prop(left + Vector2.right * leftInset, 1);
+                // The high deck of 2-7 overhangs the pit. Keep the post on the bank.
+                float inset = ActiveStage.number == "2-7" && min.y > 0 ? 1.8f : .54f;
+                Prop(right + Vector2.left * inset, -1);
+            }
+
+            void Prop(Vector2 point, float side)
+            {
+                Beam(point + Vector2.up * .08f, -90f - side * 3f, 1.18f, 1.12f, -2);
+                Beam(point + new Vector2(.92f * side, .08f), -90f - side * 44f, .48f, .72f, -3);
+            }
+
+            void Beam(Vector2 at, float angle, float length, float width, int order)
+            {
+                var beam = WorldSprite("통나무 받침", trestleWood, at, order);
+                beam.transform.rotation = Quaternion.Euler(0, 0, angle);
+                beam.transform.localScale = new Vector3(length, width, 1);
+                beam.color = new Color(.72f, .78f, .71f);
+            }
         }
 
         private SpriteRenderer WorldSprite(string label, Sprite sprite, Vector2 point, int order)
@@ -439,11 +547,24 @@ namespace JYW.Game.EventPlay
             if (Player && !Player.IsDead)
             {
                 var controls = Player.GetComponent<PlayerActor2D>();
-                controls.ControlsEnabled = false;
-                controllerReleasePending = !pause;
-                if (!pause) consumedInputFrame = Time.frameCount;
-                if (pause) Player.Body.linearVelocity = Vector2.zero;
-                Player.Body.simulated = !pause;
+                // Travel owns both input release and physics until the hook or burrow finishes.
+                if (controls.Mobility.IsTraveling)
+                    controls.Mobility.SetTravelPaused(pause);
+                else
+                {
+                    // A menu freezes the current jump. Save its velocity before disabling input cancels movement.
+                    var momentum = pause && inventoryOpen && !controls.IsGrounded && !controls.Combat.IsDodging
+                        ? Player.Body.linearVelocity : Vector2.zero;
+                    controls.ControlsEnabled = false;
+                    controllerReleasePending = !pause;
+                    if (!pause) consumedInputFrame = Time.frameCount;
+                    if (pause)
+                    {
+                        Player.Body.linearVelocity = momentum;
+                        if (controls.IsGrounded) Player.SetLocomotionAnimation(0f, true);
+                    }
+                    Player.Body.simulated = !pause;
+                }
             }
             foreach (var actor in enemies)
             {
@@ -470,6 +591,27 @@ namespace JYW.Game.EventPlay
             foreach (var enemy in enemies) if (enemy && !enemy.IsDead) total++;
             return total;
         }
+        private void RefreshHealthHud(ObjectActor2D actor)
+        {
+            health.text = "HP   " + actor.CurrentHealth + " / " + actor.MaxHealth;
+            healthBar.localScale = new Vector3(actor.CurrentHealthRatio, 1, 1);
+        }
+
+        private void RefreshRoomHud(int active)
+        {
+            RefreshHealthHud(Player);
+            condition.text = ActiveStage.boss && active > 0 ? BossStatus() :
+                active > 0 ? "남은 적   " + active : !investigated && clueObject && !ActiveStage.optionalClue ? ActiveStage.clueName : "길이 열렸다";
+            if (OnJourneyBoard && (!ActiveStage.boss || encounterOver))
+            {
+                var section = ActiveStage.routeSection;
+                string objective = investigated && !string.IsNullOrEmpty(section.afterClueObjective)
+                    ? section.afterClueObjective : section.objective;
+                if (!string.IsNullOrEmpty(objective)) condition.text = objective;
+            }
+            if (Time.time < ailmentUntil) condition.text += "    ·    " + ailment;
+        }
+
         private void CampaignGameplayInput()
         {
             if (!Player || !ActiveStage) return;
@@ -485,30 +627,31 @@ namespace JYW.Game.EventPlay
                 Player.GetComponent<PlayerActor2D>().ControlsEnabled = ailment != "마비";
             }
             var active = LivingEnemies();
-            health.text = "HP   " + Player.CurrentHealth + " / " + Player.MaxHealth;
-            healthBar.localScale = new Vector3(Player.CurrentHealthRatio, 1, 1);
-            condition.text = ActiveStage.boss && active > 0 ? BossStatus() :
-                active > 0 ? "남은 적   " + active : !investigated && clueObject && !ActiveStage.optionalClue ? ActiveStage.clueName : "길이 열렸다";
-            if (OnJourneyBoard && (!ActiveStage.boss || encounterOver))
-            {
-                var section = ActiveStage.routeSection;
-                string objective = investigated && !string.IsNullOrEmpty(section.afterClueObjective)
-                    ? section.afterClueObjective : section.objective;
-                if (!string.IsNullOrEmpty(objective)) condition.text = objective;
-            }
-            if (Time.time < ailmentUntil) condition.text += "    ·    " + ailment;
+            RefreshRoomHud(active);
             if (IsBusy || Player.IsDead) return;
             if (BoardTraveling) return;
             Vector2 pos = Player.transform.position;
             var route = ActiveStage.routeSection;
             bool nearClue = clueObject && !investigated && Vector2.Distance(pos, ActiveStage.clue) < (OnJourneyBoard ? route.clueRadius : 2.6f);
+            if ((ActiveStage.number is "4-3" or "5-3") && !investigated && clueObject && Player is PlayerActor2D jumper)
+            {
+                bool aboveClue = pos.y >= ActiveStage.clue.y && Mathf.Abs(pos.x - ActiveStage.clue.x) < 2.6f;
+                nearClue = nearClue || aboveClue || awaitingClueLanding;
+                awaitingClueLanding = nearClue && (!jumper.IsGrounded || Mathf.Abs(jumper.Body.linearVelocity.y) > .1f);
+                nearClue = nearClue && !awaitingClueLanding;
+            }
             bool nearExit = Vector2.Distance(pos, ActiveStage.exit) < (OnJourneyBoard ? route.exitRadius : 2.5f);
             bool pressToInvestigate = ActiveStage.optionalClue || OnJourneyBoard && route.interactToInvestigate;
             bool clueReady = !OnJourneyBoard || !route.clearEnemiesBeforeClue || active == 0;
             action.text = nearClue && pressToInvestigate && clueReady ? "Z / X   " + ActiveStage.clueName : "";
-            if (OnJourneyBoard && string.IsNullOrEmpty(action.text) && route.hintRadius > 0 &&
+            // Show the low-passage prompt on the approach, without covering an interaction.
+            if ((OnJourneyBoard || !investigated && !nearClue) && string.IsNullOrEmpty(action.text) &&
+                route != null && route.hintRadius > 0 &&
                 Vector2.Distance(pos, route.hintPosition) <= route.hintRadius)
                 action.text = route.passageHint;
+            if (!OnJourneyBoard && investigated && Time.time >= ailmentUntil && route != null && route.hintRadius > 0 &&
+                !string.IsNullOrEmpty(route.passageHint) && Vector2.Distance(pos, route.hintPosition) <= route.hintRadius)
+                condition.text = active > 0 ? "적 " + active + "  ·  " + route.passageHint : route.passageHint;
             if (OnJourneyBoard && TryBoardReward(pos)) return;
             if (OnJourneyBoard && TryBoardMobilityInput()) return;
             if (nearClue && clueReady && (!pressToInvestigate || ConfirmPressed))
@@ -535,13 +678,26 @@ namespace JYW.Game.EventPlay
                     return;
                 }
             }
-            if (nearExit)
+            // A running jump can carry the hero beyond the right edge of the trigger.
+            bool crossedExit = awaitingExitLanding && pos.x >= ActiveStage.exit.x;
+            awaitingExitLanding = false;
+            if (nearExit || crossedExit)
             {
                 if (active > 0 && !(OnJourneyBoard && route.allowExitWithEnemies)) action.text = "남은 적을 물리치면 길이 열립니다";
                 else if (!investigated && clueObject && !ActiveStage.optionalClue) action.text = ActiveStage.clueName + " 조사";
                 else if (retreatPlaying) action.text = "벌목기가 숲으로 달아나고 있다";
                 else if ((!ActiveStage.boss || encounterOver) && !(ActiveStage.role == StageRole.Retreat && ActiveStage.bridgeCollapse))
-                { RunCampaignSequence(Advance()); return; }
+                {
+                    // The ground probe can still report contact on the first tick out of a burrow.
+                    if (OnJourneyBoard && saved.stage + 1 < stages.Length && stages[saved.stage + 1].arrival &&
+                        Player is PlayerActor2D hero && (!hero.IsGrounded || hero.Body.linearVelocity.y > .1f))
+                    {
+                        awaitingExitLanding = true;
+                        return;
+                    }
+                    RunCampaignSequence(Advance());
+                    return;
+                }
             }
         }
 
@@ -555,9 +711,17 @@ namespace JYW.Game.EventPlay
         {
             IsBusy = true; investigated = true;
             if (!ActiveStage.IsSummit) EmitGameSignal("Clue.Found",Player.gameObject);
+            else condition.transform.parent.gameObject.SetActive(false);
             if (ActiveStage.awardsGloves && !saved.gloves) { saved.gloves = true; ApplyGloves(); StoreCheckpoint(); }
             if (clueObject && !ActiveStage.keepClueVisible) clueObject.SetActive(false);
+            // An automatic clue can pause a jump over a gap. Resume its existing arc.
+            var hero = Player as PlayerActor2D;
+            bool rising = !OnJourneyBoard && !ActiveStage.optionalClue && ActiveStage.investigation &&
+                hero && !hero.IsGrounded && hero.Body.linearVelocity.y > 0;
+            Vector2 momentum = rising ? hero.Body.linearVelocity : Vector2.zero;
             yield return Play(ActiveStage.investigation);
+            if (rising && hero && hero == Player && !hero.IsDead && hero.Body.simulated)
+                hero.Body.linearVelocity = momentum;
             if (OnJourneyBoard && ActiveStage.routeSection.keeperJoinsAfterClue) JoinSeedKeeper();
             if (OnJourneyBoard && ActiveStage.routeSection.openLeverAfterClue && leverBarrier)
                 leverBarrier.SetActive(false);
@@ -605,6 +769,9 @@ namespace JYW.Game.EventPlay
             }
             else if (actor == bossActor)
             {
+                // The verdict must not resume a delayed binding hit after the boss has fallen.
+                if (Player is PlayerActor2D hero && hero.Status.Effect == "속박")
+                    hero.Status.Clear();
                 var standIn = WorldSprite(actor.Data.displayName, actor.SpriteRenderer.sprite, actor.SpriteRenderer.transform.position, 7);
                 standIn.flipX = actor.SpriteRenderer.flipX;
                 standIn.color = new Color(.82f, .79f, .72f);
@@ -712,6 +879,8 @@ namespace JYW.Game.EventPlay
         private void OnPlayerDied(ObjectActor2D actor)
         {
             if (didFinish) return;
+            // The dead actor can disappear before the next HUD update.
+            RefreshHealthHud(actor);
             EmitGameSignal("Player.Defeat",actor.gameObject);
             IsBusy = true; saved.deaths++; StoreCheckpoint(); RunCampaignSequence(Retry());
         }
@@ -719,14 +888,19 @@ namespace JYW.Game.EventPlay
         {
             action.text = "쓰러졌다  ·  마지막 장소로 돌아갑니다";
             yield return new WaitForSecondsRealtime(1.1f);
-            CreateRoom(); yield return Arrival();
+            CreateRoom();
+            if (ActiveStage.skipArrivalOnRetry) IsBusy = false;
+            else yield return Arrival();
         }
 
         partial void CampaignUpdate()
         {
             if (!CampaignRoot)return;
             if(hitStopped && (Time.unscaledTime>=hitRelease || IsBusy))ReleaseHitStop();
-            CampaignGameplayInput(); Satchel?.Tick(); pause?.Tick();
+            CampaignGameplayInput();
+            bool wasOpen = inventoryOpen;
+            Satchel?.Tick();
+            if (!wasOpen || inventoryOpen) pause?.Tick();
         }
         partial void CampaignFixedUpdate() { }
         partial void CampaignAfterActorsUpdate() { }
@@ -746,6 +920,8 @@ namespace JYW.Game.EventPlay
                 worldCamera.transform.position = new Vector3(Mathf.Clamp(Player.transform.position.x, halfWidth, ActiveStage.width - halfWidth),
                     Mathf.Max(worldCamera.orthographicSize, Player.transform.position.y + 1.5f), -10);
             }
+            // The low central path in 3-5 sits behind the item strip on very wide screens.
+            Satchel?.view.PlaceQuickBar((ActiveStage.number is "3-2" or "3-5" or "4-5") && worldCamera.aspect >= 3f);
             if (!background || !background.sprite) return;
             float half = worldCamera.orthographicSize;
             float horizontal = half * worldCamera.aspect;
@@ -788,7 +964,7 @@ namespace JYW.Game.EventPlay
                     {
                         kind = (PlayerActor2D.MobilityKind)point.kind,
                         position = point.position, destination = point.destination, approach = point.approach,
-                        tuckWidth = point.tuckWidth, releaseInAir = point.releaseInAir
+                        tuckWidth = point.tuckWidth, releaseInAir = point.releaseInAir, chainOnHold = point.chainOnHold
                     },
                     tether = item.Value
                 };
@@ -800,8 +976,12 @@ namespace JYW.Game.EventPlay
             var result = controller.TryMobilityInput(BoardMobilityTargets(), CanUseBoardBurst, CanUseBoardHook, out var selected);
             if (result == PlayerActor2D.MobilityInputResult.None) return false;
             if (string.IsNullOrEmpty(action.text))
-                action.text = controller.Data.player.boardAbilityKey +
-                    (selected.point.kind == PlayerActor2D.MobilityKind.Burrow ? "   땅굴 돌진" : "   덩굴 후킹");
+            {
+                string hint = selected.point.kind == PlayerActor2D.MobilityKind.Burrow ? "   땅굴 돌진" :
+                    selected.point.chainOnHold ? " 길게   연속 후킹" :
+                    controller.Mobility.CanChainUp ? "   위쪽 덩굴 잡기" : "   덩굴 후킹";
+                action.text = controller.Data.player.boardAbilityKey + hint;
+            }
             if (result == PlayerActor2D.MobilityInputResult.Available) return false;
             if (result == PlayerActor2D.MobilityInputResult.Blocked)
             {
@@ -820,6 +1000,7 @@ namespace JYW.Game.EventPlay
         }
         private void HandleImpact(ObjectActor2D target,ObjectDamageResult hit)
         {
+            if (target == Player && !hit.IsDead) RefreshHealthHud(target);
             var request=hit.Request;
             if(IsBusy || hit.AppliedDamage<=0 || !request.Source || (request.Cause!=ObjectDamageCause.Attack && request.Cause!=ObjectDamageCause.Contact))return;
             var attacker=request.Source.GetComponentInParent<ObjectActor2D>();
@@ -869,7 +1050,7 @@ namespace JYW.Game.EventPlay
             private PlayerActor2D controller;
             private PlayerActor2D.CombatMotor fighter;
             private Vector2 center, smoothVelocity;
-            private float baseSize, lead, lean, zoom, impactAge, amplitude;
+            private float baseSize, lead, lean, zoom, impactAge, amplitude, lastAspect;
             private float openingCameraRight;
             private Vector2 hitDirection;
             private bool activeHit;
@@ -960,18 +1141,46 @@ namespace JYW.Game.EventPlay
                         foreach (var stroke in strokes) stroke.Stream(streamPhase,streamDirection,dash ? 54 : 29);
                     }
                 }
-                view.orthographicSize = baseSize + zoom;
                 view.transform.rotation = Quaternion.Euler(0,0,lean);
                 float angle = Mathf.Abs(lean)*Mathf.Deg2Rad;
-                float halfY = view.orthographicSize;
+                float halfY = baseSize + zoom;
+                float lift = 1.48f;
+                // Keep the rotated viewport inside the short rooms on ultrawide displays.
+                if (stage.chapter >= 2)
+                {
+                    float limit = stage.width * .5f / (view.aspect * Mathf.Cos(angle) + Mathf.Sin(angle));
+                    if (halfY > limit)
+                    {
+                        // A resized view must not ease from an out-of-frame vertical center.
+                        if (!Mathf.Approximately(lastAspect, view.aspect))
+                        {
+                            snap = true;
+                            smoothVelocity = Vector2.zero;
+                        }
+                        lift *= limit / halfY;
+                        halfY = limit;
+                    }
+                }
+                lastAspect = view.aspect;
+                view.orthographicSize = halfY;
                 float halfX = halfY * view.aspect;
                 float marginX = halfX*Mathf.Cos(angle)+halfY*Mathf.Sin(angle);
                 float marginY = halfX*Mathf.Sin(angle)+halfY*Mathf.Cos(angle);
                 Vector2 pos = hero.transform.position;
                 float viewWidth = stage.role == StageRole.Retreat && openingCameraRight > 0
                     ? Mathf.Min(openingCameraRight, stage.width) : stage.width;
-                Vector2 target = new Vector2(BoundedX(pos.x+lead,marginX,viewWidth), Mathf.Max(marginY,pos.y+1.48f));
+                Vector2 target = new Vector2(BoundedX(pos.x+lead,marginX,viewWidth), Mathf.Max(marginY,pos.y+lift));
                 center = snap ? target : Vector2.SmoothDamp(center,target,ref smoothVelocity,followTime,Mathf.Infinity,dt);
+                // Leave room for the landing and the quick bar on long drops down the mine shafts.
+                if (run.OnJourneyBoard && stage.role != StageRole.Retreat)
+                {
+                    float ceiling = pos.y + halfY * .5f;
+                    if (center.y > ceiling)
+                    {
+                        center.y = ceiling;
+                        smoothVelocity.y = Mathf.Max(smoothVelocity.y, hero.Body.linearVelocity.y);
+                    }
+                }
                 Vector2 offset = Vector2.zero;
                 if (activeHit)
                 {
@@ -1065,7 +1274,7 @@ namespace JYW.Game.EventPlay
             private bool shown, shopping;
             private bool initializedEconomy, newSatchel = true;
             private CampaignEconomy runtimeEconomy;
-            private float messageUntil;
+            private float messageRemaining;
             private string message = "";
             public int Level => state.level;
             public int Gold => state.gold;
@@ -1132,15 +1341,21 @@ namespace JYW.Game.EventPlay
                     controller.Loadout.Configure(basis);
                     ApplyStats();
                     hero.RestoreFullHealth();
+                    run.RefreshHealthHud(hero);
                     Publish();
                     Render();
                 }
-                if (message.Length != 0 && Time.unscaledTime >= messageUntil)
-                {
-                    message = "";
-                    view.toast.text = view.status.text = "";
-                }
                 bool visibleHud = !shown && !run.IsBusy && !hero.IsDead;
+                // Dialogue and verdicts hide both the loot toast and the satchel.
+                if (message.Length != 0 && (visibleHud || shown))
+                {
+                    messageRemaining -= Time.unscaledDeltaTime;
+                    if (messageRemaining <= 0f)
+                    {
+                        message = "";
+                        view.toast.text = view.status.text = "";
+                    }
+                }
                 if (view.hud.activeSelf != visibleHud) view.hud.SetActive(visibleHud);
                 var keyboard = Keyboard.current;
                 if (keyboard != null && (keyboard.iKey.wasPressedThisFrame ||
@@ -1271,7 +1486,7 @@ namespace JYW.Game.EventPlay
             }
             private void Notice(string text)
             {
-                message = text; messageUntil = Time.unscaledTime + 4;
+                message = text; messageRemaining = 4f;
                 view.toast.text = view.status.text = message;
             }
             private void Store(string text)
@@ -1279,6 +1494,7 @@ namespace JYW.Game.EventPlay
                 PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(state));
                 PlayerPrefs.Save();
                 ApplyStats();
+                run.RefreshHealthHud(hero);
                 Publish();
                 Notice(text);
                 Render();
@@ -1447,6 +1663,23 @@ namespace JYW.Game.EventPlay
             public Sprite[] icons;
             public int CurrentTab { get; private set; }
             public int FocusedCard { get; private set; } = -1;
+
+            private bool quickBarRaised;
+
+            internal void PlaceQuickBar(bool raised)
+            {
+                if (quickBarRaised == raised) return;
+                quickBarRaised = raised;
+                // Both controls share a top-left pivot. Leave room for the loot toast above them.
+                void Place(RectTransform item)
+                {
+                    var anchor = new Vector2(.5f, raised ? 1 : 0);
+                    item.anchorMin = item.anchorMax = anchor;
+                    item.anchoredPosition = new Vector2(item.anchoredPosition.x, raised ? -78f : 71f);
+                }
+                Place((RectTransform)quickBar.transform.parent);
+                Place((RectTransform)open.transform);
+            }
 
             public CampaignSatchelView(Transform root, Sprite[] icons)
             {
@@ -1740,7 +1973,7 @@ namespace JYW.Game.EventPlay
             if (!starting && titleMenu && titleMenu.activeInHierarchy)
             {
                 if (settings.activeSelf && (keys.escapeKey.wasPressedThisFrame || keys.xKey.wasPressedThisFrame)) CloseOpeningSettings();
-                else if (keys.zKey.wasPressedThisFrame && EventSystem.current)
+                else if (EventSystem.current && (keys.zKey.wasPressedThisFrame || keys.spaceKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame))
                 {
                     var selected = EventSystem.current.currentSelectedGameObject;
                     var button = selected ? selected.GetComponent<Button>() : fresh;

@@ -20,6 +20,7 @@ MonoBehaviour:
     Choice:
       KeyboardOnly: 1
       ConfirmKeys: 7a00000078000000
+      ConfirmReleaseSeconds: 0.25
       Candidates:
       - Text: "무기를 거두고 살려 준다"
         ValueName: "Campaign.Verdict"

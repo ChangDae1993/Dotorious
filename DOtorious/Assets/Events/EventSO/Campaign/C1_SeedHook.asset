@@ -27,7 +27,7 @@ MonoBehaviour:
         AdvanceKeys: 7a00000078000000
         IsTyping: 1
         Lines:
-        - Portrait: {fileID: 21300000, guid: 1640ed13bbcff3c33135f4f686a6059f, type: 3}
+        - Portrait: {fileID: 21300000, guid: b805b3752ab083b9d9846e2033f4af56, type: 3}
           SpeakerName: "씨앗지기"
           Text: "저 위에도 한 마리가 있어. 푸른 보랏빛이 보이니? 거기 뿌리를 걸면 올라갈 수 있어."
           Duration: 0.24
@@ -35,7 +35,7 @@ MonoBehaviour:
           SpeakerName: "도트"
           Text: "위에서 저 문을 열 수 있겠네."
           Duration: 0.24
-        - Portrait: {fileID: 21300000, guid: 1640ed13bbcff3c33135f4f686a6059f, type: 3}
+        - Portrait: {fileID: 21300000, guid: b805b3752ab083b9d9846e2033f4af56, type: 3}
           SpeakerName: "씨앗지기"
           Text: "그래. 위쪽 적을 물리치고 레버를 당겨 줘."
           Duration: 0.24

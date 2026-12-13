@@ -60,9 +60,9 @@ MonoBehaviour:
     objective: "\uC528\uC557 \uBCF4\uAD00\uC18C \uC785\uAD6C\uB97C \uC870\uC0AC\uD558\uC790"
     afterClueObjective: "\uAE08\uBE5B \uBFCC\uB9AC\uB97C \uD0C0\uACE0 \uBCF4\uAD00\uC18C\uC5D0
       \uB4E4\uC5B4\uAC00\uC790"
-    passageHint: 
-    hintPosition: {x: 0, y: 0}
-    hintRadius: 0
+    passageHint: "오른쪽으로 점프한 뒤 Shift를 짧게 눌러 구르기"
+    hintPosition: {x: 278.85, y: 6.35}
+    hintRadius: 2.35
     seedKeeperFollows: 1
     keeperJoinsAfterClue: 0
     leverDoorClosed: 0
@@ -71,7 +71,7 @@ MonoBehaviour:
     collapseBridgeOnVictory: 0
     openVaultOnVictory: 0
     beforeVerdict: {fileID: 0}
-    clueRadius: 3.4
+    clueRadius: 2.1
     exitRadius: 2
   references:
     version: 2

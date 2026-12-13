@@ -26,6 +26,7 @@ namespace Dotorious.Campaign
         [Tooltip("후킹 중 바위 모서리를 지나는 발밑 좌표. (0, 0)이면 자동")] public Vector2 approach;
         [Range(0, 1), Tooltip("좁은 틈에서 몸을 모을 때의 너비 비율. 0은 평소 크기")] public float tuckWidth;
         [Tooltip("천장의 후킹 지점에서 공중으로 놓아주기")] public bool releaseInAir;
+        [Tooltip("공중에서 놓인 직후 키를 유지하거나 다시 눌러 위쪽 덩굴로 이어 가기")] public bool chainOnHold;
     }
 
     [CreateAssetMenu(menuName="AllinOne/EventSO/캠페인 진행")]

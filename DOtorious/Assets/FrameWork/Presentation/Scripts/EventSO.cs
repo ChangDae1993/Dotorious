@@ -681,6 +681,7 @@ namespace JYW.Game.EventPlay
             public Candidate[] Candidates = new Candidate[0];
             public bool KeyboardOnly;
             public KeyCode[] ConfirmKeys = Array.Empty<KeyCode>();
+            [Min(0)] public float ConfirmReleaseSeconds;
         }
 
         [System.Serializable]

@@ -69,6 +69,7 @@ MonoBehaviour:
   victory: {fileID: 0}
   bridgeCollapse: {fileID: 0}
   faceLeftOnEntry: 0
+  skipArrivalOnRetry: 1
   role: 0
   keepClueVisible: 0
   clueHeight: 1.05
