@@ -9,7 +9,7 @@ namespace JYW.Game.ObjectMaker
 {
     [DisallowMultipleComponent]
     [RequireComponent(typeof(Rigidbody2D))]
-    public sealed class EnemyActor2D : ObjectActor2D
+    public sealed partial class EnemyActor2D : ObjectActor2D
     {
         public Action<string, GameObject> GameSignal { get; set; }
         public Vector2? TravelBounds { get; set; }
@@ -25,6 +25,7 @@ namespace JYW.Game.ObjectMaker
         }
         private void LateUpdate()
         {
+            if (boss) UpdateCombatPose();
             EnsureTell();
             if (Tell != null && Tell.Alive) Tell.Draw();
         }
@@ -183,6 +184,7 @@ namespace JYW.Game.ObjectMaker
 
         protected override void OnDisable()
         {
+            RestoreCombatPose();
             Tell?.Hide();
             Special?.Dispose();
             Special = null;
@@ -216,6 +218,7 @@ namespace JYW.Game.ObjectMaker
                 return;
 
             if (actor.ManagedWorld != null) TickPendingCombos();
+            if (campaignCombat && TickReaction()) return;
 
             if (hitStopRemaining > 0f)
             {
@@ -236,7 +239,7 @@ namespace JYW.Game.ObjectMaker
             RefreshConsumedRules();
 
             int nextRule = FindMatchingRule();
-            if (attackLocksRules && !damagedPending)
+            if (attackLocksRules && (!damagedPending || campaignCombat))
             {
                 nextRule = activeRuleIndex;
             }
@@ -271,7 +274,7 @@ namespace JYW.Game.ObjectMaker
             contactTargetsThisStep.Clear();
             PollPlayerBodyContact();
             PhysicsTick();
-            if (BrainEnabled) Special?.PhysicsTick();
+            if (BrainEnabled && !Reacting && !phaseRetreat) Special?.PhysicsTick();
             if (BrainEnabled && !IsDead) EnforceTravelLimits();
         }
 
@@ -296,7 +299,13 @@ namespace JYW.Game.ObjectMaker
             if (!BrainEnabled || actor == null || Data == null || actor.IsDead || body == null || Time.timeScale <= 0f)
                 return;
             if (Special?.OwnsAction == true) return;
+            if (Reacting)
+            {
+                if (!launched) StopHorizontalMovement();
+                return;
+            }
             if (hitStopRemaining > 0f) { StopHorizontalMovement(); return; }
+            if (campaignCombat && MoveDuringAttack()) return;
 
             ObjectAIRule rule = ActiveRule;
             if (rule == null || activeSettings == null)
@@ -313,6 +322,8 @@ namespace JYW.Game.ObjectMaker
                 StopHorizontalMovement();
                 return;
             }
+            if (campaignCombat && !searchReturning && rule.action is ObjectAIAction.FollowTarget or ObjectAIAction.FollowDamageSource)
+                SpaceApproach(ref direction, ref speed);
 
             if (Mathf.Abs(direction) < 0.001f || speed <= 0f)
             {
@@ -621,13 +632,16 @@ namespace JYW.Game.ObjectMaker
                 case ObjectAICondition.TargetOutsideDistance:
                     return target != null && targetDistance >= condition.distance;
                 case ObjectAICondition.TargetWithinAttackRange:
+                    if (campaignCombat && !rawCheck && rule.action == ObjectAIAction.Attack)
+                        return CanCommit(rule, condition.distance);
                     return target != null && Mathf.Abs(target.transform.position.x - transform.position.x) <=
                            condition.distance && Mathf.Abs(target.transform.position.y - transform.position.y) <=
                            Mathf.Max(0.01f, rule.settings.hitboxHeight) * 0.5f;
                 case ObjectAICondition.Damaged:
                     return damagedPending;
                 case ObjectAICondition.LowHealth:
-                    return actor.CurrentHealthRatio <= condition.healthRatio;
+                    return actor.CurrentHealthRatio <= condition.healthRatio &&
+                        (!campaignCombat || rawCheck || rule.action != ObjectAIAction.Attack || CanUsePhaseAttack(rule));
                 case ObjectAICondition.HealthReached:
                     return actor.CurrentHealth <= condition.healthValue;
                 case ObjectAICondition.EveryInterval:
@@ -1080,6 +1094,11 @@ namespace JYW.Game.ObjectMaker
 
         private void StartAttack(ObjectAttackPattern pattern)
         {
+            if (campaignCombat)
+            {
+                CommitAttack(pattern);
+                return;
+            }
             activeAttackPattern = pattern;
             attackLocksRules = true;
             attackApplied = false;
@@ -1095,6 +1114,11 @@ namespace JYW.Game.ObjectMaker
 
         private void UpdateAttack()
         {
+            if (campaignCombat)
+            {
+                TickCommittedAttack();
+                return;
+            }
             switch (state)
             {
                 case ObjectBrainState.AttackPrepare:
@@ -1500,6 +1524,11 @@ namespace JYW.Game.ObjectMaker
             Vector2 origin = bodyCollider != null
                 ? (Vector2)bodyCollider.bounds.center + direction * (bodyCollider.bounds.extents.x + 0.12f)
                 : (Vector2)transform.position + direction * 0.5f;
+            // The first physics sweep starts at the muzzle. Test the gap between
+            // the actor and that muzzle too, or a close wall can be skipped.
+            Vector2 barrel = origin - body.position;
+            if (campaignCombat && RaycastTerrain(body.position, barrel.normalized, barrel.magnitude,
+                Data.movement.groundMask)) return;
             int damage = Mathf.Max(Data.core.attackPower, settings.damage);
             LaunchProjectile(
                 origin,
@@ -1523,6 +1552,7 @@ namespace JYW.Game.ObjectMaker
                     candidate.Kind != ObjectKind.Player ||
                     Vector2.Distance(transform.position, candidate.transform.position) > range)
                     continue;
+                if (campaignCombat && !ClearLineTo(candidate)) continue;
                 candidate.TryReceiveDamage(new ObjectDamageRequest(
                     damage,
                     gameObject,
@@ -1638,6 +1668,7 @@ namespace JYW.Game.ObjectMaker
         private void CompleteAction(bool preserveState)
         {
             audioController?.StopBehavior();
+            phaseRetreat = false;
             activeRuleIndex = -1;
             activeSettings = null;
             actionHoldsAfterCondition = false;
@@ -1663,6 +1694,7 @@ namespace JYW.Game.ObjectMaker
             EnforceTravelLimits();
             if (result.IsDead || Data == null)
                 return;
+            if (campaignCombat && ReactToMove(result.Request)) return;
             if (result.Request.Source != null)
                 lastDamageSource = result.Request.Source.GetComponentInParent<ObjectActor2D>();
             if (lastDamageSource != null)
@@ -1770,6 +1802,8 @@ namespace JYW.Game.ObjectMaker
                 return;
 
             contactUntil = Time.time + 0.1f;
+            if (campaignCombat && (Reacting || Committed ||
+                IsExposed || AnotherEnemyCommitted(otherActor))) return;
             if (Data.attack.contactDamage <= 0 || !contactTargetsThisStep.Add(otherActor))
                 return;
             otherActor.TryReceiveDamage(new ObjectDamageRequest(
@@ -2371,6 +2405,7 @@ namespace JYW.Game.ObjectMaker
                 {
                     motionTime -= dt;
                     MoveAttack(toHero);
+                    if (motionTime <= 0f) actor.RecoverFromSpecial();
                     return;
                 }
                 if (!signalled && Mathf.Abs(toHero.x) > 10f) return;
@@ -2381,6 +2416,11 @@ namespace JYW.Game.ObjectMaker
                     // Never cover a normal attack with a second warning. Once shown, the
                     // attack keeps its lane and phase even if the player crosses behind it.
                     if (actor.state is ObjectBrainState.AttackPrepare or ObjectBrainState.AttackActive or ObjectBrainState.AttackRecover)
+                    {
+                        clock = rules.warning;
+                        return;
+                    }
+                    if (actor.campaignCombat && (actor.AnotherEnemyCommitted(Hero) || !actor.ClearLineTo(Hero)))
                     {
                         clock = rules.warning;
                         return;
@@ -2430,6 +2470,7 @@ namespace JYW.Game.ObjectMaker
                         struck = false; flightTime = 0; motionTime = ChargeDuration;
                         break;
                 }
+                if (motionTime <= 0f) actor.RecoverFromSpecial();
             }
             private void MoveAttack(Vector2 toHero)
             {
@@ -2553,6 +2594,11 @@ namespace JYW.Game.ObjectMaker
             }
             public void Draw()
             {
+                if (brain && brain.campaignCombat && brain.BrainEnabled && brain.IsExposed)
+                {
+                    DrawOpening();
+                    return;
+                }
                 bool special = brain.Special?.IsWarning == true;
                 bool winding = actor && !actor.IsDead && brain && brain.BrainEnabled &&
                     (special || brain.State == ObjectBrainState.AttackPrepare && brain.ActiveRule != null);
@@ -2569,38 +2615,88 @@ namespace JYW.Game.ObjectMaker
                 }
                 shown = true;
                 int face = actor.IsFacingRight ? 1 : -1;
-                float phase = special ? brain.Special.Progress :
-                    Mathf.Clamp01(1 - brain.stateTimer / Mathf.Max(.01f, brain.windupDuration));
+                float phase = brain.TelegraphProgress;
                 Bounds bounds = actor.BodyCollider.bounds;
                 transform.position = bounds.center + new Vector3(face * (bounds.extents.x + .12f), bounds.extents.y * .52f, 0);
                 transform.localScale = new Vector3(face * (.85f + .55f * phase), 1.05f, 1);
-                stroke.startColor = stroke.endColor = Color.Lerp(ready,imminent,phase*phase);
+                Color startTint = brain.boss ? new Color(1f,.29f,.18f) : ready;
+                stroke.startColor = stroke.endColor = Color.Lerp(startTint,imminent,phase*phase);
                 stroke.enabled = true;
-                float reach = special ? brain.Special.WarningReach : 0f;
+                float reach = special ? brain.Special.WarningReach : brain.campaignCombat ?
+                    brain.StrikeReach + brain.travelLeft : 0f;
                 if (reach < .4f)
                 {
                     if (lane) lane.enabled = false;
                     return;
                 }
+                bool shot = !special && Ranged(brain.activeAttackPattern);
+                bool pulse = !special && brain.activeAttackPattern == ObjectAttackPattern.AreaPulse;
+                Vector3 start = shot ? bounds.center :
+                    new Vector3(bounds.center.x, bounds.min.y + .15f, 0);
+                var direction = new Vector3(face, shot ? brain.shotSlope : 0f, 0f);
+                if (!special)
+                {
+                    var wall = brain.RaycastTerrain(start, direction.normalized, reach * direction.magnitude,
+                        brain.Data.movement.groundMask);
+                    if (wall) reach = wall.distance / direction.magnitude;
+                }
+                var end = start + direction * reach;
+                if (pulse) start -= direction * reach;
+                if (!special && brain.activeAttackPattern == ObjectAttackPattern.HeavySmash)
+                {
+                    // Mark the whole floor span. The falling arrow stays within that span.
+                    var impact = end - direction * Mathf.Min(.24f, reach * .5f);
+                    var tip = impact + Vector3.up * (.09f + (1 - phase) * .33f);
+                    ShowLine(8);
+                    lane.SetPosition(0, start);
+                    lane.SetPosition(1, end);
+                    lane.SetPosition(2, impact);
+                    lane.SetPosition(3, impact + Vector3.up * .74f);
+                    lane.SetPosition(4, tip);
+                    lane.SetPosition(5, tip + new Vector3(-.14f, .14f, 0));
+                    lane.SetPosition(6, tip);
+                    lane.SetPosition(7, tip + new Vector3(.14f, .14f, 0));
+                }
+                else
+                {
+                    ShowLine(5);
+                    lane.SetPosition(0, start);
+                    lane.SetPosition(1, end);
+                    lane.SetPosition(2, end + new Vector3(-face * .22f, .11f, 0));
+                    lane.SetPosition(3, end);
+                    lane.SetPosition(4, end + new Vector3(-face * .22f, -.11f, 0));
+                }
+                lane.startColor = new Color(1, .42f, .1f, .19f + phase * .4f);
+                lane.endColor = Color.Lerp(startTint, imminent, phase * phase);
+                lane.widthMultiplier = shot ? .28f + phase * .38f : .6f + phase * .56f;
+            }
+
+            private void ShowLine(int points)
+            {
                 if (!lane)
                 {
                     lane = Instantiate(stroke, actor.transform);
                     lane.name = "Charge warning";
                     lane.useWorldSpace = true;
-                    lane.positionCount = 5;
                     lane.transform.localScale = Vector3.one;
                 }
+                if (lane.positionCount != points) lane.positionCount = points;
                 lane.enabled = true;
-                var start = new Vector3(bounds.center.x, bounds.min.y + .2f, 0);
-                var end = start + Vector3.right * (face * reach);
-                lane.SetPosition(0, start);
-                lane.SetPosition(1, end);
-                lane.SetPosition(2, end + new Vector3(-face * .28f, .14f, 0));
-                lane.SetPosition(3, end);
-                lane.SetPosition(4, end + new Vector3(-face * .28f, -.14f, 0));
-                lane.startColor = new Color(1, .42f, .1f, .24f + phase * .4f);
-                lane.endColor = Color.Lerp(ready, imminent, phase * phase);
-                lane.widthMultiplier = .76f + .6f * phase;
+            }
+
+            private void DrawOpening()
+            {
+                shown = false;
+                stroke.enabled = false;
+                ShowLine(3);
+                Bounds bounds = actor.BodyCollider.bounds;
+                float fade = Mathf.Clamp01(brain.ExposureRemaining / .18f);
+                var tip = new Vector3(bounds.center.x, bounds.max.y + .17f + .07f * fade, 0);
+                lane.SetPosition(0, tip + new Vector3(-.14f, .11f, 0));
+                lane.SetPosition(1, tip);
+                lane.SetPosition(2, tip + new Vector3(.14f, .11f, 0));
+                lane.startColor = lane.endColor = new Color(.24f, 1f, .82f, fade);
+                lane.widthMultiplier = brain.boss ? 1.35f : .94f;
             }
         }
 
@@ -2680,6 +2776,9 @@ namespace JYW.Game.ObjectMaker
                 this.invulnerability=Mathf.Max(0,invulnerability);this.knockback=Mathf.Max(0,knockback);expires=Time.time+Mathf.Max(.1f,lifetime);
                 instance=new GameObject(owner.name+"_Projectile");instance.transform.position=position;
                 UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(instance,owner.gameObject.scene);
+                // Shots outlive their shooters, but not the room or board section.
+                if (owner is EnemyActor2D { UsesCampaignCombat: true })
+                    instance.transform.SetParent(owner.transform.parent, true);
                 var renderer=instance.AddComponent<SpriteRenderer>();renderer.sprite=GetProjectileSprite();renderer.color=color;
                 renderer.sortingOrder=owner.SpriteRenderer ? owner.SpriteRenderer.sortingOrder+2 : 2;
                 instance.transform.right=velocity.normalized;
@@ -2692,7 +2791,7 @@ namespace JYW.Game.ObjectMaker
             public bool Tick()
             {
                 if(!instance) return false;
-                if(Time.time>=expires) { Dispose();return false; }
+                if(!instance.activeInHierarchy || Time.time>=expires) { Dispose();return false; }
                 Vector2 delta=velocity*Time.deltaTime;
                 Physics2D.CircleCast(projectileBody.position,.16f,delta.normalized,ContactFilter2D.noFilter,hits,delta.magnitude);
                 foreach(var hit in hits)

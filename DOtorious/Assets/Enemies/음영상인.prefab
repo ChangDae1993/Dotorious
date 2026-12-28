@@ -319,8 +319,8 @@ MonoBehaviour:
     animatorController: {fileID: 9100000, guid: 5bfe40a5064a6ab47a928ea054b09d11, type: 2}
     facesRightByDefault: 1
     core:
-      maxHealth: 5
-      attackPower: 1
+      maxHealth: 14
+      attackPower: 3
       defense: 0
       moveSpeed: 1.72
     movement:

@@ -278,13 +278,31 @@ namespace JYW.Game.ObjectMaker
 
         public bool TryReceiveDamage(ObjectDamageRequest request)
         {
-            if (dead || Data == null || Time.time < invulnerableUntil)
+            if (dead || Data == null)
+                return false;
+            if (this is PlayerActor2D hero && hero.Combat.TryPerfectDodge(request))
+                return false;
+            if (Time.time < invulnerableUntil)
                 return false;
 
             int appliedDamage = Mathf.Max(0, request.Amount - Data.core.defense);
+            // Armor softens the machine and elite attacks. The first hat must not
+            // permanently neutralize every light enemy. Preserve dodge protection.
+            if (appliedDamage == 0 && request.Amount > 0 && Data.core.defense != int.MaxValue &&
+                this is PlayerActor2D && request.Cause is ObjectDamageCause.Attack or ObjectDamageCause.Contact &&
+                request.Source && request.Source.GetComponentInParent<EnemyActor2D>() is { UsesCampaignCombat: true })
+                appliedDamage = 1;
             if (appliedDamage <= 0)
                 return false;
 
+            // A committed boss braces against pokes from its front. A cross-up,
+            // directional strike, heavy skill or the last blow of Z still gets through.
+            bool guarded = this is EnemyActor2D { GuardsFront: true } &&
+                           request.Move == ObjectCombatMove.Normal && request.Impact == ObjectImpactKind.Light &&
+                           request.Cause == ObjectDamageCause.Attack && request.Source &&
+                           request.Source.GetComponentInParent<PlayerActor2D>() &&
+                           (request.SourcePosition.x - transform.position.x) * (IsFacingRight ? 1f : -1f) >= 0;
+            if (guarded) appliedDamage = (appliedDamage + 1) / 2;
             invulnerableUntil = Time.time + Mathf.Max(0f, request.InvulnerabilitySeconds);
             currentHealth = Mathf.Max(0, currentHealth - appliedDamage);
             // Sample the near surface before recoil displaces it or death disables the body.
@@ -294,7 +312,7 @@ namespace JYW.Game.ObjectMaker
             StartBlink();
 
             bool isDead = currentHealth <= 0;
-            var result = new ObjectDamageResult(request, appliedDamage, currentHealth, isDead, contact);
+            var result = new ObjectDamageResult(request, appliedDamage, currentHealth, isDead, contact, guarded);
             SetAnimatorTrigger(ObjectAnimatorGraph2D.HitParameter);
             if (!isDead)
                 { if (UsesPrefabData) Playback.PlayOneShot(Data.hit.sound); else AudioController?.PlayOneShot(Data.hit.sound); }

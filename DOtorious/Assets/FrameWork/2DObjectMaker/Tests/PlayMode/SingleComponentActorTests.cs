@@ -52,6 +52,287 @@ namespace JYW.Game.ObjectMaker.Tests
 
         [TestCase(false)]
         [TestCase(true)]
+        public void ARealHitAllowsASkillLinkButAWhiffKeepsItsRecovery(bool connects)
+        {
+            var lane = new Vector2(4800, 2000);
+            var data = Data(ObjectKind.Player);
+            var punch = data.player.attacks[0];
+            punch.inputDelaySeconds = 0;
+            var skill = punch.Clone();
+            skill.key = Key.B;
+            data.player.attacks.Add(skill);
+            var hero = Actor<PlayerActor2D>(data, lane);
+            var target = Actor<EnemyActor2D>(Data(ObjectKind.Monster), lane + Vector2.right * (connects ? 1 : 6));
+            target.BrainEnabled = false;
+            hero.SetFacing(1);
+            Physics2D.SyncTransforms();
+            Assert.IsTrue(hero.TryStartAttack(0));
+            Assert.AreEqual(connects, hero.Combat.CanFollowUp);
+            Assert.AreEqual(connects, hero.TryStartAttack(1));
+            Assert.AreEqual(connects ? 1 : 0, hero.CurrentAttackIndex);
+            Assert.AreEqual(connects ? 15 : 20, target.CurrentHealth, "The linked skill adds one point.");
+            Assert.AreEqual(connects, hero.GetAttackCooldownRemaining(0) > 0);
+        }
+
+        [UnityTest]
+        public IEnumerator BufferedSkillWaitsForImpactThenCutsRecovery()
+        {
+            var lane = new Vector2(4820, 2000);
+            var data = Data(ObjectKind.Player);
+            var punch = data.player.attacks[0];
+            punch.inputDelaySeconds = .09f;
+            punch.recoverySeconds = .65f;
+            data.player.combat.inputBuffer = .2f;
+            var skill = punch.Clone();
+            skill.inputDelaySeconds = 0;
+            skill.key = Key.B;
+            data.player.attacks.Add(skill);
+            var hero = Actor<PlayerActor2D>(data, lane);
+            var target = Actor<EnemyActor2D>(Data(ObjectKind.Monster), lane + Vector2.right);
+            target.BrainEnabled = false;
+            hero.SetFacing(1);
+            Physics2D.SyncTransforms();
+            Assert.IsTrue(hero.TryStartAttack(0));
+            Press(keys.bKey);
+            InputSystem.Update();
+            hero.SendMessage("Update");
+            Assert.AreEqual(0, hero.CurrentAttackIndex);
+            Release(keys.bKey);
+            yield return new WaitForSeconds(.20f);
+            Assert.AreEqual(1, hero.CurrentAttackIndex);
+            Assert.AreEqual(15, target.CurrentHealth);
+        }
+
+        [UnityTest]
+        public IEnumerator LinkedPointBlankThrowWaitsForThePunchProtectionToEnd()
+        {
+            var lane = new Vector2(4860, 2000);
+            var data = Data(ObjectKind.Player);
+            data.player.attacks[0].inputDelaySeconds = 0;
+            data.player.attacks[0].targetInvulnerabilitySeconds = .075f;
+            data.player.attacks.Add(new ObjectPlayerAttack
+            {
+                key = Key.X, pattern = ObjectPlayerAttackPattern.Projectile, damage = 2,
+                inputDelaySeconds = .05f, activeSeconds = .095f, recoverySeconds = .075f,
+                projectileSpeed = 18f, projectileLifetime = .4f, projectileRadius = .12f
+            });
+            var hero = Actor<PlayerActor2D>(data, lane);
+            var foe = Actor<EnemyActor2D>(Data(ObjectKind.Monster), lane + Vector2.right * 1.2f);
+            foe.BrainEnabled = false;
+            Physics2D.SyncTransforms();
+            hero.SetFacing(1);
+            Assert.IsTrue(hero.TryStartAttack(0));
+            Assert.IsTrue(hero.TryStartAttack(1));
+            Assert.AreEqual(18, foe.CurrentHealth);
+            yield return new WaitForSeconds(.25f);
+            Assert.AreEqual(15, foe.CurrentHealth);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void TapRollCancelsOnlyAConfirmedSwing(bool connects)
+        {
+            var data = Data(ObjectKind.Player);
+            data.player.combat.sprintHold = .4f;
+            data.player.attacks[0].inputDelaySeconds = 0;
+            data.player.attacks.Add(new ObjectPlayerAttack
+            {
+                key = Key.LeftShift, pattern = ObjectPlayerAttackPattern.Dash, damage = 0,
+                inputDelaySeconds = 0, activeSeconds = .17f, recoverySeconds = .06f, dashSpeed = 10f
+            });
+            var lane = new Vector2(4880, 2000);
+            var hero = Actor<PlayerActor2D>(data, lane);
+            var foe = Actor<EnemyActor2D>(Data(ObjectKind.Monster), lane + Vector2.right * (connects ? 1 : 7));
+            foe.BrainEnabled = false;
+            Physics2D.SyncTransforms();
+            hero.SetFacing(1);
+            Assert.IsTrue(hero.TryStartAttack(0));
+            Press(keys.leftShiftKey);
+            hero.SendMessage("Update");
+            Release(keys.leftShiftKey);
+            hero.SendMessage("Update");
+            Assert.AreEqual(connects, hero.Combat.IsDodging);
+        }
+
+        [UnityTest]
+        public IEnumerator BufferedJumpChasesTheUppercutAndAllowsAnImmediateAirStrike()
+        {
+            Floor();
+            var data = Data(ObjectKind.Player);
+            data.player.combat.inputBuffer = .2f;
+            data.player.jumpForce = 8.9f;
+            var hero = Actor<PlayerActor2D>(data, new Vector2(0, .51f), true);
+            var target = Actor<EnemyActor2D>(Data(ObjectKind.Monster), new Vector2(1.3f, .51f));
+            target.BrainEnabled = false;
+            hero.SetFacing(1);
+            Physics2D.SyncTransforms();
+            Assert.IsTrue(hero.RefreshGrounded());
+            var moves = new List<ObjectCombatMove>();
+            target.Damaged += hit => moves.Add(hit.Request.Move);
+            InputSystem.QueueStateEvent(keys, new UnityEngine.InputSystem.LowLevel.KeyboardState(Key.UpArrow, Key.Z, Key.C));
+            InputSystem.Update();
+            hero.SendMessage("Update");
+            Assert.AreEqual(ObjectCombatMove.Launcher, hero.Combat.CurrentMove);
+            InputSystem.QueueStateEvent(keys, new UnityEngine.InputSystem.LowLevel.KeyboardState());
+            InputSystem.Update();
+            yield return new WaitForSeconds(.13f);
+            CollectionAssert.AreEqual(new[] { ObjectCombatMove.Launcher }, moves);
+            Assert.Greater(hero.Body.linearVelocity.y, 0);
+            Assert.IsFalse(hero.IsGrounded);
+            Assert.IsFalse(hero.TryJump(), "Chasing should only use the ordinary grounded jump.");
+            Assert.IsTrue(hero.TryStartAttack(0, ObjectCombatMove.AirStrike));
+        }
+
+        [UnityTest]
+        public IEnumerator OneJumpChasesTheSameTargetUnderALowPlatform()
+        {
+            Floor();
+            var beam = new GameObject("Low deck") { layer = 15 };
+            cleanup.Add(beam);
+            beam.transform.position = new Vector2(0, 1.4f);
+            var ceiling = beam.AddComponent<BoxCollider2D>();
+            ceiling.size = new Vector2(40f, .2f);
+            var priorStep = Time.captureDeltaTime;
+            var priorRate = Time.timeScale;
+            try
+            {
+                int lane = -15;
+                foreach (int fps in new[] { 30, 60, 120 })
+                foreach (float rate in new[] { 1f, .5f })
+                {
+                    Time.captureDeltaTime = 1f / fps;
+                    Time.timeScale = rate;
+                    yield return null;
+                    yield return CheckLowDeck(lane, ceiling, fps + " FPS, rate " + rate);
+                    lane += 5;
+                }
+            }
+            finally
+            {
+                Time.captureDeltaTime = priorStep;
+                Time.timeScale = priorRate;
+            }
+        }
+
+        private IEnumerator CheckLowDeck(float x, BoxCollider2D ceiling, string sample)
+        {
+            var data = Data(ObjectKind.Player);
+            data.player.jumpForce = 8.9f;
+            data.player.gravityScale = 1.42f;
+            data.player.combat.inputBuffer = .135f;
+            var basic = data.player.attacks[0];
+            basic.activeSeconds = .075f;
+            basic.recoverySeconds = .105f;
+            basic.cooldownSeconds = .09f;
+            basic.targetInvulnerabilitySeconds = .075f;
+            var hero = Actor<PlayerActor2D>(data, new Vector2(x, .51f), true);
+            var target = Actor<EnemyActor2D>(Data(ObjectKind.Monster), new Vector2(x + 1.3f, .51f));
+            target.BrainEnabled = false;
+            hero.SetFacing(1);
+            Physics2D.SyncTransforms();
+            Assert.IsTrue(hero.RefreshGrounded(), sample);
+            var sequence = new List<ObjectCombatMove>();
+            target.Damaged += hit => sequence.Add(hit.Request.Move);
+            void Tap(params Key[] command)
+            {
+                InputSystem.QueueStateEvent(keys, new UnityEngine.InputSystem.LowLevel.KeyboardState(command));
+                InputSystem.Update();
+                hero.SendMessage("Update");
+                InputSystem.QueueStateEvent(keys, new UnityEngine.InputSystem.LowLevel.KeyboardState());
+                InputSystem.Update();
+            }
+            Tap(Key.UpArrow, Key.Z);
+            yield return new WaitForSeconds(.10f);
+            Assert.IsTrue(hero.Combat.ChaseReady, sample);
+            Tap(Key.C);
+            yield return new WaitForSeconds(.22f);
+            Assert.IsFalse(hero.IsGrounded, sample + " low deck consumed the aerial follow-up.");
+            Assert.LessOrEqual(hero.BodyCollider.bounds.max.y, ceiling.bounds.min.y + .02f, sample);
+            Tap(Key.Z);
+            yield return new WaitForSeconds(.20f);
+            Tap(Key.DownArrow, Key.Z);
+            yield return new WaitForSeconds(.27f);
+            Assert.IsTrue(hero.IsGrounded, sample);
+            CollectionAssert.AreEqual(new[] { ObjectCombatMove.Launcher, ObjectCombatMove.AirStrike, ObjectCombatMove.Plunge }, sequence, sample);
+            Assert.AreEqual(10, target.CurrentHealth, sample + " expected 3 + 3 + 4 damage.");
+            hero.gameObject.SetActive(false);
+            target.gameObject.SetActive(false);
+            TestContext.WriteLine("Low-deck pursuit passed at " + sample);
+        }
+
+        [UnityTest]
+        public IEnumerator AirPlungeHitsEachTargetOnlyOnceAndReachesBothSidesOnLanding()
+        {
+            Floor();
+            var hero = Actor<PlayerActor2D>(Data(ObjectKind.Player), new Vector2(0, 3.5f), true);
+            var direct = Actor<EnemyActor2D>(Data(ObjectKind.Monster), new Vector2(.35f, .51f));
+            var rear = Actor<EnemyActor2D>(Data(ObjectKind.Monster), new Vector2(-1.8f, .51f));
+            direct.BrainEnabled = rear.BrainEnabled = false;
+            hero.SetFacing(1);
+            Physics2D.SyncTransforms();
+            Assert.IsFalse(hero.RefreshGrounded());
+            int waves = 0;
+            hero.StrikeStarted += (_, _, move) => { if (move == ObjectCombatMove.Plunge) ++waves; };
+            InputSystem.QueueStateEvent(keys, new UnityEngine.InputSystem.LowLevel.KeyboardState(Key.DownArrow, Key.Z));
+            InputSystem.Update();
+            hero.SendMessage("Update");
+            Assert.IsTrue(hero.Combat.IsPlunging);
+            Assert.Less(hero.Body.linearVelocity.y, -10);
+            InputSystem.QueueStateEvent(keys, new UnityEngine.InputSystem.LowLevel.KeyboardState());
+            InputSystem.Update();
+            yield return new WaitForSeconds(.40f);
+            Assert.IsTrue(hero.IsGrounded);
+            Assert.IsFalse(hero.Combat.IsPlunging);
+            Assert.AreEqual(1, waves);
+            Assert.AreEqual(16, direct.CurrentHealth);
+            Assert.AreEqual(16, rear.CurrentHealth);
+        }
+
+        [UnityTest]
+        public IEnumerator TimedRollEarnsOneCounterAndTurnsBackToTheAttacker()
+        {
+            var data = Data(ObjectKind.Player);
+            data.player.combat.dodgeProtection = .13f;
+            data.player.attacks.Add(new ObjectPlayerAttack
+            {
+                key = Key.LeftShift, pattern = ObjectPlayerAttackPattern.Dash, damage = 0,
+                inputDelaySeconds = 0, activeSeconds = .17f, recoverySeconds = .06f, dashSpeed = 1f
+            });
+            var lane = new Vector2(4840, 2000);
+            var hero = Actor<PlayerActor2D>(data, lane);
+            var foe = Actor<EnemyActor2D>(Data(ObjectKind.Monster), lane + Vector2.left);
+            foe.BrainEnabled = false;
+            hero.SetFacing(1);
+            Physics2D.SyncTransforms();
+            int dodges = 0;
+            hero.PerfectDodged += () => ++dodges;
+            Press(keys.leftShiftKey);
+            InputSystem.Update();
+            hero.SendMessage("Update");
+            Release(keys.leftShiftKey);
+            InputSystem.Update();
+            hero.SendMessage("Update");
+            Assert.IsTrue(hero.Combat.IsDodging);
+            Assert.IsFalse(hero.Combat.CounterReady);
+            var incoming = new ObjectDamageRequest(3, foe.gameObject, foe.Body.position, .1f, 0, ObjectDamageCause.Attack);
+            Assert.IsFalse(hero.TryReceiveDamage(incoming));
+            Assert.IsFalse(hero.TryReceiveDamage(incoming));
+            Assert.AreEqual(1, dodges);
+            Assert.IsTrue(hero.Combat.CounterReady);
+            yield return new WaitForSeconds(.1f);
+            Press(keys.zKey);
+            yield return null;
+            Release(keys.zKey);
+            yield return new WaitForSeconds(.07f);
+            Assert.IsFalse(hero.Combat.CounterReady);
+            Assert.IsFalse(hero.IsFacingRight);
+            Assert.AreEqual(15, foe.CurrentHealth);
+            Assert.AreEqual(20, hero.CurrentHealth);
+            Assert.AreEqual(data.core.defense, hero.Data.core.defense);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
         public void LeavingTheLedgeAllowsOneJumpUnlessControlsWereTakenAway(bool interrupt)
         {
             Floor();

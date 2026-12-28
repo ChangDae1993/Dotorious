@@ -3284,6 +3284,8 @@ namespace JYW.Game.EventPlay
             var input = new SpeechAdvanceKeys(portraitSpeech.AdvanceKeys, portraitSpeech.AdvanceKey);
 
             if (!uiObj.activeSelf) uiObj.SetActive(true);
+            Action restoreLayout = null;
+            CampaignSpeechLayout(portraitCanvas, ref restoreLayout);
             try
             {
                 for (int lineIndex = 0; lineIndex < portraitSpeech.Lines.Length; lineIndex++)
@@ -3326,6 +3328,7 @@ namespace JYW.Game.EventPlay
             }
             finally
             {
+                restoreLayout?.Invoke();
                 portraitCanvas.Clear();
                 if (uiObj != null) uiObj.SetActive(false);
             }
@@ -4770,6 +4773,7 @@ namespace JYW.Game.EventPlay
         partial void CampaignAfterActorsUpdate();
         partial void CampaignFixedUpdate();
         partial void CampaignLateUpdate();
+        partial void CampaignSpeechLayout(PortraitSpeechCanvas canvas, ref Action restore);
         partial void CampaignDestroy();
         partial void CampaignSceneLoaded(Scene scene);
         partial void CampaignSceneUnloaded(Scene scene);

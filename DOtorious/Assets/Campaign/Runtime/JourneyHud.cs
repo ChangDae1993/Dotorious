@@ -58,14 +58,14 @@ namespace Dotorious.Campaign
             }
         }
 
-        private static void Place(RectTransform rect, float x, float y, float width, float height)
+        internal static void Place(RectTransform rect, float x, float y, float width, float height)
         {
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0, 1);
             rect.anchoredPosition = new Vector2(x, y);
             rect.sizeDelta = new Vector2(width, height);
         }
 
-        private static Image Bar(Transform parent, string name, float x, float y, float width, float height, Color color)
+        internal static Image Bar(Transform parent, string name, float x, float y, float width, float height, Color color)
         {
             var image = new GameObject(name, typeof(RectTransform), typeof(Image)).GetComponent<Image>();
             image.rectTransform.SetParent(parent, false);

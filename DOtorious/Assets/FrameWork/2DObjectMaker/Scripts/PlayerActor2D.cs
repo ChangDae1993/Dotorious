@@ -8,7 +8,7 @@ namespace JYW.Game.ObjectMaker
 {
     [DisallowMultipleComponent]
     [RequireComponent(typeof(Rigidbody2D))]
-    public sealed class PlayerActor2D : ObjectActor2D
+    public sealed partial class PlayerActor2D : ObjectActor2D
     {
         private LoadoutMotor loadout;
         public LoadoutMotor Loadout => loadout ??= new LoadoutMotor(this);
@@ -259,7 +259,7 @@ namespace JYW.Game.ObjectMaker
         {
             moveInput = Mathf.Clamp(horizontal, -1f, 1f);
             if (Mathf.Abs(moveInput) > 0.001f && actor != null &&
-                (!IsAttacking || (attackPhase != AttackPhase.Active &&
+                (!IsAttacking || (attackPhase != AttackPhase.Active && combat?.CurrentMove != ObjectCombatMove.Counter &&
                  Settings.attacks[attackIndex].pattern == ObjectPlayerAttackPattern.Melee)))
                 actor.SetFacing(moveInput);
             ApplyHorizontalMovement();
@@ -286,10 +286,13 @@ namespace JYW.Game.ObjectMaker
                 return false;
 
             RefreshGrounded();
+            if (combat?.IsPlunging == true || (combat?.CurrentMove == ObjectCombatMove.Launcher &&
+                !combat.ChaseReady && attackPhase != AttackPhase.Recovery)) return false;
             if (!grounded && (Time.time - lastSupportTime > LedgeGrace ||
                 body.linearVelocity.y > .05f || (body.position - lastSupport).sqrMagnitude > 1f))
                 return false;
 
+            if (combat?.ChaseReady == true) combat.BeginChase();
             ClearJumpWindow();
             body.linearVelocity = new Vector2(body.linearVelocity.x, 0f);
             body.AddForce(Vector2.up * Settings.jumpForce, ForceMode2D.Impulse);
@@ -305,7 +308,9 @@ namespace JYW.Game.ObjectMaker
             return true;
         }
 
-        public bool TryStartAttack(int index)
+        public bool TryStartAttack(int index) => TryStartAttack(index, ObjectCombatMove.Normal);
+
+        public bool TryStartAttack(int index, ObjectCombatMove move)
         {
             if (!ControlsEnabled || Time.time < hitLockUntil || (ActionAllowed != null && !ActionAllowed())) return false;
             EnsureRuntimeArrays();
@@ -314,12 +319,22 @@ namespace JYW.Game.ObjectMaker
                 return false;
 
             ObjectPlayerAttack attack = Settings.attacks[index];
-            if (attack == null || attack.key == Key.None)
+            if (attack == null || attack.key == Key.None || !Combat.ValidMove(index, move))
                 return false;
 
+            bool link = false;
+            if (IsAttacking && Combat.CanCancelInto(index, move))
+            {
+                // A skill still on cooldown must never spend the current hit.
+                if (Time.time < nextAttackAt[index] && move != ObjectCombatMove.Counter) return false;
+                link = Combat.IsSkillLink(index);
+                FinishAttack(Settings.attacks[attackIndex]);
+                if (index == Combat.BasicIndex) nextAttackAt[index] = Time.time;
+            }
             if (IsAttacking)
             {
-                if (index != attackIndex || comboStep + 1 >= attack.comboSteps)
+                if (index != attackIndex || comboStep + 1 >= attack.comboSteps || move != Combat.CurrentMove ||
+                    (move != ObjectCombatMove.Normal && move != ObjectCombatMove.AirStrike))
                     return false;
 
                 float total = attack.inputDelaySeconds + attack.activeSeconds +
@@ -332,10 +347,10 @@ namespace JYW.Game.ObjectMaker
                 return true;
             }
 
-            if (index < nextAttackAt.Length && Time.time < nextAttackAt[index])
+            if (Time.time < nextAttackAt[index] && move != ObjectCombatMove.Counter)
                 return false;
 
-            StartAttackStep(index, 0);
+            StartAttackStep(index, 0, move, link);
             TickAttack();
             return true;
         }
@@ -479,7 +494,7 @@ namespace JYW.Game.ObjectMaker
             {
                 if (WasPressedThisFrame(keyboard, Settings.jumpKey))
                     bufferedJumpUntil = Time.time + Mathf.Max(0, Settings.combat.inputBuffer);
-                if (Time.time <= bufferedJumpUntil) TryJump();
+                if (Time.time <= bufferedJumpUntil && !Combat.LaunchPressed(keyboard)) TryJump();
             }
 
             if (Settings.attacks == null)
@@ -493,7 +508,8 @@ namespace JYW.Game.ObjectMaker
                 {
                     // Keep only the most recent press. A successful native combo input already
                     // owns its next step and must never also enqueue another attack.
-                    Combat.BufferAttack(TryStartAttack(i) ? -1 : i);
+                    var move = Combat.CommandFor(i, keyboard);
+                    Combat.BufferAttack(TryStartAttack(i, move) ? -1 : i, move);
                     break;
                 }
             }
@@ -549,7 +565,7 @@ namespace JYW.Game.ObjectMaker
             actor.SetAnimatorBool(ObjectAnimatorGraph2D.RunningParameter, IsRunning);
         }
 
-        private void StartAttackStep(int index, int step)
+        private void StartAttackStep(int index, int step, ObjectCombatMove move, bool link = false)
         {
             ObjectPlayerAttack attack = Settings.attacks[index];
             attackIndex = index;
@@ -557,15 +573,16 @@ namespace JYW.Game.ObjectMaker
             queuedCombo = false;
             damagedThisStep.Clear();
             ClearSkillVisual();
+            Combat.StartStep(move, link);
             attackDirection = actor.IsFacingRight ? 1f : -1f;
             lastDashPosition = body.position;
             attackPhase = AttackPhase.InputDelay;
             attackStepStartedAt = Time.time;
-            phaseEndsAt = Time.time + attack.inputDelaySeconds;
+            phaseEndsAt = Time.time + Combat.Windup(attack.inputDelaySeconds);
 
             // Do not blend the generic dash attack out underneath a dedicated roll clip.
             if (combat?.IsDodging != true || !Settings.motion?.roll)
-                actor.SetPlayerAttackAnimation(true, attackIndex, comboStep);
+                actor.SetPlayerAttackAnimation(true, Combat.PoseAttack(attackIndex), Combat.PoseStep(comboStep, attack.comboSteps));
             audioController?.PlayOneShot(attack.sound);
             ApplyHorizontalMovement();
         }
@@ -584,6 +601,7 @@ namespace JYW.Game.ObjectMaker
             }
 
             int safety = 0;
+            if (Combat.IsPlunging && Combat.Descend(attack)) return;
             while (IsAttacking && Time.time >= phaseEndsAt && safety++ < 4)
             {
                 switch (attackPhase)
@@ -597,17 +615,18 @@ namespace JYW.Game.ObjectMaker
                         TickSkill(attack, true);
                         ClearSkillVisual();
                         attackPhase = AttackPhase.Recovery;
-                        phaseEndsAt += attack.recoverySeconds;
+                        phaseEndsAt += Combat.Recovery(attack.recoverySeconds);
                         break;
                     case AttackPhase.Recovery:
                         if (queuedCombo && comboStep + 1 < attack.comboSteps)
-                            StartAttackStep(attackIndex, comboStep + 1);
+                            StartAttackStep(attackIndex, comboStep + 1, Combat.CurrentMove);
                         else
                             FinishAttack(attack);
                         break;
                 }
             }
             if (attackPhase == AttackPhase.Active) TickSkill(attack);
+            if (Combat.ChaseReady && Time.time <= bufferedJumpUntil) TryJump();
         }
 
         private Vector2 SkillOrigin(ObjectPlayerAttack attack)
@@ -618,6 +637,7 @@ namespace JYW.Game.ObjectMaker
 
         private void BeginSkill(ObjectPlayerAttack attack)
         {
+            StrikeStarted?.Invoke(attackIndex, comboStep, Combat.CurrentMove);
             if (attack.pattern == ObjectPlayerAttackPattern.Melee)
             {
                 // Turning during the wind-up is allowed. Keep the pose and damage on the
@@ -652,7 +672,7 @@ namespace JYW.Game.ObjectMaker
                 // Player and enemy bodies can pass through each other. Include the front half
                 // of our body at point blank without extending the outer authored reach.
                 Vector2 end = ResolveAttackHitboxCenter(attackDirection, 0f) + Vector2.right * (attackDirection * attack.range);
-                DamageBox((body.position + end) * .5f, new Vector2(Mathf.Abs(end.x - body.position.x), attack.hitboxHeight), attack);
+                Combat.Swing(end, attack);
             }
             else if (attack.pattern == ObjectPlayerAttackPattern.GrowingThrust)
             {
@@ -691,16 +711,14 @@ namespace JYW.Game.ObjectMaker
                 if (target == null || target == actor || target.IsDead || target.Kind == ObjectKind.Player ||
                     damagedThisStep.Contains(target)) continue;
                 Vector2 delta = (Vector2)hit.bounds.center - body.position;
-                if (attack.pattern == ObjectPlayerAttackPattern.Melee && delta.x * attackDirection < 0f) continue;
+                if (attack.pattern == ObjectPlayerAttackPattern.Melee && Combat.BehindSwing(delta.x * attackDirection)) continue;
                 if (delta.sqrMagnitude > .0001f && RaycastTerrain(body.position, delta.normalized, delta.magnitude, attack.obstacleMask))
                     continue;
-                if (target.TryReceiveDamage(new ObjectDamageRequest(attack.damage, gameObject, body.position,
-                        attack.targetInvulnerabilitySeconds, attack.knockback, ObjectDamageCause.Attack,
-                        Combat.ComboIndex == 3 ? ObjectImpactKind.Finisher :
-                        attack.pattern == ObjectPlayerAttackPattern.GrowingThrust ||
-                        attack.pattern == ObjectPlayerAttackPattern.Melee && Combat.ComboIndex == 0
-                            ? ObjectImpactKind.Heavy : ObjectImpactKind.Light)))
+                if (target.TryReceiveDamage(Combat.HitRequest(attack, target)))
+                {
                     damagedThisStep.Add(target);
+                    Combat.ConfirmHit(target, Combat.Step);
+                }
             }
         }
 
@@ -717,6 +735,7 @@ namespace JYW.Game.ObjectMaker
             if (finishedIndex >= 0 && finishedIndex < nextAttackAt.Length)
                 nextAttackAt[finishedIndex] = Time.time + attack.cooldownSeconds;
 
+            combat?.EndStep();
             attackPhase = AttackPhase.None;
             attackIndex = -1;
             comboStep = -1;
@@ -728,6 +747,7 @@ namespace JYW.Game.ObjectMaker
         private void CancelAttack()
         {
             ClearSkillVisual();
+            combat?.EndStep();
             attackPhase = AttackPhase.None;
             attackIndex = -1;
             comboStep = -1;
@@ -739,6 +759,7 @@ namespace JYW.Game.ObjectMaker
         private void OnActorDamaged(ObjectDamageResult result)
         {
             ClearJumpWindow();
+            combat?.BreakChain();
             CancelAttack();
             combat?.BufferAttack(-1);
             hitLockUntil = Time.time + Mathf.Max(0f, Data != null ? Data.hit.hitStopSeconds : 0f);
@@ -933,7 +954,7 @@ namespace JYW.Game.ObjectMaker
             }
         }
 
-        public sealed class CombatMotor
+        public sealed partial class CombatMotor
         {
             private ObjectPlayerCombatTuning tuning => actor.Data.player.combat;
             private ObjectPlayerAttack dodgeBinding;
@@ -1077,9 +1098,10 @@ namespace JYW.Game.ObjectMaker
                 if (guarding) actor.Data.core.defense = int.MaxValue;
             }
 
-            internal void BufferAttack(int index)
+            internal void BufferAttack(int index, ObjectCombatMove move = ObjectCombatMove.Normal)
             {
                 bufferedAttack = index;
+                bufferedMove = move;
                 attackUntil = index < 0 ? -1f : Time.time + tuning.inputBuffer;
             }
 
@@ -1094,6 +1116,7 @@ namespace JYW.Game.ObjectMaker
                 }
                 var attacks = actor.Data.player.attacks;
                 if (light == null && LightSlot >= 0) ApplyLoadout(actor.Data.core.defense, attacks[LightSlot].damage);
+                if (controller.IsGrounded) airSustains = 0;
                 Observe();
                 var keyboard = Keyboard.current;
                 PrepareBindings();
@@ -1118,7 +1141,7 @@ namespace JYW.Game.ObjectMaker
                 controller.SetRunInput(holding && (!shiftHeld || shiftDuration >= tuning.sprintHold));
                 if (!holding) shiftHeld = false;
                 if (Time.time <= dodgeUntil && TryRoll()) dodgeUntil = -1;
-                if (bufferedAttack >= 0 && (Time.time > attackUntil || controller.TryStartAttack(bufferedAttack)))
+                if (bufferedAttack >= 0 && (Time.time > attackUntil || controller.TryStartAttack(bufferedAttack, BufferedCommand())))
                     BufferAttack(-1);
                 Observe();
                 if (guarding && (!IsDodging || Time.time >= guardUntil)) EndGuard();
@@ -1264,7 +1287,7 @@ namespace JYW.Game.ObjectMaker
             private void TuneStrike()
             {
                 if (light == null) return;
-                bool finish = ComboIndex == 3;
+                bool finish = ComboIndex == 3 && CurrentMove == ObjectCombatMove.Normal;
                 light.damage = damage + (finish ? tuning.finisherBonus : 0);
                 light.range = baseReach + (finish ? .16f : 0);
                 light.knockback = baseKnockback + (finish ? .35f : 0);
@@ -1272,9 +1295,18 @@ namespace JYW.Game.ObjectMaker
 
             private void AimChase()
             {
-                if (tuning.chaseDistance <= 0 || !controller.IsGrounded) return;
+                if (tuning.chaseDistance <= 0 || CurrentMove == ObjectCombatMove.Plunge) return;
                 var ownBounds = actor.BodyCollider.bounds;
                 chaseFacing = actor.IsFacingRight ? 1 : -1;
+                if (CurrentMove == ObjectCombatMove.Counter && counterTarget && !counterTarget.IsDead && counterTarget.BodyCollider)
+                {
+                    var bounds = counterTarget.BodyCollider.bounds;
+                    float gap = Mathf.Abs(bounds.center.x - ownBounds.center.x) - bounds.extents.x - ownBounds.extents.x;
+                    if (gap < 3.6f && Mathf.Abs(bounds.center.y - ownBounds.center.y) < 1.75f)
+                        chaseRemaining = Mathf.Clamp(gap - .7f, 0, 1.35f);
+                    return;
+                }
+                if (!controller.IsGrounded) return;
                 float closest = float.PositiveInfinity;
                 var center = ownBounds.center;
                 int count = Physics2D.OverlapCircle(center, light.range + tuning.chaseDistance + ownBounds.extents.x,
@@ -1301,6 +1333,7 @@ namespace JYW.Game.ObjectMaker
             {
                 if (!CanAct || light == null) { lastSpeed = 0; return; }
                 StandWhenClear();
+                if (IsPlunging) DrivePlunge();
                 var body = actor.Body;
                 var velocity = body.linearVelocity;
                 int attack = controller.CurrentAttackIndex;
@@ -1319,9 +1352,10 @@ namespace JYW.Game.ObjectMaker
                 float rate = target * lastSpeed < 0 || Mathf.Abs(target) < Mathf.Abs(lastSpeed) ? tuning.turnAcceleration : tuning.acceleration;
                 lastSpeed = Mathf.MoveTowards(lastSpeed, target, rate * Time.fixedDeltaTime);
                 float extra = 0;
-                if (chaseRemaining > 0 && attack == LightSlot && controller.MoveInput * chaseFacing >= 0)
+                bool counter = CurrentMove == ObjectCombatMove.Counter;
+                if (chaseRemaining > 0 && attack == LightSlot && (counter || controller.MoveInput * chaseFacing >= 0))
                 {
-                    float distance = Mathf.Min(chaseRemaining, 4.5f * Time.fixedDeltaTime);
+                    float distance = Mathf.Min(chaseRemaining, (counter ? 14f : 4.5f) * Time.fixedDeltaTime);
                     var filter = new ContactFilter2D();
                     filter.SetLayerMask(actor.Data.player.groundMask);
                     filter.useTriggers = false;
@@ -1331,8 +1365,9 @@ namespace JYW.Game.ObjectMaker
                             distance = Mathf.Min(distance, Mathf.Max(0, obstacles[i].distance - .02f));
                     extra = chaseFacing * distance / Time.fixedDeltaTime;
                     chaseRemaining -= distance;
+                    if (counter) lastSpeed = 0;
                 }
-                body.linearVelocity = new Vector2(lastSpeed + extra, velocity.y);
+                body.linearVelocity = GuideChase(new Vector2(lastSpeed + extra, velocity.y));
             }
 
             private void EndGuard()
@@ -1351,6 +1386,7 @@ namespace JYW.Game.ObjectMaker
             {
                 EndGuard();
                 EndRoll();
+                EndChase();
                 shiftHeld = false;
                 if (lastAttack == LightSlot && light != null)
                 {
@@ -2091,7 +2127,7 @@ namespace JYW.Game.ObjectMaker
             var scale=instance.transform.localScale;scale.x=Mathf.Abs(scale.x)*direction;instance.transform.localScale=scale;
             foreach (var legacy in instance.GetComponents<ObjectPlayerProjectile2D>()) { legacy.enabled=false; Destroy(legacy); }
             PlaySkillFlipbook(instance,attack,attack.projectileLifetime,true);
-            projectiles.Add(new OwnedProjectile(instance,attack,direction));
+            projectiles.Add(new OwnedProjectile(instance,attack,direction,Combat.Step,Combat.LinkBonus));
             ManagedWorld?.Thrown(this);
         }
 
@@ -2123,9 +2159,12 @@ namespace JYW.Game.ObjectMaker
             private readonly List<RaycastHit2D> hits = new List<RaycastHit2D>(8);
             private Vector2 velocity;
             private readonly float expires;
-            public OwnedProjectile(GameObject instance,ObjectPlayerAttack settings,float direction)
+            private readonly int step;
+            public OwnedProjectile(GameObject instance,ObjectPlayerAttack settings,float direction,int step,int bonus)
             {
                 this.instance=instance;this.settings=settings.Clone();
+                this.step=step;
+                this.settings.damage+=bonus;
                 velocity=Vector2.right*direction*settings.projectileSpeed;expires=Time.time+settings.projectileLifetime;
             }
             public void Dispose() { if(instance) UnityEngine.Object.Destroy(instance); }
@@ -2144,8 +2183,9 @@ namespace JYW.Game.ObjectMaker
                     if(target)
                     {
                         if(target==owner || target.IsDead || target.Kind==ObjectKind.Player) continue;
-                        target.TryReceiveDamage(new ObjectDamageRequest(settings.damage,owner.gameObject,instance.transform.position,
-                            settings.targetInvulnerabilitySeconds,settings.knockback,ObjectDamageCause.Attack));
+                        if (target.TryReceiveDamage(new ObjectDamageRequest(settings.damage + CombatMotor.ExposureBonus(target),
+                            owner.gameObject,instance.transform.position, settings.targetInvulnerabilitySeconds,settings.knockback,ObjectDamageCause.Attack)))
+                            owner.Combat.ConfirmHit(target, step);
                         Dispose();return false;
                     }
                     if(!hit.collider.isTrigger && (settings.obstacleMask.value & (1<<hit.collider.gameObject.layer))!=0)

@@ -88,6 +88,8 @@ namespace JYW.Game.EventPlay
         private string ailment => (Player as PlayerActor2D)?.Status.Effect ?? "";
         private float ailmentUntil => (Player as PlayerActor2D)?.Status.Until ?? 0;
         private ObjectActor2D bossActor;
+        private HeroStrikeArt strikeArt;
+        private DuelFeedback duel;
 
         public static void BeginNewGame()
         {
@@ -148,6 +150,7 @@ namespace JYW.Game.EventPlay
             condition=hud.Find("Encounter/Condition").GetComponent<Text>();
             action=hud.Find("Action").GetComponent<Text>();
             journeyHud = new JourneyHud(health, healthBar, condition, action);
+            duel = new DuelFeedback(health,condition);
             endingPanel=hud.Find("Return").gameObject;returnButton=endingPanel.GetComponent<Button>();
             cameraFeel=new CampaignCameraFeel(this,CampaignRoot.Find(rules.cameraRigName),rules.cameraSetup);
             Satchel=new CampaignSatchel(this,rules,new CampaignSatchelView(hud.Find(rules.satchelName),rules.inventoryIcons));
@@ -200,6 +203,7 @@ namespace JYW.Game.EventPlay
             campaignRoutines.Clear();
             ClearCombat();
             Satchel?.Dispose(); pause?.Dispose(); ReleaseHitStop();
+            duel = null;
             Satchel=null;pause=null;cameraFeel=null;
             room=null; Player=null;ActiveStage=null; CampaignRoot=null; CampaignRules=null; worldCamera=null;
             campaignScene=default;IsBusy=false;EndingMusic=0;
@@ -207,6 +211,9 @@ namespace JYW.Game.EventPlay
         private Sprite trestleWood;
         private void ClearCombat()
         {
+            if (Player is PlayerActor2D fighter && fighter) fighter.PerfectDodged -= OnPerfectDodge;
+            duel?.Clear();
+            strikeArt = null;
             upcoming.Clear();
             if (trestleWood) Destroy(trestleWood);
             trestleWood = null;
@@ -275,6 +282,9 @@ namespace JYW.Game.EventPlay
                 throw new InvalidOperationException("Campaign player prefab requires PlayerActor2D.");
             player.ActionAllowed = () => Player == player && !BlocksCombatInput;
             player.GameSignal = EmitGameSignal;
+            strikeArt = player.gameObject.AddComponent<HeroStrikeArt>();
+            duel.Bind(player);
+            player.PerfectDodged += OnPerfectDodge;
             player.TravelBounds = new Vector2(.4f, ActiveStage.width - .4f);
             player.DeathBelow = -3f;
             player.Footsteps.Chapter = ActiveStage.chapter;
@@ -814,7 +824,10 @@ namespace JYW.Game.EventPlay
             awaitingExitLanding = false;
             if (nearExit || crossedExit)
             {
-                if (active > 0 && !(OnJourneyBoard && route.allowExitWithEnemies)) action.text = "남은 적을 물리치면 길이 열립니다";
+                if (active > 0 && !(OnJourneyBoard && route.allowExitWithEnemies))
+                {
+                    if (!IsBossFight) action.text = "남은 적을 물리치면 길이 열립니다";
+                }
                 else if (!investigated && clueObject && !ActiveStage.optionalClue) action.text = ActiveStage.clueName + " 조사";
                 else if (retreatPlaying) action.text = "벌목기가 숲으로 달아나고 있다";
                 else if ((!ActiveStage.boss || encounterOver) && !(ActiveStage.role == StageRole.Retreat && ActiveStage.bridgeCollapse))
@@ -887,10 +900,12 @@ namespace JYW.Game.EventPlay
             opponent.DeathBelow = -3f;
             opponent.ConfigureSpecial(() => Player, () => !IsBusy && opponent.BrainEnabled,
                 () => new Vector2(1, ActiveStage.width-1), SpawnReinforcement, EmitGameSignal);
+            opponent.EnableCampaignCombat();
             BindImpact(enemy);
             campaignLight.Track(enemy);
             enemy.Died += OnEnemyDied;
-            enemy.SetFacing(-1);
+            // The machine is on the left bank facing the player in the preceding shot.
+            enemy.SetFacing(ActiveStage.role == StageRole.Retreat && Player ? Player.Body.position.x - point.x : -1f);
             enemies.Add(enemy);
             return enemy;
         }
@@ -1044,10 +1059,49 @@ namespace JYW.Game.EventPlay
         }
         partial void CampaignFixedUpdate() { }
         partial void CampaignAfterActorsUpdate() { }
+        // The machine's first lines are played over live input. Leave the fighting plane
+        // and both meters clear, then return the pooled speech view to the cinematic layout.
+        private bool LiveOpening => ActiveStage && ActiveStage.role == StageRole.Retreat &&
+                                    !IsBusy && !encounterOver && !retreatPlaying;
+        partial void CampaignSpeechLayout(PortraitSpeechCanvas canvas, ref Action restore)
+        {
+            if (!LiveOpening) return;
+            var panel = canvas.transform.Find("DialoguePanel") as RectTransform;
+            if (!panel) return;
+            var icon = panel.Find("Portrait") as RectTransform;
+            var speaker = panel.Find("SpeakerName") as RectTransform;
+            var line = panel.Find("DialogueText") as RectTransform;
+            if (!icon || !speaker || !line) return;
+            static Action Position(RectTransform item, float x, float y, float width, float height)
+            {
+                var min = item.anchorMin;
+                var max = item.anchorMax;
+                var position = item.anchoredPosition;
+                var size = item.sizeDelta;
+                item.anchorMin = item.anchorMax = new Vector2(.5f, 1);
+                item.anchoredPosition = new Vector2(x,y);
+                item.sizeDelta = new Vector2(width,height);
+                return () =>
+                {
+                    if (!item) return;
+                    item.anchorMin = min;
+                    item.anchorMax = max;
+                    item.anchoredPosition = position;
+                    item.sizeDelta = size;
+                };
+            }
+            float top = ((RectTransform)panel.parent).rect.width < 1770 ? -284 : -99;
+            restore = Position(panel, 0, top, 724, 132);
+            restore += Position(icon, -295, -66, 112, 112);
+            restore += Position(speaker, 58, -34, 566, 48);
+            restore += Position(line, 58, -93, 566, 66);
+        }
         partial void CampaignLateUpdate()
         {
             if(!CampaignRoot || !Player)return;
-            journeyHud?.Tick(Player as PlayerActor2D, bossActor, IsBusy);
+            bool inDialogue = IsBusy || (IsEventRunning && !LiveOpening);
+            duel?.Tick(bossActor as EnemyActor2D, inDialogue, ActiveStage, action);
+            journeyHud?.Tick(Player as PlayerActor2D, bossActor, inDialogue);
             TickTravelingKeeper();
             campaignLight?.Tick();
             UpdateCamera(false);
@@ -1191,6 +1245,8 @@ namespace JYW.Game.EventPlay
             var attacker=request.Source.GetComponentInParent<ObjectActor2D>();
             // A projectile can land after the shooter has died or started a different move.
             if(attacker!=Player && target!=Player)return;
+            duel?.Hit(target, hit);
+            if (target != Player && strikeArt) strikeArt.Confirm(target, hit);
             string kind = target == Player ? "Hurt" :
                 hit.IsDead || request.Impact == ObjectImpactKind.Finisher ? "Finisher" :
                 request.Impact == ObjectImpactKind.Heavy ? "Heavy" : "Light";
@@ -1204,6 +1260,19 @@ namespace JYW.Game.EventPlay
             ShowImpactFlash(cue, target, hit);
             cameraFeel?.OnConfirmed(target,hit);
             float duration=GetGlobal<float>(prefix+kind+"Stop");
+            if (request.Move == ObjectCombatMove.Counter) duration = Mathf.Max(duration, .092f);
+            else if (request.Move == ObjectCombatMove.Plunge) duration = Mathf.Max(duration, .06f);
+            ApplyImpactPause(duration,now);
+        }
+        private void OnPerfectDodge()
+        {
+            if (IsBusy || !Player || Player.IsDead) return;
+            duel?.PerfectDodge();
+            cameraFeel?.Evade();
+            ApplyImpactPause(.082f,Time.unscaledTime);
+        }
+        private void ApplyImpactPause(float duration,float now)
+        {
             if(duration<=0 || !hitStopped && !Mathf.Approximately(Time.timeScale,1))return;
             if(hitStopped && !Mathf.Approximately(Time.timeScale,.065f)){hitStopped=false;return;}
             Time.timeScale=.065f;hitStopped=true;
@@ -1245,6 +1314,7 @@ namespace JYW.Game.EventPlay
         private sealed class ImpactFlash
         {
             private readonly SpriteRenderer ink;
+            private bool guarded;
             private Vector2 at, drift;
             private float started, duration, angle;
             public bool Active => ink.enabled;
@@ -1261,10 +1331,20 @@ namespace JYW.Game.EventPlay
                 float direction = Mathf.Abs(dx) > .001f ? Mathf.Sign(dx) : target.IsFacingRight ? -1f : 1f;
                 bool finish = hit.IsDead || hit.Request.Impact == ObjectImpactKind.Finisher;
                 bool heavy = hit.Request.Impact == ObjectImpactKind.Heavy;
-                duration = finish ? .21f : heavy ? .16f : .115f;
+                guarded = hit.Guarded;
+                duration = finish ? .175f : heavy ? .14f : .10f;
                 angle = direction * (finish ? 16f : heavy ? -24f : 6f);
                 at = hit.ContactPoint;
-                drift = new Vector2(direction * .18f, finish ? .24f : .06f);
+                if (hit.Request.Move == ObjectCombatMove.Counter) at += new Vector2(.3f * direction, -.12f);
+                if (hit.Request.Move == ObjectCombatMove.Plunge) at.y -= .28f;
+                drift = hit.Request.Move switch
+                {
+                    ObjectCombatMove.Launcher => new Vector2(.08f * direction, .49f),
+                    ObjectCombatMove.Plunge => new Vector2(.12f * direction, -.28f),
+                    ObjectCombatMove.Counter => new Vector2(.40f * direction, .12f),
+                    _ => new Vector2(direction * .18f, finish ? .24f : .06f)
+                };
+                if (hit.Request.Move == ObjectCombatMove.Launcher) angle = direction * 60f;
                 started = Time.unscaledTime;
                 ink.sprite = art;
                 ink.flipX = direction < 0;
@@ -1278,8 +1358,11 @@ namespace JYW.Game.EventPlay
                 if (t >= 1f) { ink.enabled = false; return; }
                 float scale = t < .2f ? Mathf.Lerp(.8f, 1.15f, t * 5f) : 1.15f + .18f * (t - .2f);
                 ink.transform.SetPositionAndRotation(at + drift * t, Quaternion.Euler(0, 0, angle * (1 - t)));
+                scale *= guarded ? .44f : .62f;
                 ink.transform.localScale = new Vector3(scale, scale * (1 - t * t), 1);
-                ink.color = new Color(1, 1, 1, 1 - Mathf.SmoothStep(0, 1, t));
+                var color = guarded ? new Color(.48f, .78f, 1) : Color.white;
+                color.a = 1 - Mathf.SmoothStep(0, 1, t);
+                ink.color = color;
             }
         }
 
@@ -1342,6 +1425,9 @@ namespace JYW.Game.EventPlay
                 Tune((key,value) => presentation.GetGlobal<float>(key));
             }
 
+            private float focusTime;
+            internal void Evade() => focusTime = .31f;
+
             internal void OnConfirmed(ObjectActor2D target,ObjectDamageResult hit)
             {
                 if (!run || run.IsBusy || !hero || !target || !target.transform.IsChildOf(run.CampaignRoot)
@@ -1353,6 +1439,12 @@ namespace JYW.Game.EventPlay
                 bool finisher = hit.IsDead || hit.Request.Impact == ObjectImpactKind.Finisher;
                 bool heavy = hit.Request.Impact == ObjectImpactKind.Heavy;
                 hitDirection = new Vector2(Mathf.Sign(horizontal), finisher ? .65f : heavy ? -.4f : .25f);
+                switch (hit.Request.Move)
+                {
+                    case ObjectCombatMove.Launcher: hitDirection = new Vector2(Mathf.Sign(horizontal)*.35f, 1f); break;
+                    case ObjectCombatMove.Plunge: hitDirection = new Vector2(Mathf.Sign(horizontal)*.24f, -1f); break;
+                    case ObjectCombatMove.Counter: focusTime = .23f; break;
+                }
                 float scale = target == hero ? 1.1f : finisher ? 1.35f : heavy ? 1.02f : .68f + .04f * Mathf.Min(6,hit.AppliedDamage);
                 amplitude = Mathf.Max(ImpactWeight,hitStrength*scale);
                 impactAge = 0;
@@ -1370,6 +1462,7 @@ namespace JYW.Game.EventPlay
                     if (baseSize <= 0) baseSize = view.orthographicSize;
                     smoothVelocity = Vector2.zero;
                     followHeight = hero.transform.position.y;
+                    focusTime = 0f;
                     lead = lean = zoom = amplitude = 0;
                     activeHit = false;
                     if (speedLines) speedLines.alpha = 0;
@@ -1402,7 +1495,8 @@ namespace JYW.Game.EventPlay
                 }
                 view.transform.rotation = Quaternion.Euler(0,0,lean);
                 float angle = Mathf.Abs(lean)*Mathf.Deg2Rad;
-                float halfY = baseSize + zoom;
+                focusTime = Mathf.Max(0f, focusTime - dt);
+                float halfY = baseSize + zoom - .22f * Mathf.SmoothStep(0f,1f,focusTime/.31f);
                 float lift = 1.48f;
                 // Keep the rotated viewport inside the short rooms on ultrawide displays.
                 if (stage.chapter >= 2)
@@ -1435,6 +1529,13 @@ namespace JYW.Game.EventPlay
                 float fall = Mathf.InverseLerp(4f, 11f, -hero.Body.linearVelocity.y);
                 float targetY = followHeight + lift - fall * Mathf.Min(.95f, halfY * .2f);
                 Vector2 target = new Vector2(BoundedX(pos.x+lead,marginX,viewWidth), Mathf.Max(marginY,targetY));
+                // Hold both combatants in frame through a dash or a side switch.
+                if (!busy && run.IsBossFight && run.bossActor.Body && !hooked)
+                {
+                    float bossOffset = run.bossActor.Body.position.x - pos.x;
+                    float midpoint = pos.x + Mathf.Clamp(bossOffset * .38f, -halfX * .40f, halfX * .40f);
+                    target.x = BoundedX(midpoint + lead * .22f,marginX,viewWidth);
+                }
                 center = snap ? target : Vector2.SmoothDamp(center,target,ref smoothVelocity,
                     hooked ? followTime * .6f : followTime,Mathf.Infinity,dt);
                 // Leave room for the landing and the quick bar on long drops down the mine shafts.

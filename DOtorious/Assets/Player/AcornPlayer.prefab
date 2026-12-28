@@ -1091,7 +1091,7 @@ MonoBehaviour:
         inputDelaySeconds: 0
         activeSeconds: 0.14
         recoverySeconds: 0.04
-        cooldownSeconds: 0.52
+        cooldownSeconds: 0.46
         range: 0.4
         hitboxHeight: 1.1
         knockback: 0
@@ -1134,11 +1134,11 @@ MonoBehaviour:
         volume: 0.3
         isLoop: 0
       combat:
-        inputBuffer: 0.095
-        dodgeProtection: 0.085
+        inputBuffer: 0.135
+        dodgeProtection: 0.13
         sprintHold: 0.18
         finisherBonus: 1
-        chaseDistance: 0.24
+        chaseDistance: 0.38
         acceleration: 70
         turnAcceleration: 110
       motion:
