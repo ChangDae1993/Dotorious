@@ -67,7 +67,7 @@ MonoBehaviour:
       fuse: 1.65
       radius: 1.95
       damage: 2
-    position: {x: 15.26, y: 1.5079004}
+    position: {x: 17.18, y: 3.86552}
   - enemy: {fileID: 0}
     prefab: {fileID: 3234401471050770128, guid: a392c984572e2e44ca9d5cfae764bf95, type: 3}
     special:
@@ -113,9 +113,9 @@ MonoBehaviour:
     grappleAvailable: 0
     objective: 
     afterClueObjective: 
-    passageHint: 
-    hintPosition: {x: 0, y: 0}
-    hintRadius: 0
+    passageHint: "왼쪽 발판에서 건너뛰거나 아래로 굴러가자"
+    hintPosition: {x: 7.8, y: 2.6}
+    hintRadius: 2.45
     seedKeeperFollows: 0
     keeperJoinsAfterClue: 0
     leverDoorClosed: 0

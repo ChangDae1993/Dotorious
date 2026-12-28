@@ -125,6 +125,18 @@ Shader "Sprites/First Journey Terrain"
                 float soilFace = max(landingFloor,boundaryFloor)
                     * input.campaignInstance * _NaturalEdges;
                 original.rgb = lerp(original.rgb,rock * .78,soilFace);
+                // In the prologue the east cedar stands on the village path. Continue
+                // the nearby painted snow under its roots instead of exposing the two
+                // vertical tile edges baked into the west map. Keep the original alpha.
+                float villageBank = smoothstep(79.5,79.95,input.world.x)
+                    * (1-smoothstep(82.4,83.1,input.world.x))
+                    * (1-step(1.13,input.world.y))
+                    * (1-input.campaignInstance) * _NaturalEdges;
+                if (villageBank > .001)
+                {
+                    float2 snowUV = input.texcoord - float2(3.5 * 48 / 8192,0);
+                    original.rgb = lerp(original.rgb,SampleSpriteTexture(snowUV).rgb,villageBank);
+                }
                 // The landing chamber corner is an authored solid at x19.458/y5.833.
                 // Weather its visual face inward only; the top walkway and all colliders
                 // keep their exact layout. Long and short rock curves avoid a cut rectangle.

@@ -44,6 +44,8 @@ namespace JYW.Game.EventPlay
         private Scene campaignScene;
         private Text title, condition, action, health;
         private RectTransform healthBar;
+        private JourneyHud journeyHud;
+        private readonly List<CampaignEncounter> upcoming = new List<CampaignEncounter>();
         private GameObject endingPanel;
         private Button returnButton;
         public event Action<ObjectActor2D> EnemyDefeated;
@@ -78,7 +80,8 @@ namespace JYW.Game.EventPlay
         private SpriteRenderer travelingKeeper;
         private readonly List<Vector2> keeperFootsteps = new List<Vector2>();
         private readonly List<KeyValuePair<int, GameObject>> boardRewards = new List<KeyValuePair<int, GameObject>>();
-        private SpriteRenderer background;
+        private SpriteRenderer background, outgoingBackground;
+        private CampaignLighting campaignLight, villageLight;
         private readonly List<ObjectActor2D> enemies = new List<ObjectActor2D>();
         private AllinOneManager presentation => this;
         private bool investigated, encounterOver, didFinish;
@@ -133,6 +136,7 @@ namespace JYW.Game.EventPlay
             if(!rules)return;
             CampaignRules=rules;
             campaignScene=scene;
+            campaignLight = new CampaignLighting();
             var roots=scene.GetRootGameObjects();
             Transform Named(string label) => roots.First(go=>go.name==label).transform;
             CampaignRoot=Named(rules.rootName);
@@ -143,6 +147,7 @@ namespace JYW.Game.EventPlay
             healthBar=(RectTransform)hud.Find("Status/Health track/Fill");
             condition=hud.Find("Encounter/Condition").GetComponent<Text>();
             action=hud.Find("Action").GetComponent<Text>();
+            journeyHud = new JourneyHud(health, healthBar, condition, action);
             endingPanel=hud.Find("Return").gameObject;returnButton=endingPanel.GetComponent<Button>();
             cameraFeel=new CampaignCameraFeel(this,CampaignRoot.Find(rules.cameraRigName),rules.cameraSetup);
             Satchel=new CampaignSatchel(this,rules,new CampaignSatchelView(hud.Find(rules.satchelName),rules.inventoryIcons));
@@ -187,6 +192,10 @@ namespace JYW.Game.EventPlay
         private void EndCampaign()
         {
             if(campaignScene==default)return;
+            if (inventoryOpen) RestoreMenuClock();
+            journeyHud = null;
+            campaignLight?.Dispose();
+            campaignLight = null;
             foreach(var handle in campaignRoutines)if(handle!=null)StopCoroutine(handle);
             campaignRoutines.Clear();
             ClearCombat();
@@ -198,12 +207,16 @@ namespace JYW.Game.EventPlay
         private Sprite trestleWood;
         private void ClearCombat()
         {
+            upcoming.Clear();
             if (trestleWood) Destroy(trestleWood);
             trestleWood = null;
             EndBoardTravel(false);
+            FocusHook(null);
             boardLinks.Clear();
             foreach(var pair in impacts) if(pair.Key)pair.Key.Damaged-=pair.Value;
             impacts.Clear();nextImpact.Clear();
+            impactFlashes.Clear();
+            ReleaseHitStop();
             foreach(var enemy in enemies)if(enemy)enemy.Died-=OnEnemyDied;
             if(Player) Player.Died-=OnPlayerDied;
             Fighter?.Dispose();
@@ -225,24 +238,39 @@ namespace JYW.Game.EventPlay
             sectionItems = null;
             terrainRoot = Instantiate(ActiveStage.terrain, room.transform);
             terrainRoot.transform.position = new Vector3(ActiveStage.width / 2, ActiveStage.terrainHeight / 2, 0);
-            if (ActiveStage.number is "2-1" or "2-2" or "2-3" or "2-4" or "2-6" or "2-7" or "2-8" or "3-1" or "3-2" or "3-3" or "3-5" or "4-1" or "4-3" or "4-5" or "5-2") PlaceForestTrestles();
+            PlaceForestTrestles();
             openingBridge = ActiveStage.role == StageRole.Retreat && ActiveStage.bridgeCollapse &&
                 !string.IsNullOrEmpty(CampaignRules.tutorialBridgeName)
                 ? terrainRoot.transform.Find(CampaignRules.tutorialBridgeName)?.GetComponent<Collider2D>() : null;
             PlaceMobilityMarkers();
             background = WorldSprite("풍경", ActiveStage.backdrop, Vector2.zero, OnJourneyBoard ? -30 : -40);
+            // Let the player, attack cues and interactive props carry the warmest values.
+            background.color = ActiveStage.chapter switch
+            {
+                2 => new Color(.86f, .92f, .94f),
+                3 => new Color(.93f, .88f, .92f),
+                4 => new Color(.87f, .89f, .95f),
+                _ => new Color(.94f, .96f, 1f)
+            };
             CreateSectionItems();
             foreach (var prop in ActiveStage.decor)
             {
+                if (!prop.sprite) continue;
                 var item = WorldSprite(prop.sprite.name, prop.sprite, prop.position, -1);
                 item.transform.localScale = Vector3.one * prop.scale;
-                item.color = new Color(.82f, .85f, .79f);
+                // Decorative scouts share silhouettes with opponents. Push them
+                // into the scenery without muting the interactive clues.
+                item.color = prop.sprite.name is "MossScout" or "SporeScout"
+                    ? new Color(.68f, .76f, .75f) : new Color(.82f, .85f, .79f);
+                campaignLight.GroundProp(item);
             }
-            if (!OnJourneyBoard && !ActiveStage.IsSummit && !ActiveStage.bridgeCollapse) WorldSprite("다음 지역", ActiveStage.gateSprite, ActiveStage.exit, 3);
+            if (!OnJourneyBoard && !ActiveStage.IsSummit && !ActiveStage.bridgeCollapse && ActiveStage.gateSprite)
+                campaignLight.GroundProp(WorldSprite("다음 지역", ActiveStage.gateSprite, ActiveStage.exit, 3));
             clueObject = null;
             CreateClue();
             Player = SpawnCharacterPrefab(CampaignRules.playerPrefab, ActiveStage.start, room.transform);
             Player.gameObject.name = "Player";
+            campaignLight.Track(Player);
             if (!(Player is PlayerActor2D player))
                 throw new InvalidOperationException("Campaign player prefab requires PlayerActor2D.");
             player.ActionAllowed = () => Player == player && !BlocksCombatInput;
@@ -263,6 +291,36 @@ namespace JYW.Game.EventPlay
             PopulateEncounters();
             ConfigureBoard();
             Physics2D.SyncTransforms();
+            // Arrival dialogue pauses simulation before gravity has closed the spawn
+            // clearance. Only settle new actors, never a jump into an adjacent section.
+            if (ActiveStage.arrival && !encounterOver && ActiveStage.role != StageRole.Retreat)
+            {
+                var filter = new ContactFilter2D { useTriggers = false };
+                filter.SetLayerMask(LayerMask.GetMask("Ground"));
+                var hits = new RaycastHit2D[8];
+                SettleForArrival(player);
+                foreach (var enemy in enemies) SettleForArrival(enemy);
+                Physics2D.SyncTransforms();
+
+                void SettleForArrival(ObjectActor2D actor)
+                {
+                    if (!actor || !actor.Body || !actor.BodyCollider || !actor.Body.simulated) return;
+                    // Sweep the actual capsule so that slopes and the lips of platforms
+                    // stop the actor at contact, even when its centre is over a gap.
+                    int count = actor.BodyCollider.Cast(Vector2.down, filter, hits, .4f);
+                    for (int i = 0; i < count; i++)
+                    {
+                        if (hits[i].normal.y < .65f) continue;
+                        float drop = Mathf.Max(0, hits[i].distance - .005f);
+                        // Interpolation cannot catch up if the very next action turns
+                        // simulation off. Commit the same entry pose to both systems.
+                        actor.transform.position += Vector3.down * drop;
+                        actor.Body.position = actor.transform.position;
+                        actor.SetLocomotionAnimation(0, true);
+                        return;
+                    }
+                }
+            }
             title.text = ActiveStage.number + "    " + ActiveStage.place;
             action.text = "";
             RefreshRoomHud(LivingEnemies());
@@ -271,11 +329,33 @@ namespace JYW.Game.EventPlay
         }
         private void PopulateEncounters()
         {
+            upcoming.Clear();
             foreach (var spawn in ActiveStage.encounters)
             {
                 if (encounterOver && ActiveStage.boss) continue;
+                // The long galleries contain several screens of independent patrols.
+                // Keep distant enemies at their authored starts until the camera approaches.
+                if (OnJourneyBoard && !ActiveStage.boss && ActiveStage.routeSection.allowExitWithEnemies)
+                {
+                    upcoming.Add(spawn);
+                    continue;
+                }
                 var enemy = SpawnReinforcement(spawn.prefab, spawn.position);
                 if (ActiveStage.boss) bossActor = enemy;
+            }
+            ApproachPatrols();
+        }
+        private void ApproachPatrols()
+        {
+            if (upcoming.Count == 0 || !Player || Player.IsDead) return;
+            float reach = Mathf.Max(14f, worldCamera.orthographicSize * worldCamera.aspect + 7f);
+            float x = Player.transform.position.x;
+            for (int i = upcoming.Count - 1; i >= 0; --i)
+            {
+                var point = upcoming[i];
+                if (Mathf.Abs(point.position.x - x) > reach) continue;
+                SpawnReinforcement(point.prefab, point.position);
+                upcoming.RemoveAt(i);
             }
         }
         private void CreateSectionItems()
@@ -295,6 +375,7 @@ namespace JYW.Game.EventPlay
             float clearance = ActiveStage.clue.y - renderer.sprite.bounds.min.y * scale;
             if (!ActiveStage.IsSummit && !OnJourneyBoard) clearance -= .63f;
             renderer.transform.position = new Vector2(ActiveStage.clue.x, clearance);
+            campaignLight.GroundProp(renderer, true);
         }
         private void EnterAdjacentSection()
         {
@@ -329,22 +410,22 @@ namespace JYW.Game.EventPlay
         }
         private IEnumerator BlendSectionBackdrop(Sprite next)
         {
-            // Adjacent sections share a camera. Keep the outgoing art aligned while it fades.
-            var previous = Instantiate(background, background.transform, false);
-            previous.transform.localPosition = Vector3.zero;
-            previous.transform.localRotation = Quaternion.identity;
+            // The two paintings have different aspect ratios. Frame each independently
+            // so a zoom or a window resize during the dissolve doesn't rescale the old one.
+            if (outgoingBackground) Destroy(outgoingBackground.gameObject);
+            var previous = outgoingBackground = Instantiate(background, background.transform.parent, false);
             previous.sortingOrder = background.sortingOrder + 1;
-            var size = previous.sprite.bounds.size;
-            var nextSize = next.bounds.size;
-            previous.transform.localScale = Vector3.one * Mathf.Max(nextSize.x / size.x, nextSize.y / size.y);
+            var tint = previous.color;
             background.sprite = next;
             const float duration = .36f;
             for (float t = 0; previous && t < duration; t += Time.deltaTime)
             {
-                previous.color = new Color(1, 1, 1, 1 - Mathf.SmoothStep(0, 1, t / duration));
+                tint.a = 1 - Mathf.SmoothStep(0, 1, t / duration);
+                previous.color = tint;
                 yield return null;
             }
             if (previous) Destroy(previous.gameObject);
+            if (outgoingBackground == previous) outgoingBackground = null;
         }
 
         private void ConfigureBoard()
@@ -463,8 +544,8 @@ namespace JYW.Game.EventPlay
                 !Physics2D.Raycast(origin, side.normalized, Mathf.Abs(offset) + .35f, mask).collider;
         }
 
-        // The exported forest terrain flattens the log decks into the ground sprite.
-        // Derive the timber and its anchors from the same ledges, behind all walkable surfaces.
+        // Exported rooms store the decks and soil strips in one sprite. Use their
+        // actual outlines so that posts stop at the bank, even under an overhang.
         private void PlaceForestTrestles()
         {
             if (!terrainRoot.TryGetComponent<SpriteRenderer>(out var map)) return;
@@ -472,41 +553,61 @@ namespace JYW.Game.EventPlay
             var shape = terrainRoot.GetComponent<PolygonCollider2D>();
             if (!shape || !terrain || terrain.packed) return;
             var corners = new List<Vector2>(4);
+            var ground = new List<Rect>();
+            var decks = new List<Rect>();
             for (int i = 0; i < shape.pathCount; i++)
             {
                 if (shape.GetPath(i, corners) != 4) continue;
                 Vector2 min = Vector2.Min(corners[0], corners[2]);
                 Vector2 max = Vector2.Max(corners[0], corners[2]);
-                // Only the separate log decks are 1/3 unit thick. Skip the ground and slope strips.
-                if (max.x - min.x < 3f || Mathf.Abs(max.y - min.y - 1f / 3f) > .01f) continue;
+                var strip = new Rect(min, max - min);
+                if (strip.width >= 3f && Mathf.Abs(strip.height - 1f / 3f) < .01f) decks.Add(strip);
+                else ground.Add(strip);
+            }
+            foreach (var deck in decks)
+            {
                 if (!trestleWood)
                 {
-                    Vector2 uv = (min + new Vector2(.1f, .025f)) * terrain.pixelsPerUnit + terrain.pivot;
+                    Vector2 uv = (deck.min + new Vector2(.1f, .025f)) * terrain.pixelsPerUnit + terrain.pivot;
                     Rect cut = new Rect(uv, new Vector2(3f, .28f) * terrain.pixelsPerUnit);
                     trestleWood = Sprite.Create(terrain.texture, cut, new Vector2(0, .5f), terrain.pixelsPerUnit,
                         0, SpriteMeshType.FullRect);
                 }
-                Vector2 left = terrainRoot.transform.TransformPoint(min);
-                Vector2 right = left + Vector2.right * (max.x - min.x);
-                float leftInset = ActiveStage.number == "4-3" && left.x > 15f ? 2.15f : .54f;
-                Prop(left + Vector2.right * leftInset, 1);
-                // The high deck of 2-7 overhangs the pit. Keep the post on the bank.
-                float inset = ActiveStage.number == "2-7" && min.y > 0 ? 1.8f : .54f;
-                Prop(right + Vector2.left * inset, -1);
+                Prop(deck, 1);
+                Prop(deck, -1);
             }
 
-            void Prop(Vector2 point, float side)
+            void Prop(Rect deck, int inward)
             {
-                Beam(point + Vector2.up * .08f, -90f - side * 3f, 1.18f, 1.12f, -2);
-                Beam(point + new Vector2(.92f * side, .08f), -90f - side * 44f, .48f, .72f, -3);
+                float edge = inward > 0 ? deck.xMin : deck.xMax;
+                // Find a full post-width of support. The first solid strip below
+                // the foot hides the cut end of the timber, including on slopes.
+                for (float inset = .54f; inset < deck.width * .5f; inset += .1f)
+                {
+                    float x = edge + inward * inset;
+                    float floor = float.NegativeInfinity;
+                    foreach (var bank in ground)
+                        if (x - .20f >= bank.xMin && x + .20f <= bank.xMax && bank.yMax < deck.yMin)
+                            floor = Mathf.Max(floor, bank.yMax);
+                    if (float.IsNegativeInfinity(floor)) continue;
+                    var top = new Vector2(x, deck.yMin + .08f);
+                    var foot = new Vector2(x, floor - .08f);
+                    float reach = Mathf.Min(.92f, (top.y - foot.y) * .55f, deck.width * .5f - inset + .25f);
+                    Beam(top, foot, .30f, -2);
+                    Beam(top + Vector2.right * (inward * reach), top + Vector2.down * reach, .19f, -3);
+                    return;
+                }
             }
 
-            void Beam(Vector2 at, float angle, float length, float width, int order)
+            void Beam(Vector2 start, Vector2 end, float width, int order)
             {
+                Vector2 at = map.transform.TransformPoint(start);
+                Vector2 axis = (Vector2)map.transform.TransformPoint(end) - at;
                 var beam = WorldSprite("통나무 받침", trestleWood, at, order);
-                beam.transform.rotation = Quaternion.Euler(0, 0, angle);
-                beam.transform.localScale = new Vector3(length, width, 1);
-                beam.color = new Color(.72f, .78f, .71f);
+                beam.transform.rotation = Quaternion.Euler(0, 0, Mathf.Atan2(axis.y, axis.x) * Mathf.Rad2Deg);
+                beam.transform.localScale = new Vector3(axis.magnitude / trestleWood.bounds.size.x,
+                    width / trestleWood.bounds.size.y, 1);
+                beam.color = order == -2 ? new Color(.66f, .71f, .68f) : new Color(.52f, .57f, .55f);
             }
         }
 
@@ -579,37 +680,56 @@ namespace JYW.Game.EventPlay
         {
             if (open && (IsBusy || didFinish)) return;
             if (open == inventoryOpen) return;
-            inventoryOpen = open;
+            if (open)
+            {
+                // Keep cooldowns, projectile lifetimes and status timers in step with the paused actors.
+                ReleaseHitStop();
+                menuTimeScale = Time.timeScale;
+                Time.timeScale = 0;
+                inventoryOpen = true;
+                if (action) action.enabled = false;
+            }
+            else RestoreMenuClock();
             IsBusy = open;
             StopActors(open);
         }
         private bool inventoryOpen;
+        private float menuTimeScale;
+
+        private void RestoreMenuClock()
+        {
+            if (Time.timeScale == 0) Time.timeScale = menuTimeScale;
+            if (action) action.enabled = true;
+            inventoryOpen = false;
+        }
 
         private int LivingEnemies()
         {
-            int total = 0;
+            int total = upcoming.Count;
             foreach (var enemy in enemies) if (enemy && !enemy.IsDead) total++;
             return total;
         }
         private void RefreshHealthHud(ObjectActor2D actor)
         {
-            health.text = "HP   " + actor.CurrentHealth + " / " + actor.MaxHealth;
-            healthBar.localScale = new Vector3(actor.CurrentHealthRatio, 1, 1);
+            journeyHud?.Health(actor);
         }
 
         private void RefreshRoomHud(int active)
         {
             RefreshHealthHud(Player);
-            condition.text = ActiveStage.boss && active > 0 ? BossStatus() :
-                active > 0 ? "남은 적   " + active : !investigated && clueObject && !ActiveStage.optionalClue ? ActiveStage.clueName : "길이 열렸다";
+            string text = null;
             if (OnJourneyBoard && (!ActiveStage.boss || encounterOver))
             {
                 var section = ActiveStage.routeSection;
                 string objective = investigated && !string.IsNullOrEmpty(section.afterClueObjective)
                     ? section.afterClueObjective : section.objective;
-                if (!string.IsNullOrEmpty(objective)) condition.text = objective;
+                if (!string.IsNullOrEmpty(objective)) text = objective;
             }
-            if (Time.time < ailmentUntil) condition.text += "    ·    " + ailment;
+            if (text == null)
+                text = ActiveStage.boss && active > 0 ? BossStatus() :
+                    active > 0 ? "남은 적   " + active : !investigated && clueObject && !ActiveStage.optionalClue ? ActiveStage.clueName : "길이 열렸다";
+            if (Time.time < ailmentUntil) text += "    ·    " + ailment;
+            condition.text = text;
         }
 
         private void CampaignGameplayInput()
@@ -626,10 +746,19 @@ namespace JYW.Game.EventPlay
                 controllerReleasePending = false;
                 Player.GetComponent<PlayerActor2D>().ControlsEnabled = ailment != "마비";
             }
+            if (!IsBusy) ApproachPatrols();
             var active = LivingEnemies();
             RefreshRoomHud(active);
             if (IsBusy || Player.IsDead) return;
-            if (BoardTraveling) return;
+            if (BoardTraveling)
+            {
+                if (((PlayerActor2D)Player).Mobility.TryReleaseInput())
+                {
+                    FocusHook(null);
+                    action.text = "";
+                }
+                return;
+            }
             Vector2 pos = Player.transform.position;
             var route = ActiveStage.routeSection;
             bool nearClue = clueObject && !investigated && Vector2.Distance(pos, ActiveStage.clue) < (OnJourneyBoard ? route.clueRadius : 2.6f);
@@ -637,6 +766,8 @@ namespace JYW.Game.EventPlay
             {
                 bool aboveClue = pos.y >= ActiveStage.clue.y && Mathf.Abs(pos.x - ActiveStage.clue.x) < 2.6f;
                 nearClue = nearClue || aboveClue || awaitingClueLanding;
+                // Walking back away from the clue during a jump cancels that pending landing.
+                nearClue &= Mathf.Abs(pos.x - ActiveStage.clue.x) < 4f && pos.y > ActiveStage.clue.y - 2f;
                 awaitingClueLanding = nearClue && (!jumper.IsGrounded || Mathf.Abs(jumper.Body.linearVelocity.y) > .1f);
                 nearClue = nearClue && !awaitingClueLanding;
             }
@@ -703,6 +834,8 @@ namespace JYW.Game.EventPlay
 
         private string BossStatus()
         {
+            if (IsBossFight)
+                return bossActor.Data.displayName + "    " + bossActor.CurrentHealth + " / " + bossActor.MaxHealth;
             foreach (var enemy in enemies)
                 if (enemy && !enemy.IsDead) return enemy.Data.displayName + "    " + enemy.CurrentHealth + " / " + enemy.MaxHealth;
             return "";
@@ -749,10 +882,13 @@ namespace JYW.Game.EventPlay
             if (!(enemy is EnemyActor2D opponent))
                 throw new InvalidOperationException("Campaign enemy prefab requires EnemyActor2D.");
             opponent.GameSignal = EmitGameSignal;
+            float inset = Mathf.Max(.4f, opponent.BodyCollider.bounds.extents.x + Physics2D.defaultContactOffset);
+            opponent.TravelBounds = new Vector2(inset, ActiveStage.width - inset);
             opponent.DeathBelow = -3f;
             opponent.ConfigureSpecial(() => Player, () => !IsBusy && opponent.BrainEnabled,
                 () => new Vector2(1, ActiveStage.width-1), SpawnReinforcement, EmitGameSignal);
             BindImpact(enemy);
+            campaignLight.Track(enemy);
             enemy.Died += OnEnemyDied;
             enemy.SetFacing(-1);
             enemies.Add(enemy);
@@ -760,6 +896,9 @@ namespace JYW.Game.EventPlay
         }
         private void OnEnemyDied(ObjectActor2D actor)
         {
+            if (impacts.TryGetValue(actor, out var callback)) actor.Damaged -= callback;
+            impacts.Remove(actor);
+            nextImpact.Remove(actor);
             if (actor == bossActor && ActiveStage.role == StageRole.Retreat)
             {
                 var fleeing = WorldSprite("FleeingMachine", actor.SpriteRenderer.sprite, actor.SpriteRenderer.transform.position, 7);
@@ -897,6 +1036,7 @@ namespace JYW.Game.EventPlay
         {
             if (!CampaignRoot)return;
             if(hitStopped && (Time.unscaledTime>=hitRelease || IsBusy))ReleaseHitStop();
+            foreach (var flash in impactFlashes) flash.Tick();
             CampaignGameplayInput();
             bool wasOpen = inventoryOpen;
             Satchel?.Tick();
@@ -907,7 +1047,9 @@ namespace JYW.Game.EventPlay
         partial void CampaignLateUpdate()
         {
             if(!CampaignRoot || !Player)return;
+            journeyHud?.Tick(Player as PlayerActor2D, bossActor, IsBusy);
             TickTravelingKeeper();
+            campaignLight?.Tick();
             UpdateCamera(false);
         }
         private void UpdateCamera(bool snap)
@@ -922,21 +1064,34 @@ namespace JYW.Game.EventPlay
             }
             // The low central path in 3-5 sits behind the item strip on very wide screens.
             Satchel?.view.PlaceQuickBar((ActiveStage.number is "3-2" or "3-5" or "4-5") && worldCamera.aspect >= 3f);
-            if (!background || !background.sprite) return;
+            FrameLandscape(background);
+            if (outgoingBackground) FrameLandscape(outgoingBackground);
+        }
+
+        private void FrameLandscape(SpriteRenderer layer)
+        {
+            if (!layer || !layer.sprite) return;
             float half = worldCamera.orthographicSize;
             float horizontal = half * worldCamera.aspect;
-            float progress = Mathf.Clamp(worldCamera.transform.position.x / ActiveStage.width * 2 - 1, -1, 1);
-            var parallax = worldCamera.transform.right * (-progress * horizontal * .04f);
-            background.transform.SetPositionAndRotation(worldCamera.transform.position + new Vector3(0,0,15) + parallax, worldCamera.transform.rotation);
-            var size = background.sprite.bounds.size;
-            float scale = Mathf.Max(2 * horizontal / size.x, 2 * half / size.y);
-            background.transform.localScale = Vector3.one * scale * 1.06f;
+            var view = worldCamera.transform;
+            var bounds = layer.sprite.bounds;
+            float scale = Mathf.Max(2 * horizontal / bounds.size.x, 2 * half / bounds.size.y) * 1.11f;
+            // Keep the full parallax excursion inside the image, even at 32:9.
+            float x = Mathf.Clamp(2 * view.position.x / ActiveStage.width - 1, -1, 1);
+            float y = Mathf.Clamp(2 * view.position.y / ActiveStage.terrainHeight - 1, -1, 1);
+            var offset = new Vector3(-x * horizontal * .095f, -y * half * .075f, 0);
+            layer.transform.SetPositionAndRotation(view.position + Vector3.forward * 15 +
+                view.rotation * (offset - bounds.center * scale), view.rotation);
+            layer.transform.localScale = Vector3.one * scale;
         }
         public void ReturnToTitle() { Time.timeScale = 1; SceneManager.LoadScene(CampaignRules.endingScene); }
         #endregion
 
         #region Combat and movement
-        private readonly Dictionary<CampaignMobilityPoint, LineRenderer> boardLinks = new Dictionary<CampaignMobilityPoint, LineRenderer>();
+        private readonly List<PlayerActor2D.MobilityTarget> boardLinks = new List<PlayerActor2D.MobilityTarget>();
+        private LineRenderer focusedTether, focusedRing;
+        private Color ringStart, ringEnd;
+        private float ringWidth;
         private bool BoardTraveling => Player is PlayerActor2D actor && actor.Mobility.IsTraveling;
         private void EndBoardTravel(bool reached) => (Player as PlayerActor2D)?.Mobility.EndBoardTravel(reached);
 
@@ -948,17 +1103,9 @@ namespace JYW.Game.EventPlay
                 if (point == null) continue;
                 var prefab = point.kind == CampaignMobilityKind.Burrow ? CampaignRules.burrowMarker : CampaignRules.grappleMarker;
                 if (!prefab) continue;
-                var marker = Instantiate(prefab, point.position, Quaternion.identity, room.transform);
-                boardLinks[point] = marker.transform.Find("Tether")?.GetComponent<LineRenderer>();
-            }
-        }
-
-        private IEnumerable<PlayerActor2D.MobilityTarget> BoardMobilityTargets()
-        {
-            foreach (var item in boardLinks)
-            {
-                var point = item.Key;
-                yield return new PlayerActor2D.MobilityTarget
+                var marker = Instantiate(prefab, point.position + point.markerOffset, Quaternion.identity, room.transform);
+                // Cache the authored points once per board, including across adjacent sections.
+                boardLinks.Add(new PlayerActor2D.MobilityTarget
                 {
                     point = new PlayerActor2D.MobilityPoint
                     {
@@ -966,21 +1113,59 @@ namespace JYW.Game.EventPlay
                         position = point.position, destination = point.destination, approach = point.approach,
                         tuckWidth = point.tuckWidth, releaseInAir = point.releaseInAir, chainOnHold = point.chainOnHold
                     },
-                    tether = item.Value
-                };
+                    tether = marker.transform.Find("Tether")?.GetComponent<LineRenderer>()
+                });
             }
         }
+
+        private void FocusHook(LineRenderer tether)
+        {
+            if (focusedTether != tether)
+            {
+                if (focusedRing)
+                {
+                    focusedRing.startColor = ringStart;
+                    focusedRing.endColor = ringEnd;
+                    focusedRing.widthMultiplier = ringWidth;
+                }
+                focusedTether = tether;
+                focusedRing = tether ? tether.transform.parent.Find("Ring")?.GetComponent<LineRenderer>() : null;
+                if (!focusedRing) return;
+                ringStart = focusedRing.startColor;
+                ringEnd = focusedRing.endColor;
+                ringWidth = focusedRing.widthMultiplier;
+            }
+            if (!focusedRing || !tether) return;
+            // The cream edge follows the selected bud even when two anchors are in reach.
+            float pulse = .5f + .5f * Mathf.Sin(Time.time * 6);
+            focusedRing.startColor = focusedRing.endColor =
+                Color.Lerp(new Color(1f, .79f, .50f), new Color(1f, .96f, .77f), tether.enabled ? 1f : pulse);
+            focusedRing.widthMultiplier = ringWidth * (tether.enabled ? 1.85f : 1.3f + .25f * pulse);
+        }
+
         private bool TryBoardMobilityInput()
         {
             var controller = (PlayerActor2D)Player;
-            var result = controller.TryMobilityInput(BoardMobilityTargets(), CanUseBoardBurst, CanUseBoardHook, out var selected);
+            var result = controller.TryMobilityInput(boardLinks, CanUseBoardBurst, CanUseBoardHook, out var selected);
+            bool hook = selected?.point.kind == PlayerActor2D.MobilityKind.Grapple;
+            FocusHook(hook ? selected.tether : null);
+            if (controller.Mobility.HookObstructed && string.IsNullOrEmpty(action.text))
+                action.text = "덩굴까지 길이 막혔다  ·  옆으로 이동해 다시 시도";
             if (result == PlayerActor2D.MobilityInputResult.None) return false;
+            var settings = controller.Data.player;
+            if (result == PlayerActor2D.MobilityInputResult.Started && hook)
+            {
+                action.text = settings.boardAbilityKey + "   놓기";
+                if (settings.jumpKey != Key.None && settings.jumpKey != settings.boardAbilityKey)
+                    action.text += "     " + settings.jumpKey + "   뛰어내리기";
+                return true;
+            }
             if (string.IsNullOrEmpty(action.text))
             {
                 string hint = selected.point.kind == PlayerActor2D.MobilityKind.Burrow ? "   땅굴 돌진" :
                     selected.point.chainOnHold ? " 길게   연속 후킹" :
-                    controller.Mobility.CanChainUp ? "   위쪽 덩굴 잡기" : "   덩굴 후킹";
-                action.text = controller.Data.player.boardAbilityKey + hint;
+                    controller.Mobility.CanChainUp ? "   위쪽 덩굴 잡기" : "   덩굴 후킹  ·  다시 눌러 놓기";
+                action.text = settings.boardAbilityKey + hint;
             }
             if (result == PlayerActor2D.MobilityInputResult.Available) return false;
             if (result == PlayerActor2D.MobilityInputResult.Blocked)
@@ -1004,18 +1189,19 @@ namespace JYW.Game.EventPlay
             var request=hit.Request;
             if(IsBusy || hit.AppliedDamage<=0 || !request.Source || (request.Cause!=ObjectDamageCause.Attack && request.Cause!=ObjectDamageCause.Contact))return;
             var attacker=request.Source.GetComponentInParent<ObjectActor2D>();
-            if(!attacker || attacker!=Player && target!=Player)return;
-            var ctrl=attacker.GetComponent<PlayerActor2D>();
-            string kind;
-            if(target==Player)kind="Hurt";
-            else if(hit.IsDead || ctrl && ctrl.IsAttacking && ctrl.CurrentAttackIndex==0 && ctrl.CurrentComboStep==2)kind="Finisher";
-            else if(ctrl && ctrl.IsAttacking && (ctrl.CurrentAttackIndex==1 || ctrl.CurrentAttackIndex==2))kind="Heavy";
-            else kind="Light";
+            // A projectile can land after the shooter has died or started a different move.
+            if(attacker!=Player && target!=Player)return;
+            string kind = target == Player ? "Hurt" :
+                hit.IsDead || request.Impact == ObjectImpactKind.Finisher ? "Finisher" :
+                request.Impact == ObjectImpactKind.Heavy ? "Heavy" : "Light";
             float now=Time.unscaledTime;
             if(kind!="Finisher" && nextImpact.TryGetValue(target,out var until) && now<until)return;
             const string prefix="Campaign.Impact.";
             nextImpact[target]=now+Mathf.Max(0,GetGlobal<float>(prefix+"Interval"));
-            if (!hit.IsDead) EmitGameSignal("Impact."+kind,target.gameObject);
+            string cue = "Impact." + kind;
+            if (!hit.IsDead) EmitGameSignal(cue,target.gameObject);
+            // The death cue already emits debris and audio. Add only the contact frame.
+            ShowImpactFlash(cue, target, hit);
             cameraFeel?.OnConfirmed(target,hit);
             float duration=GetGlobal<float>(prefix+kind+"Stop");
             if(duration<=0 || !hitStopped && !Mathf.Approximately(Time.timeScale,1))return;
@@ -1028,6 +1214,73 @@ namespace JYW.Game.EventPlay
             if(!hitStopped)return;
             if(Mathf.Approximately(Time.timeScale,.065f))Time.timeScale=1;
             hitStopped=false;hitRelease=0;
+        }
+
+        // A bright contact frame precedes the moving fragments, even while the particle
+        // simulation is slowed by hit-stop. Reuse the same authored sprite and renderer.
+        private readonly List<ImpactFlash> impactFlashes = new List<ImpactFlash>();
+        private void ShowImpactFlash(string cue, ObjectActor2D target, ObjectDamageResult hit)
+        {
+            if (!room || !GameplayBindings || GameplayBindings.Reactions == null) return;
+            foreach (var binding in GameplayBindings.Reactions)
+            {
+                if (binding == null || binding.Signal != cue || !binding.Cue) continue;
+                var steps = binding.Cue.ConditionSteps;
+                var particles = steps != null && steps.Length > 0 ? steps[0]?.Components?.ParticleEvent?.Prefab : null;
+                if (!particles) return;
+                var sheet = particles.textureSheetAnimation;
+                var art = sheet.enabled && sheet.spriteCount > 0 ? sheet.GetSprite(0) : null;
+                if (!art) return;
+                var flash = impactFlashes.Find(item => !item.Active);
+                if (flash == null)
+                {
+                    flash = new ImpactFlash(room.transform);
+                    impactFlashes.Add(flash);
+                }
+                flash.Start(art, target, hit);
+                return;
+            }
+        }
+
+        private sealed class ImpactFlash
+        {
+            private readonly SpriteRenderer ink;
+            private Vector2 at, drift;
+            private float started, duration, angle;
+            public bool Active => ink.enabled;
+            public ImpactFlash(Transform parent)
+            {
+                var go = new GameObject("Impact");
+                go.transform.SetParent(parent, false);
+                ink = go.AddComponent<SpriteRenderer>();
+                ink.sortingOrder = 59;
+            }
+            public void Start(Sprite art, ObjectActor2D target, ObjectDamageResult hit)
+            {
+                float dx = target.transform.position.x - hit.Request.SourcePosition.x;
+                float direction = Mathf.Abs(dx) > .001f ? Mathf.Sign(dx) : target.IsFacingRight ? -1f : 1f;
+                bool finish = hit.IsDead || hit.Request.Impact == ObjectImpactKind.Finisher;
+                bool heavy = hit.Request.Impact == ObjectImpactKind.Heavy;
+                duration = finish ? .21f : heavy ? .16f : .115f;
+                angle = direction * (finish ? 16f : heavy ? -24f : 6f);
+                at = hit.ContactPoint;
+                drift = new Vector2(direction * .18f, finish ? .24f : .06f);
+                started = Time.unscaledTime;
+                ink.sprite = art;
+                ink.flipX = direction < 0;
+                ink.enabled = true;
+                Tick();
+            }
+            public void Tick()
+            {
+                if (!Active) return;
+                float t = (Time.unscaledTime - started) / duration;
+                if (t >= 1f) { ink.enabled = false; return; }
+                float scale = t < .2f ? Mathf.Lerp(.8f, 1.15f, t * 5f) : 1.15f + .18f * (t - .2f);
+                ink.transform.SetPositionAndRotation(at + drift * t, Quaternion.Euler(0, 0, angle * (1 - t)));
+                ink.transform.localScale = new Vector3(scale, scale * (1 - t * t), 1);
+                ink.color = new Color(1, 1, 1, 1 - Mathf.SmoothStep(0, 1, t));
+            }
         }
 
         // All five clips target the artwork's SpriteRenderer. Physics, facing and action timing
@@ -1050,6 +1303,7 @@ namespace JYW.Game.EventPlay
             private PlayerActor2D controller;
             private PlayerActor2D.CombatMotor fighter;
             private Vector2 center, smoothVelocity;
+            private float followHeight;
             private float baseSize, lead, lean, zoom, impactAge, amplitude, lastAspect;
             private float openingCameraRight;
             private Vector2 hitDirection;
@@ -1096,8 +1350,10 @@ namespace JYW.Game.EventPlay
                 if (target != hero && attacker != hero) return;
                 float horizontal = target.transform.position.x - hit.Request.SourcePosition.x;
                 if (Mathf.Abs(horizontal) < .01f) horizontal = hero.IsFacingRight ? 1 : -1;
-                hitDirection = new Vector2(Mathf.Sign(horizontal),.33f);
-                float scale = target == hero ? 1.1f : hit.IsDead ? 1.35f : .82f + .055f*Mathf.Min(6,hit.AppliedDamage);
+                bool finisher = hit.IsDead || hit.Request.Impact == ObjectImpactKind.Finisher;
+                bool heavy = hit.Request.Impact == ObjectImpactKind.Heavy;
+                hitDirection = new Vector2(Mathf.Sign(horizontal), finisher ? .65f : heavy ? -.4f : .25f);
+                float scale = target == hero ? 1.1f : finisher ? 1.35f : heavy ? 1.02f : .68f + .04f * Mathf.Min(6,hit.AppliedDamage);
                 amplitude = Mathf.Max(ImpactWeight,hitStrength*scale);
                 impactAge = 0;
                 activeHit = true;
@@ -1105,6 +1361,7 @@ namespace JYW.Game.EventPlay
 
             public void Track(Camera view, ObjectActor2D player, CampaignStage stage, bool busy, bool snap)
             {
+                if (!snap && hero == player && run.inventoryOpen) return;
                 if (hero != player || snap)
                 {
                     hero = player;
@@ -1112,6 +1369,7 @@ namespace JYW.Game.EventPlay
                     fighter = run.Fighter;
                     if (baseSize <= 0) baseSize = view.orthographicSize;
                     smoothVelocity = Vector2.zero;
+                    followHeight = hero.transform.position.y;
                     lead = lean = zoom = amplitude = 0;
                     activeHit = false;
                     if (speedLines) speedLines.alpha = 0;
@@ -1119,6 +1377,7 @@ namespace JYW.Game.EventPlay
                 }
                 float dt = Mathf.Min(Time.captureDeltaTime > 0 ? Time.captureDeltaTime : Time.unscaledDeltaTime,.05f);
                 float vx = hero.Body.linearVelocity.x;
+                bool hooked = controller.Mobility.IsGrappling;
                 bool driving = !busy && !hero.IsDead && Mathf.Abs(vx) > .25f;
                 int attack = controller.CurrentAttackIndex;
                 bool dashSkill = controller.IsAttacking && attack >= 0 && attack < hero.Data.player.attacks.Count &&
@@ -1169,8 +1428,15 @@ namespace JYW.Game.EventPlay
                 Vector2 pos = hero.transform.position;
                 float viewWidth = stage.role == StageRole.Retreat && openingCameraRight > 0
                     ? Mathf.Min(openingCameraRight, stage.width) : stage.width;
-                Vector2 target = new Vector2(BoundedX(pos.x+lead,marginX,viewWidth), Mathf.Max(marginY,pos.y+lift));
-                center = snap ? target : Vector2.SmoothDamp(center,target,ref smoothVelocity,followTime,Mathf.Infinity,dt);
+                // A normal hop should keep the takeoff ledge readable. Follow the hook immediately,
+                // and reveal more ground before reaching the bottom of a shaft.
+                if (snap || controller.IsGrounded || hooked) followHeight = pos.y;
+                else followHeight = Mathf.Clamp(followHeight, pos.y - halfY * .22f, pos.y + .12f);
+                float fall = Mathf.InverseLerp(4f, 11f, -hero.Body.linearVelocity.y);
+                float targetY = followHeight + lift - fall * Mathf.Min(.95f, halfY * .2f);
+                Vector2 target = new Vector2(BoundedX(pos.x+lead,marginX,viewWidth), Mathf.Max(marginY,targetY));
+                center = snap ? target : Vector2.SmoothDamp(center,target,ref smoothVelocity,
+                    hooked ? followTime * .6f : followTime,Mathf.Infinity,dt);
                 // Leave room for the landing and the quick bar on long drops down the mine shafts.
                 if (run.OnJourneyBoard && stage.role != StageRole.Retreat)
                 {
@@ -1591,10 +1857,7 @@ namespace JYW.Game.EventPlay
             }
             private void Render()
             {
-                view.quickBar.text = "Lv. " + state.level + "   ·   " + state.gold + " G     " +
-                    "1  " + economy.potionNames[state.quick[0]] + " ×" + state.stock[state.quick[0]] + "     " +
-                    "2  " + economy.potionNames[state.quick[1]] + " ×" + state.stock[state.quick[1]] + "     " +
-                    "3  " + economy.potionNames[state.quick[2]] + " ×" + state.stock[state.quick[2]];
+                view.slots.Refresh(state.level, state.gold, state.quick, state.stock, economy.potionNames, view.icons);
                 if (!shown) return;
                 view.SelectTab((int)page);
                 view.summary.text = "Lv. " + state.level + "     경험치 " + state.xp + " / " + NeededXP +
@@ -1657,6 +1920,7 @@ namespace JYW.Game.EventPlay
             public Button open, close;
             public GameObject modal, hud;
             public Text summary, help, status, toast, quickBar;
+            internal readonly JourneyHud.QuickSlots slots;
             public Button[] tabs, cards;
             public Image[] cardIcons;
             public Text[] cardNames, cardDetails;
@@ -1687,6 +1951,7 @@ namespace JYW.Game.EventPlay
                 hud=root.Find("빠른 슬롯").gameObject;
                 open=hud.transform.Find("가방 열기").GetComponent<Button>();
                 quickBar=hud.transform.Find("소지품/슬롯과 수량").GetComponent<Text>();
+                slots = new JourneyHud.QuickSlots(quickBar, open);
                 toast=hud.transform.Find("전리품").GetComponent<Text>();
                 modal=root.Find("가방 화면").gameObject;
                 var panel=modal.transform.Find("가방");
@@ -1763,6 +2028,13 @@ namespace JYW.Game.EventPlay
             {
                 run=manager; panel=root.transform.Find("메뉴 배경").gameObject;
                 resume=panel.transform.Find("계속하기").GetComponent<Button>(); title=panel.transform.Find("타이틀로").GetComponent<Button>();
+                // The UI input module moves focus once. Keep both directions cyclic.
+                static Navigation Wrap(Button other) => new Navigation
+                {
+                    mode = Navigation.Mode.Explicit, selectOnUp = other, selectOnDown = other
+                };
+                resume.navigation = Wrap(title);
+                title.navigation = Wrap(resume);
                 resume.onClick.AddListener(Close);
                 title.onClick.AddListener(Leave);
                 panel.SetActive(false);
@@ -1777,14 +2049,25 @@ namespace JYW.Game.EventPlay
                         !(AllinOneManager.Instance && AllinOneManager.Instance.IsEventRunning) && Mathf.Approximately(Time.timeScale,1f))
                     {
                         previousLock=Cursor.lockState; previousCursor=Cursor.visible;
-                        run.SetInventoryOpen(true); Time.timeScale=0; paused=true;
+                        run.SetInventoryOpen(true); paused=true;
                         Cursor.lockState=CursorLockMode.None; Cursor.visible=true;
                         panel.SetActive(true); Pick(0);
                     }
                     return;
                 }
                 if(key.escapeKey.wasPressedThisFrame || key.xKey.wasPressedThisFrame) { Close();return; }
-                if(key.upArrowKey.wasPressedThisFrame || key.downArrowKey.wasPressedThisFrame)Pick(1-selected);
+                var events = EventSystem.current;
+                if (events && events.sendNavigationEvents && events.currentInputModule)
+                {
+                    var focus = events.currentSelectedGameObject;
+                    if (focus != resume.gameObject && focus != title.gameObject)
+                    {
+                        Pick(0);
+                        return;
+                    }
+                    selected = focus == title.gameObject ? 1 : 0;
+                }
+                else if(key.upArrowKey.wasPressedThisFrame || key.downArrowKey.wasPressedThisFrame)Pick(1-selected);
                 if(key.zKey.wasPressedThisFrame){ if(selected==0)Close();else Leave(); }
             }
             private void Pick(int value)
@@ -1795,11 +2078,11 @@ namespace JYW.Game.EventPlay
             private void Close()
             {
                 if(!paused)return;
-                paused=false; Time.timeScale=1; Cursor.lockState=previousLock;Cursor.visible=previousCursor;
+                paused=false; Cursor.lockState=previousLock;Cursor.visible=previousCursor;
                 panel.SetActive(false);run.SetInventoryOpen(false);
             }
             private void Leave() { if(paused){Close();run.ReturnToTitle();} }
-            public void Dispose() { if(paused){Time.timeScale=1;Cursor.lockState=previousLock;Cursor.visible=previousCursor;} }
+            public void Dispose() { if(paused){Cursor.lockState=previousLock;Cursor.visible=previousCursor;} }
         }
         #endregion
 
@@ -1824,6 +2107,16 @@ namespace JYW.Game.EventPlay
             int chapter = ActiveStage.chapter;
             int ending = EndingMusic;
             bool fighting = LivingCount > 0;
+            bool closeCombat = fighting;
+            if (fighting && OnJourneyBoard && ActiveStage.routeSection.allowExitWithEnemies)
+            {
+                closeCombat = false;
+                // Keep the percussion through brief retreats, without pulsing for distant floors.
+                float range = currentPulse == chapter ? 10f : 7f;
+                foreach (var enemy in enemies)
+                    if (enemy && !enemy.IsDead && (enemy.transform.position - Player.transform.position).sqrMagnitude < range * range)
+                    { closeCombat = true; break; }
+            }
             bool newRoom = ActiveStage != lastAudioRoom;
             bool boss = IsBossFight && (!IsBusy || (!newRoom && currentTrack==-chapter));
             int track = ending>0 ? 10+ending : boss ? -chapter : chapter;
@@ -1831,7 +2124,7 @@ namespace JYW.Game.EventPlay
                 EmitGameSignal(ending>0 ? "Ending."+ending : boss ? "Boss."+chapter : "Chapter."+chapter,Player.gameObject);
                 currentTrack=track;
             }
-            int pulse = fighting && !IsBusy && !boss && ending==0 && chapter<=4 ? chapter : 0;
+            int pulse = closeCombat && !IsBusy && !boss && ending==0 && chapter<=4 ? chapter : 0;
             if (currentPulse!=pulse) { EmitGameSignal(pulse==0?"Pulse.Stop":"Pulse."+pulse,Player.gameObject); currentPulse=pulse; }
             if (!newRoom && combatWasActive && !fighting && !ActiveStage.IsSummit) EmitGameSignal("Room.Clear",Player.gameObject);
             combatWasActive=fighting; lastAudioRoom=ActiveStage; currentChapter=chapter;
@@ -1865,6 +2158,9 @@ namespace JYW.Game.EventPlay
         }
         private readonly List<OpeningPromptBinding> openingPrompts = new List<OpeningPromptBinding>();
         private bool starting;
+        private RectTransform menuCursor;
+        private WinterTitleGraphic winterTitle;
+        private GameObject highlightedButton;
         private const string VolumePref = "Dotorious.Settings.Volume", ScreenPref = "Dotorious.Settings.Fullscreen";
         private Vector3 followVelocity;
         public bool IntroFollow { get; set; }
@@ -1913,6 +2209,9 @@ namespace JYW.Game.EventPlay
             }
             introAnimator = introVisual.GetComponentInChildren<Animator>(true);
             introRoute = Find("IntroPlayableRoute")?.transform;
+            villageLight = new CampaignLighting();
+            if (introRoute && introRoute.parent) villageLight.Village(introRoute.parent);
+            villageLight.Track(introPlayer);
             introMotionRenderer = introVisual.GetComponentInChildren<SpriteRenderer>(true);
             introPlayer.GameSignal = EmitGameSignal;
             introPlayer.ConfigureOpening(new PlayerActor2D.OpeningSettings
@@ -1924,6 +2223,10 @@ namespace JYW.Game.EventPlay
             IntroMotor.IntroDashAllowed=IntroDashAllowed;
             BindOpeningPrompts(scene, Find);
             titleMenu = Find(cfg.title);
+            if (titleMenu) winterTitle = WinterTitleGraphic.Attach(titleMenu.transform);
+            menuCursor = Find("IntroNewGameHighlight")?.transform as RectTransform;
+            if (menuCursor) menuCursor.gameObject.SetActive(true);
+            highlightedButton = null;
             settings = Find(cfg.settings);
             Button Connect(string key, UnityEngine.Events.UnityAction action)
             {
@@ -1949,6 +2252,8 @@ namespace JYW.Game.EventPlay
 
         private void ReleaseOpening()
         {
+            villageLight?.Dispose();
+            villageLight = null;
             foreach (var prompt in openingPrompts)
             {
                 if (!prompt.Group) continue;
@@ -1961,6 +2266,10 @@ namespace JYW.Game.EventPlay
             introPlayer = null; introMotionRenderer = null; introRoute = null;
             introBody = null; introCamera = null; introVisual = null; introBackdrop = null; introAnimator = null;
             titleMenu = null; settings = null; starting = false;
+            menuCursor = null;
+            if (winterTitle) Destroy(winterTitle.gameObject);
+            winterTitle = null;
+            highlightedButton = null;
             IntroMoveAllowed = IntroDashAllowed = IntroInteractAllowed = IntroAttackAllowed = IntroFollow = false;
             ResetOpeningMotion();
         }
@@ -1976,7 +2285,8 @@ namespace JYW.Game.EventPlay
                 else if (EventSystem.current && (keys.zKey.wasPressedThisFrame || keys.spaceKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame))
                 {
                     var selected = EventSystem.current.currentSelectedGameObject;
-                    var button = selected ? selected.GetComponent<Button>() : fresh;
+                    var button = selected ? selected.GetComponent<Button>() : settings.activeSelf ? volume : fresh;
+                    if (button && !button.transform.IsChildOf(titleMenu.transform)) return;
                     if (button && button.isActiveAndEnabled && button.IsInteractable()) button.onClick.Invoke();
                 }
             }
@@ -1986,6 +2296,20 @@ namespace JYW.Game.EventPlay
         partial void IntroLateUpdate()
         {
             UpdateOpeningPrompts();
+            if (!starting && menuCursor && titleMenu && titleMenu.activeInHierarchy && EventSystem.current)
+            {
+                var selected = EventSystem.current.currentSelectedGameObject;
+                if (!selected || !selected.transform.IsChildOf(titleMenu.transform))
+                    selected = (settings.activeSelf ? volume : fresh).gameObject;
+                if (selected != highlightedButton && selected.TryGetComponent<Button>(out var button) && button.IsInteractable())
+                {
+                    if (highlightedButton && !settings.activeSelf) EmitGameSignal("Menu.Navigate", selected);
+                    highlightedButton = selected;
+                    if (winterTitle) winterTitle.Select((RectTransform)button.transform);
+                    menuCursor.position = button.transform.TransformPoint(Vector3.left * 94);
+                }
+            }
+            villageLight?.Tick();
             if (introCamera)
             {
                 var cfg = PresentationSettings;
@@ -2072,6 +2396,8 @@ namespace JYW.Game.EventPlay
         {
             if (starting) return;
             EmitGameSignal("Menu.Select", fresh.gameObject);
+            if (winterTitle) winterTitle.FadeOut();
+            if (menuCursor) menuCursor.position = fresh.transform.TransformPoint(Vector3.left * 94);
             starting = true;
             BeginNewGame();
             SetGlobals(PresentationSettings.newGameSignal,true);
@@ -2088,11 +2414,13 @@ namespace JYW.Game.EventPlay
         private void ShowOpeningSettings(bool visible)
         {
             EmitGameSignal("Menu.Navigate", options.gameObject);
+            highlightedButton = null;
+            if (menuCursor) menuCursor.gameObject.SetActive(!visible);
             fresh.gameObject.SetActive(!visible);
             options.transform.parent.gameObject.SetActive(!visible);
             settings.SetActive(visible);
             if (visible) RefreshOpeningCaptions();
-            if (EventSystem.current) EventSystem.current.SetSelectedGameObject((visible ? volume : fresh).gameObject);
+            if (EventSystem.current) EventSystem.current.SetSelectedGameObject((visible ? volume : options).gameObject);
         }
         private void OpenOpeningSettings() => ShowOpeningSettings(true);
         private void CloseOpeningSettings() => ShowOpeningSettings(false);

@@ -49,6 +49,58 @@ namespace JYW.Game.ObjectMaker.Tests
             var go=new GameObject("Ground");cleanup.Add(go);go.layer=15;go.transform.position=new Vector2(0,-.5f);
             go.AddComponent<BoxCollider2D>().size=new Vector2(40,1);
         }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void LeavingTheLedgeAllowsOneJumpUnlessControlsWereTakenAway(bool interrupt)
+        {
+            Floor();
+            var support = (GameObject)cleanup[0];
+            var hero = Actor<PlayerActor2D>(Data(ObjectKind.Player), new Vector2(0, .51f), true);
+            Physics2D.SyncTransforms();
+            Assert.That(hero.RefreshGrounded(), Is.True);
+            support.SetActive(false);
+            if (interrupt)
+            {
+                hero.ControlsEnabled = false;
+                hero.ControlsEnabled = true;
+            }
+            Assert.That(hero.RefreshGrounded(), Is.False);
+            Assert.That(hero.TryJump(), Is.EqualTo(!interrupt));
+            Assert.That(hero.TryJump(), Is.False, "The same ground contact cannot grant two jumps.");
+        }
+
+        [UnityTest]
+        public IEnumerator LateJumpExpiresWhileFalling()
+        {
+            Floor();
+            var support = (GameObject)cleanup[0];
+            var hero = Actor<PlayerActor2D>(Data(ObjectKind.Player), new Vector2(0, .51f), true);
+            Physics2D.SyncTransforms();
+            Assert.That(hero.RefreshGrounded(), Is.True);
+            support.SetActive(false);
+            yield return new WaitForSeconds(.13f);
+            Assert.That(hero.TryJump(), Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator BufferedLandingJumpDoesNotRepeatWhileHeld()
+        {
+            Floor();
+            var data = Data(ObjectKind.Player);
+            data.player.combat.inputBuffer = .2f;
+            data.player.jumpForce = 5;
+            var hero = Actor<PlayerActor2D>(data, new Vector2(0, .69f), true);
+            hero.Body.linearVelocity = Vector2.down * 1.6f;
+            Physics2D.SyncTransforms();
+            Assert.That(hero.RefreshGrounded(), Is.False);
+            Press(keys.cKey);
+            yield return new WaitForSeconds(.25f);
+            Assert.That(hero.Body.linearVelocity.y, Is.GreaterThan(0));
+            yield return new WaitForSeconds(1.25f);
+            Assert.That(hero.IsGrounded, Is.True);
+            Release(keys.cKey);
+        }
         [UnityTest] public IEnumerator PlayerIsSelfContainedAndArrowCControlsMoveAndLand()
         {
             Floor();var source=Data(ObjectKind.Player);var player=Actor<PlayerActor2D>(source,new Vector2(0,.51f),true);
@@ -84,6 +136,210 @@ namespace JYW.Game.ObjectMaker.Tests
             Assert.AreEqual(1,enemy.GetComponents<MonoBehaviour>().Length);
             Assert.IsNull(enemy.GetComponent<ObjectMonsterBrain2D>());Assert.IsNull(enemy.GetComponent<ObjectFxController2D>());
         }
+        [UnityTest] public IEnumerator ActiveSwingCatchesLateEntryOnlyOnceAndKeepsItsFacing()
+        {
+            Vector2 lane = new Vector2(4200, 2000);
+            var data = Data(ObjectKind.Player);
+            data.player.attacks[0].inputDelaySeconds = 0;
+            data.player.attacks[0].activeSeconds = .18f;
+            var player = Actor<PlayerActor2D>(data, lane);
+            var rear = Actor<EnemyActor2D>(Data(ObjectKind.Monster), lane + Vector2.left * .3f);
+            var late = Actor<EnemyActor2D>(Data(ObjectKind.Monster), lane + Vector2.right * 4);
+            rear.BrainEnabled = late.BrainEnabled = false;
+            late.gameObject.AddComponent<CircleCollider2D>();
+            Physics2D.SyncTransforms();
+            player.SetFacing(1);
+            Assert.IsTrue(player.TryStartAttack(0));
+            player.SetMoveInput(-1);
+            Assert.IsTrue(player.IsFacingRight);
+            player.SetMoveInput(0);
+            Assert.AreEqual(20, late.CurrentHealth);
+            late.Body.position = lane + Vector2.right * .25f;
+            Physics2D.SyncTransforms();
+            yield return new WaitForSeconds(.26f);
+            Assert.AreEqual(18, late.CurrentHealth, "Late point-blank entry and duplicate colliders count as one strike.");
+            Assert.AreEqual(20, rear.CurrentHealth);
+        }
+
+        [TestCase(ObjectPlayerAttackPattern.Melee)]
+        [TestCase(ObjectPlayerAttackPattern.GrowingThrust)]
+        [TestCase(ObjectPlayerAttackPattern.Dash)]
+        public void WallBlocksAttacksButTriggerDoesNot(ObjectPlayerAttackPattern pattern)
+        {
+            Vector2 lane = new Vector2(4300, 2000);
+            var data = Data(ObjectKind.Player);
+            var attack = data.player.attacks[0];
+            attack.pattern = pattern;
+            attack.range = 4;
+            attack.obstacleMask = 1 << 15;
+            attack.inputDelaySeconds = attack.activeSeconds = attack.recoverySeconds = attack.cooldownSeconds = 0;
+            var player = Actor<PlayerActor2D>(data, lane);
+            var target = Actor<EnemyActor2D>(Data(ObjectKind.Monster), lane + Vector2.right * 1.6f);
+            target.BrainEnabled = false;
+            var wall = new GameObject("Wall") { layer = 15 };
+            cleanup.Add(wall);
+            wall.transform.position = lane + Vector2.right * .85f;
+            var collider = wall.AddComponent<BoxCollider2D>();
+            collider.size = new Vector2(.12f, 3);
+            Physics2D.SyncTransforms();
+            player.SetFacing(1);
+            Assert.IsTrue(player.TryStartAttack(0));
+            Assert.AreEqual(20, target.CurrentHealth);
+            collider.isTrigger = true;
+            Physics2D.SyncTransforms();
+            Assert.IsTrue(player.TryStartAttack(0));
+            Assert.AreEqual(18, target.CurrentHealth);
+        }
+
+        [UnityTest] public IEnumerator BufferedSkillAfterRecoveryReportsItsOwnCooldownAndFreezesOnPause()
+        {
+            Vector2 lane = new Vector2(4400, 2000);
+            var data = Data(ObjectKind.Player);
+            data.player.combat.inputBuffer = .2f;
+            var quick = data.player.attacks[0];
+            quick.inputDelaySeconds = quick.activeSeconds = 0;
+            quick.recoverySeconds = .12f;
+            var heavy = quick.Clone();
+            heavy.key = Key.X;
+            heavy.cooldownSeconds = .65f;
+            data.player.attacks.Add(heavy);
+            var player = Actor<PlayerActor2D>(data, lane);
+            var target = Actor<EnemyActor2D>(Data(ObjectKind.Monster), lane + Vector2.right);
+            target.BrainEnabled = false;
+            var impacts = new List<ObjectImpactKind>();
+            target.Damaged += hit => impacts.Add(hit.Request.Impact);
+            player.SetFacing(1);
+            Physics2D.SyncTransforms();
+            Assert.IsTrue(player.TryStartAttack(0));
+            yield return null;
+            Press(keys.xKey);
+            yield return null;
+            Release(keys.xKey);
+            yield return new WaitForSeconds(.34f);
+            CollectionAssert.AreEqual(new[] { ObjectImpactKind.Light, ObjectImpactKind.Heavy }, impacts);
+            Assert.Zero(player.GetAttackCooldownRemaining(0));
+            Assert.Zero(player.GetAttackCooldownRemaining(-1));
+            Assert.IsFalse(player.TryStartAttack(1));
+            Time.timeScale = 0;
+            yield return null;
+            float remaining = player.GetAttackCooldownRemaining(1);
+            Assert.Greater(remaining, 0);
+            yield return new WaitForSecondsRealtime(.05f);
+            Assert.AreEqual(remaining, player.GetAttackCooldownRemaining(1));
+            Time.timeScale = 1;
+            yield return new WaitForSeconds(remaining + .05f);
+            Assert.Zero(player.GetAttackCooldownRemaining(1));
+        }
+
+        [UnityTest] public IEnumerator RecoilStopsAtTerrainAndFlashUsesThePreRecoilSurface()
+        {
+            Vector2 lane = new Vector2(4500, 2000);
+            var data = Data(ObjectKind.Monster);
+            data.hit.blinkSeconds = .15f;
+            var target = Actor<EnemyActor2D>(data, lane);
+            target.BrainEnabled = false;
+            var sprite = target.gameObject.AddComponent<SpriteRenderer>();
+            var initial = new Color(.85f, .8f, .9f, .8f);
+            sprite.color = initial;
+            target.Configure(null, target.Body, target.BodyCollider, target.transform, sprite, null);
+            var wall = new GameObject("Wall") { layer = 15 };
+            cleanup.Add(wall);
+            wall.transform.position = lane + Vector2.right;
+            var obstacle = wall.AddComponent<BoxCollider2D>();
+            obstacle.size = new Vector2(.1f, 3);
+            Physics2D.SyncTransforms();
+            Vector2 point = default;
+            target.Damaged += hit => point = hit.ContactPoint;
+            var hit = new ObjectDamageRequest(1, null, lane + Vector2.left, 0, 2, ObjectDamageCause.Attack);
+            // The physics surface includes the box's contact skin. Capture it before knockback.
+            Vector2 beforeRecoil = target.BodyCollider.ClosestPoint(hit.SourcePosition);
+            Assert.IsTrue(target.TryReceiveDamage(hit));
+            Assert.That(Vector2.Distance(point, beforeRecoil), Is.LessThan(.002f));
+            Assert.That(target.Body.position.x, Is.InRange(lane.x + .4f, lane.x + .45f));
+            Assert.AreNotEqual(initial, sprite.color);
+            Assert.IsTrue(target.TryReceiveDamage(hit));
+            yield return new WaitForSecondsRealtime(.25f);
+            Assert.AreEqual(initial, sprite.color, "Consecutive hits must restore the authored tint and alpha.");
+        }
+
+        [TestCase(-1)]
+        [TestCase(1)]
+        public void RecoilAndFinalBlowStayInsideCampaignEdges(int direction)
+        {
+            Vector2 lane = new Vector2(4650, 2000);
+            var enemy = Actor<EnemyActor2D>(Data(ObjectKind.Monster), lane + Vector2.right * direction * .9f);
+            enemy.TravelBounds = new Vector2(lane.x - 1, lane.x + 1);
+            enemy.Body.linearVelocity = new Vector2(direction * 4, -2);
+            Physics2D.SyncTransforms();
+            float edge = lane.x + direction;
+            Assert.IsTrue(enemy.TryReceiveDamage(new ObjectDamageRequest(1, null, lane, 0, .55f, ObjectDamageCause.Attack)));
+            Assert.AreEqual(edge, enemy.Body.position.x);
+            Assert.Zero(enemy.Body.linearVelocity.x);
+            Assert.AreEqual(-2f, enemy.Body.linearVelocity.y, "The side boundary must not arrest a fall.");
+
+            float deathX = float.NaN;
+            enemy.Died += defeated => deathX = defeated.Body.position.x;
+            Assert.IsTrue(enemy.TryReceiveDamage(new ObjectDamageRequest(20, null, lane, 0, .55f, ObjectDamageCause.Attack)));
+            Assert.AreEqual(edge, deathX, "The surrender pose must remain in the arena.");
+        }
+
+        [UnityTest] public IEnumerator PursuitStopsAtTheBoundaryButAnAuthoredEscapeCanLeave()
+        {
+            Vector2 lane = new Vector2(4680, 2000);
+            var player = Actor<PlayerActor2D>(Data(ObjectKind.Player), lane);
+            player.ControlsEnabled = false;
+            EnemyActor2D Spawn(ObjectAIAction action, float offset)
+            {
+                var data = Data(ObjectKind.Monster);
+                data.detection.frontDistance = data.detection.rearDistance = 6;
+                data.ai.useLegacyTuning = false;
+                var rule = new ObjectAIRule { when = ObjectAICondition.TargetWithinDistance, action = action };
+                rule.condition.distance = 6;
+                rule.settings.groundMovement = false;
+                rule.settings.durationSeconds = Vector2.one;
+                data.ai.rules = new List<ObjectAIRule> { rule };
+                var enemy = Actor<EnemyActor2D>(data, lane + Vector2.right * offset);
+                enemy.TravelBounds = new Vector2(lane.x + offset - .2f, lane.x + offset + .2f);
+                return enemy;
+            }
+            var chasing = Spawn(ObjectAIAction.FollowTarget, -3);
+            var escaping = Spawn(ObjectAIAction.FleeTarget, 3);
+            Physics2D.SyncTransforms();
+            yield return new WaitForSeconds(.23f);
+            Assert.That(chasing.Body.position.x, Is.EqualTo(lane.x - 2.8f).Within(.002f));
+            Assert.Greater(escaping.Body.position.x, lane.x + 3.2f);
+        }
+
+        [TestCase(false, false, 15)]
+        [TestCase(true, false, 20)]
+        [TestCase(false, true, 20)]
+        public void BossChargeCommitsToItsWarningAndDealsAuthoredDamageOnce(bool evade, bool interrupt, int health)
+        {
+            var lane = new Vector2(4700, 2000);
+            var player = Actor<PlayerActor2D>(Data(ObjectKind.Player), lane + Vector2.right);
+            var boss = Actor<EnemyActor2D>(Data(ObjectKind.Monster), lane);
+            boss.Data.hit.interruptCurrentAction = true;
+            boss.specialAttack.enabled = true;
+            boss.specialAttack.technique = EnemyActor2D.SpecialTechnique.HeavyCharge;
+            boss.specialAttack.damage = 5;
+            boss.specialAttack.interval = 1;
+            boss.specialAttack.warning = .25f;
+            var signals = new List<string>();
+            boss.ConfigureSpecial(() => player, () => true, null, null, (cue, _) => signals.Add(cue));
+            for (int i = 0; signals.Count == 0 && i < 200; i++) boss.Special.PhysicsTick();
+            CollectionAssert.AreEqual(new[] { "Enemy.BossTell" }, signals);
+            Assert.IsTrue(boss.IsFacingRight);
+            Assert.AreEqual(20, player.CurrentHealth, "The anticipation itself cannot damage the player.");
+            if (evade) player.Body.position = lane + Vector2.left;
+            if (interrupt) boss.TryReceiveDamage(new ObjectDamageRequest(1, player.gameObject, player.Body.position,
+                0f, .05f, ObjectDamageCause.Attack));
+            Physics2D.SyncTransforms();
+            for (float t = 0; t < .55f; t += Time.fixedDeltaTime) boss.Special.PhysicsTick();
+            Assert.AreEqual(health, player.CurrentHealth);
+            Assert.IsTrue(boss.IsFacingRight, "A telegraphed charge cannot reverse after a successful evade.");
+            Assert.AreEqual(1, signals.Count);
+        }
+
         [UnityTest] public IEnumerator EnemyFindsPlayerWithoutManagerAndDisablingBrainStopsContact()
         {
             Floor();var player=Actor<PlayerActor2D>(Data(ObjectKind.Player),new Vector2(2,.5f));player.ControlsEnabled=false;
@@ -246,6 +502,7 @@ namespace JYW.Game.ObjectMaker.Tests
         [UnityTest] public IEnumerator EnemyOwnsConfiguredFallDeathWithoutManager()
         {
             var enemy=Actor<EnemyActor2D>(Data(ObjectKind.Monster),new Vector2(0,-4));
+            enemy.TravelBounds=new Vector2(-10,10);
             enemy.DeathBelow=-3;enemy.BrainEnabled=false;
             bool died=false;enemy.Died+=_=>died=true;
             yield return null;

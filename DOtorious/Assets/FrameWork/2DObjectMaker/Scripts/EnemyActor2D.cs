@@ -12,6 +12,7 @@ namespace JYW.Game.ObjectMaker
     public sealed class EnemyActor2D : ObjectActor2D
     {
         public Action<string, GameObject> GameSignal { get; set; }
+        public Vector2? TravelBounds { get; set; }
         public float DeathBelow { get; set; } = float.NegativeInfinity;
         public TellMotor Tell { get; private set; }
         private void EnsureTell()
@@ -61,6 +62,7 @@ namespace JYW.Game.ObjectMaker
         private Vector2 spawnPosition;
         private Vector2 lastSeenPosition;
         private float stateTimer;
+        private float windupDuration;
         private float actionStartedAt;
         private float lastDetectedAt = float.NegativeInfinity;
         private float lastTeleportAt = float.NegativeInfinity;
@@ -181,6 +183,7 @@ namespace JYW.Game.ObjectMaker
 
         protected override void OnDisable()
         {
+            Tell?.Hide();
             Special?.Dispose();
             Special = null;
             base.OnDisable();
@@ -226,6 +229,7 @@ namespace JYW.Game.ObjectMaker
                     actor.Animator.speed = 1f;
             }
 
+            if (Special?.OwnsAction == true) return;
             EnsureRuleRuntimeState();
             UpdateTargetContext();
             stateTimer -= Time.deltaTime;
@@ -268,12 +272,31 @@ namespace JYW.Game.ObjectMaker
             PollPlayerBodyContact();
             PhysicsTick();
             if (BrainEnabled) Special?.PhysicsTick();
+            if (BrainEnabled && !IsDead) EnforceTravelLimits();
+        }
+
+        private void EnforceTravelLimits()
+        {
+            // Limit only the outside edges of a campaign map. Leave pits and scripted escapes alone.
+            if (!TravelBounds.HasValue || !body || !body.simulated || state == ObjectBrainState.Flee) return;
+            Vector2 limits = TravelBounds.Value;
+            Vector2 position = body.position;
+            float x = Mathf.Clamp(position.x, limits.x, limits.y);
+            if (x != position.x) body.position = new Vector2(x, position.y);
+
+            // Clip the upcoming step as well, so even a fast dash never spends a frame off stage.
+            Vector2 velocity = body.linearVelocity;
+            float vx = Mathf.Clamp(velocity.x, (limits.x - x) / Time.fixedDeltaTime,
+                (limits.y - x) / Time.fixedDeltaTime);
+            if (vx != velocity.x) body.linearVelocity = new Vector2(vx, velocity.y);
         }
 
         internal void PhysicsTick()
         {
             if (!BrainEnabled || actor == null || Data == null || actor.IsDead || body == null || Time.timeScale <= 0f)
                 return;
+            if (Special?.OwnsAction == true) return;
+            if (hitStopRemaining > 0f) { StopHorizontalMovement(); return; }
 
             ObjectAIRule rule = ActiveRule;
             if (rule == null || activeSettings == null)
@@ -1066,6 +1089,7 @@ namespace JYW.Game.ObjectMaker
                 prepare *= 1.4f;
             else if (pattern == ObjectAttackPattern.RapidCombo)
                 prepare *= 0.55f;
+            windupDuration = prepare;
             BeginState(ObjectBrainState.AttackPrepare, prepare);
         }
 
@@ -1074,7 +1098,8 @@ namespace JYW.Game.ObjectMaker
             switch (state)
             {
                 case ObjectBrainState.AttackPrepare:
-                    FaceTarget();
+                    // Commit to the last telegraphed direction before the attack starts.
+                    if (stateTimer > Mathf.Min(.13f, windupDuration * .35f)) FaceTarget();
                     if (stateTimer <= 0f)
                     {
                         if (activeAttackPattern == ObjectAttackPattern.LeapStrike)
@@ -1085,8 +1110,17 @@ namespace JYW.Game.ObjectMaker
                 case ObjectBrainState.AttackActive:
                     if (!attackApplied)
                     {
-                        attackApplied = true;
-                        PerformAttack(activeAttackPattern, activeSettings);
+                        // A moving hit can enter range after the first active frame. A dodge
+                        // consumes the contact too, so one charge never hits twice.
+                        if (activeAttackPattern == ObjectAttackPattern.Charge)
+                            attackApplied = ApplyMeleeAttack(activeSettings, 1.35f, 1.2f, 1.4f);
+                        else if (activeAttackPattern == ObjectAttackPattern.LeapStrike)
+                            attackApplied = ApplyMeleeAttack(activeSettings, 1.5f, 1.4f, 1.5f);
+                        else
+                        {
+                            attackApplied = true;
+                            PerformAttack(activeAttackPattern, activeSettings);
+                        }
                     }
                     if (stateTimer <= 0f)
                         BeginState(ObjectBrainState.AttackRecover, activeSettings.recoverySeconds);
@@ -1376,12 +1410,6 @@ namespace JYW.Game.ObjectMaker
                         ApplyComboHit(combo.settings);
                     }
                     break;
-                case ObjectAttackPattern.Charge:
-                    ApplyMeleeAttack(settings, 1.35f, 1.2f, 1.4f);
-                    break;
-                case ObjectAttackPattern.LeapStrike:
-                    ApplyMeleeAttack(settings, 1.5f, 1.4f, 1.5f);
-                    break;
                 case ObjectAttackPattern.SingleProjectile:
                     SpawnProjectile(settings, 0f);
                     break;
@@ -1437,7 +1465,7 @@ namespace JYW.Game.ObjectMaker
             }
         }
 
-        private void ApplyMeleeAttack(
+        private bool ApplyMeleeAttack(
             ObjectAIActionParameters settings,
             float damageMultiplier,
             float rangeMultiplier,
@@ -1445,12 +1473,13 @@ namespace JYW.Game.ObjectMaker
             float? invulnerabilityOverride = null)
         {
             if (target == null || target.IsDead)
-                return;
+                return false;
             Vector2 delta = target.transform.position - transform.position;
             float facing = actor.IsFacingRight ? 1f : -1f;
             if (delta.x * facing < 0f || Mathf.Abs(delta.x) > settings.attackRange * rangeMultiplier ||
-                Mathf.Abs(delta.y) > settings.hitboxHeight * 0.5f)
-                return;
+                Mathf.Abs(delta.y) > settings.hitboxHeight * 0.5f ||
+                (delta.sqrMagnitude > .0001f && RaycastTerrain(body.position, delta.normalized, delta.magnitude, settings.groundMask)))
+                return false;
 
             int baseDamage = Mathf.Max(Data.core.attackPower, settings.damage);
             int damage = Mathf.Max(1, Mathf.RoundToInt(baseDamage * damageMultiplier));
@@ -1461,6 +1490,7 @@ namespace JYW.Game.ObjectMaker
                 invulnerabilityOverride ?? settings.targetInvulnerabilitySeconds,
                 settings.knockback * knockbackMultiplier,
                 ObjectDamageCause.Attack));
+            return true;
         }
 
         private void SpawnProjectile(ObjectAIActionParameters settings, float verticalDirection)
@@ -1629,6 +1659,8 @@ namespace JYW.Game.ObjectMaker
 
         private void OnActorDamaged(ObjectDamageResult result)
         {
+            // Knockback moves the body immediately, including the final hit before a surrender.
+            EnforceTravelLimits();
             if (result.IsDead || Data == null)
                 return;
             if (result.Request.Source != null)
@@ -1642,6 +1674,9 @@ namespace JYW.Game.ObjectMaker
             hitStopRemaining = Data.hit.hitStopSeconds;
             if (Data.hit.interruptCurrentAction)
             {
+                // Interrupt the remaining swings as well as the animation and AI rule.
+                pendingCombos?.Clear();
+                Special?.Interrupt();
                 audioController?.StopBehavior();
                 attackLocksRules = false;
                 actionHoldsAfterCondition = false;
@@ -2251,11 +2286,12 @@ namespace JYW.Game.ObjectMaker
         [SerializeField] public SpecialAttackSettings specialAttack = new SpecialAttackSettings();
         public sealed class SpecialMotor
         {
+            private const float ChargeReach = 1.55f;
             private readonly SpecialAttackSettings rules;
             private SpecialTechnique technique => rules.technique;
             private GameObject gameObject => actor.gameObject;
             private Transform transform => actor.transform;
-            private ObjectActor2D actor;
+            private readonly EnemyActor2D actor;
             private readonly Func<ObjectActor2D> target;
             private readonly Func<bool> allowed;
             private readonly Func<Vector2> bounds;
@@ -2263,9 +2299,29 @@ namespace JYW.Game.ObjectMaker
             private readonly Action<string, GameObject> signal;
             private readonly List<SpecialMine> mines = new List<SpecialMine>();
             private float clock, motionTime, flightTime, direction;
-            private bool signalled, struck;
+            private bool signalled, struck, enragedAtWarning;
+            private Vector2 aim;
             private ObjectActor2D guard;
             private bool Enraged => actor.CurrentHealthRatio <= .5f;
+            internal bool OwnsAction => signalled || motionTime > 0f;
+            internal bool IsWarning => signalled;
+            internal float Progress => Mathf.Clamp01(1f - clock / Mathf.Max(.01f, rules.warning));
+            private float ChargeDuration => enragedAtWarning ? .6f : .48f;
+            internal float WarningReach
+            {
+                get
+                {
+                    if (!signalled || technique == SpecialTechnique.CaptainAlert ||
+                        technique == SpecialTechnique.GunnerMine || technique == SpecialTechnique.FortressRage && !enragedAtWarning)
+                        return 0f;
+                    float distance = technique == SpecialTechnique.CrowDive
+                        ? .58f * 2.2f + .36f * rules.dashSpeed : ChargeDuration * rules.dashSpeed;
+                    float edge = direction > 0 ? Limits.y - actor.Body.position.x : actor.Body.position.x - Limits.x;
+                    float reach = Mathf.Max(0, Mathf.Min(edge, distance + ChargeReach));
+                    var wall = actor.RaycastTerrain(actor.Body.position, Vector2.right * direction, reach, actor.Data.movement.groundMask);
+                    return wall ? wall.distance : reach;
+                }
+            }
 
             public SpecialMotor(EnemyActor2D member, SpecialAttackSettings rules, Func<ObjectActor2D> target, Func<bool> allowed, Func<Vector2> bounds, Func<GameObject, Vector2, ObjectActor2D> spawn, Action<string, GameObject> signal)
             {
@@ -2292,9 +2348,23 @@ namespace JYW.Game.ObjectMaker
                 if (guard) { guard.gameObject.SetActive(false); UnityEngine.Object.Destroy(guard.gameObject); }
             }
 
+            internal void Interrupt()
+            {
+                if (!OwnsAction) return;
+                signalled = false;
+                motionTime = flightTime = 0;
+                actor.StopHorizontalMovement();
+                clock = rules.interval;
+            }
+
             public void PhysicsTick()
             {
-                if (!rules.enabled || (allowed != null && !allowed()) || !actor || actor.IsDead || !actor.Body.simulated || !Hero || Hero.IsDead) return;
+                if (!rules.enabled || !actor || actor.IsDead || !Hero || Hero.IsDead)
+                {
+                    if (actor) Interrupt();
+                    return;
+                }
+                if ((allowed != null && !allowed()) || !actor.Body.simulated || actor.hitStopRemaining > 0) return;
                 Vector2 toHero = Hero.Body.position - actor.Body.position;
                 float dt = Time.fixedDeltaTime;
                 if (motionTime > 0)
@@ -2303,18 +2373,36 @@ namespace JYW.Game.ObjectMaker
                     MoveAttack(toHero);
                     return;
                 }
-                if (Mathf.Abs(toHero.x) > 10f) return;
+                if (!signalled && Mathf.Abs(toHero.x) > 10f) return;
                 clock -= dt;
                 if (clock > rules.warning) return;
                 if (!signalled)
                 {
+                    // Never cover a normal attack with a second warning. Once shown, the
+                    // attack keeps its lane and phase even if the player crosses behind it.
+                    if (actor.state is ObjectBrainState.AttackPrepare or ObjectBrainState.AttackActive or ObjectBrainState.AttackRecover)
+                    {
+                        clock = rules.warning;
+                        return;
+                    }
+                    if (technique == SpecialTechnique.CaptainAlert && guard && !guard.IsDead)
+                    {
+                        clock = rules.interval;
+                        return;
+                    }
+                    enragedAtWarning = Enraged;
+                    direction = toHero.x >= 0 ? 1 : -1;
+                    aim = toHero.sqrMagnitude > 0 ? toHero.normalized : Vector2.right * direction;
+                    actor.SetFacing(direction);
+                    actor.StopHorizontalMovement();
                     signal?.Invoke(technique == SpecialTechnique.CaptainAlert ? "Enemy.Alert" : "Enemy.BossTell",actor.gameObject);
                     signalled = true;
+                    clock = rules.warning;
+                    return;
                 }
                 if (clock > 0) return;
                 signalled = false;
-                clock = rules.interval * ((technique == SpecialTechnique.FortressRage || technique == SpecialTechnique.BanditCharge) && Enraged ? .62f : 1);
-                direction = toHero.x >= 0 ? 1 : -1;
+                clock = rules.interval * ((technique == SpecialTechnique.FortressRage || technique == SpecialTechnique.BanditCharge) && enragedAtWarning ? .62f : 1);
                 actor.SetFacing(direction);
                 switch (technique)
                 {
@@ -2331,16 +2419,15 @@ namespace JYW.Game.ObjectMaker
                         motionTime = .94f;
                         break;
                     case SpecialTechnique.FortressRage:
-                        if (!Enraged)
+                        if (!enragedAtWarning)
                         {
-                            var delta = toHero.sqrMagnitude > 0 ? toHero.normalized : Vector2.right;
-                            ((EnemyActor2D)actor).LaunchProjectile(actor.Body.position + delta * .7f, delta * 5.5f, 1, .45f, .2f, 2, new Color(1,.52f,.18f));
+                            actor.LaunchProjectile(actor.Body.position + aim * .7f, aim * 5.5f, 1, .45f, .2f, 2, new Color(1,.52f,.18f));
                             break;
                         }
                         goto case SpecialTechnique.HeavyCharge;
                     default:
                     case SpecialTechnique.HeavyCharge:
-                        struck = false; flightTime = 0; motionTime = Enraged ? .6f : .48f;
+                        struck = false; flightTime = 0; motionTime = ChargeDuration;
                         break;
                 }
             }
@@ -2354,19 +2441,23 @@ namespace JYW.Game.ObjectMaker
                     else velocity = new Vector2(direction * rules.dashSpeed, -6.1f);
                 }
                 else velocity.x = direction * rules.dashSpeed;
-                if (actor.Body.position.x < Limits.x && direction < 0 || actor.Body.position.x > Limits.y && direction > 0)
-                    velocity.x = 0;
+                float roomLeft = direction > 0 ? Limits.y - actor.Body.position.x : actor.Body.position.x - Limits.x;
+                velocity.x = direction * Mathf.Min(Mathf.Abs(velocity.x), Mathf.Max(0, roomLeft) / Time.fixedDeltaTime);
                 actor.Body.linearVelocity = velocity;
-                if (flightTime > 0 || struck || Mathf.Abs(toHero.x)>1.55f || Mathf.Abs(toHero.y)>1.5f) return;
+                actor.SetAnimatorFloat(ObjectAnimatorGraph2D.SpeedParameter, Mathf.Abs(velocity.x));
+                float forward = toHero.x * direction;
+                if (flightTime > 0 || struck || forward < 0 || forward > ChargeReach || Mathf.Abs(toHero.y) > 1.5f) return;
+                if (toHero.sqrMagnitude > .0001f && actor.RaycastTerrain(actor.Body.position, toHero.normalized,
+                    toHero.magnitude, actor.Data.movement.groundMask)) return;
                 struck = true;
-                Hero.TryReceiveDamage(new ObjectDamageRequest(2,gameObject,actor.Body.position,.65f,.55f,ObjectDamageCause.Attack));
+                Hero.TryReceiveDamage(new ObjectDamageRequest(rules.damage,gameObject,actor.Body.position,.65f,.55f,ObjectDamageCause.Attack));
             }
             private void PlaceMine()
             {
                 if (!rules.minePrefab) return;
                 Vector2 point = Hero.Body.position;
                 point.x = Mathf.Clamp(point.x, Limits.x, Limits.y);
-                var ground = Physics2D.Raycast(new Vector2(point.x,point.y+.6f),Vector2.down,12,1<<15);
+                var ground = actor.RaycastTerrain(new Vector2(point.x,point.y+.6f),Vector2.down,12,actor.Data.movement.groundMask);
                 if (!ground.collider) return;
                 var mine = UnityEngine.Object.Instantiate(rules.minePrefab, ground.point+Vector2.up*.33f, Quaternion.identity, transform.parent);
                 mines.Add(new SpecialMine(actor, mine, rules, target, allowed));
@@ -2385,12 +2476,27 @@ namespace JYW.Game.ObjectMaker
             private ObjectActor2D Hero => target?.Invoke();
             private ObjectActor2D owner;
             private SpriteRenderer visual;
+            private readonly LineRenderer perimeter;
             private float age;
             private bool exploded;
-            public SpecialMine(ObjectActor2D source,GameObject instance,SpecialAttackSettings rules, Func<ObjectActor2D> target, Func<bool> allowed)
+            public SpecialMine(EnemyActor2D source,GameObject instance,SpecialAttackSettings rules, Func<ObjectActor2D> target, Func<bool> allowed)
             {
                 this.target=target;this.allowed=allowed;owner=source;gameObject=instance;visual=instance.GetComponent<SpriteRenderer>();
                 fuse=rules.fuse;radius=rules.radius;damage=rules.damage;
+                if (source.tellPrefab && source.tellPrefab.TryGetComponent<LineRenderer>(out var line))
+                {
+                    perimeter = Instantiate(line, transform);
+                    perimeter.name = "Mine radius";
+                    perimeter.useWorldSpace = perimeter.loop = perimeter.enabled = true;
+                    perimeter.positionCount = 48;
+                    perimeter.startWidth = perimeter.endWidth = .045f;
+                    for (int i = 0; i < perimeter.positionCount; i++)
+                    {
+                        float angle = i * (2 * Mathf.PI / perimeter.positionCount);
+                        perimeter.SetPosition(i, transform.position + new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0) * radius);
+                    }
+                    perimeter.startColor = perimeter.endColor = new Color(1, .73f, .26f, .4f);
+                }
             }
 
             public void Tick()
@@ -2402,10 +2508,13 @@ namespace JYW.Game.ObjectMaker
                 if (!exploded)
                 {
                     float pulse = (Mathf.Sin(age*(12+t*16))+1)*.5f;
+                    if (perimeter)
+                        perimeter.startColor = perimeter.endColor = new Color(1, .73f - .55f * t, .16f, .36f + t * .33f + pulse * .25f);
                     visual.color = Color.Lerp(Color.white,new Color(1,.28f,.10f),pulse*t);
                     transform.localScale = Vector3.one*(.61f+.1f*pulse);
                     if (age < fuse) return;
                     exploded = true;
+                    if (perimeter) perimeter.enabled = false;
                     if (Vector2.Distance(Hero.transform.position,transform.position) <= radius)
                         Hero.TryReceiveDamage(new ObjectDamageRequest(damage,owner.gameObject,transform.position,.65f,.8f,ObjectDamageCause.Attack));
                 }
@@ -2427,7 +2536,7 @@ namespace JYW.Game.ObjectMaker
             private readonly Action<string,GameObject> signal;
             private Transform transform => stroke.transform;
             private bool shown;
-            private float since;
+            private LineRenderer lane;
             private static float lastSignal;
 
             public TellMotor(EnemyActor2D enemy,LineRenderer line,Action<string,GameObject> signal)
@@ -2436,29 +2545,62 @@ namespace JYW.Game.ObjectMaker
                 brain=actor.GetComponent<EnemyActor2D>();
             }
             public bool Alive => stroke && actor;
+            internal void Hide()
+            {
+                if (stroke) stroke.enabled = false;
+                if (lane) lane.enabled = false;
+                shown = false;
+            }
             public void Draw()
             {
+                bool special = brain.Special?.IsWarning == true;
                 bool winding = actor && !actor.IsDead && brain && brain.BrainEnabled &&
-                    brain.State == ObjectBrainState.AttackPrepare && brain.ActiveRule != null;
-                if (!winding) { stroke.enabled = false; shown = false; return; }
-                if (!shown)
+                    (special || brain.State == ObjectBrainState.AttackPrepare && brain.ActiveRule != null);
+                if (!winding) { Hide(); return; }
+                if (!shown && !special)
                 {
-                    shown = true; since = Time.time;
-                    var pattern = brain.ActiveRule.settings.attackPattern;
+                    var pattern = brain.activeAttackPattern;
                     if ((pattern == ObjectAttackPattern.HeavySmash || pattern == ObjectAttackPattern.Charge) &&
-                        actor.SpriteRenderer.isVisible && Time.unscaledTime - lastSignal > .36f)
+                        actor.SpriteRenderer && actor.SpriteRenderer.isVisible && Time.unscaledTime - lastSignal > .36f)
                     {
                         lastSignal = Time.unscaledTime;
                         signal?.Invoke("Enemy.HeavyTell",actor.gameObject);
                     }
                 }
+                shown = true;
                 int face = actor.IsFacingRight ? 1 : -1;
-                float phase = Mathf.Clamp01((Time.time - since) / Mathf.Max(.05f,brain.ActiveRule.settings.prepareSeconds));
+                float phase = special ? brain.Special.Progress :
+                    Mathf.Clamp01(1 - brain.stateTimer / Mathf.Max(.01f, brain.windupDuration));
                 Bounds bounds = actor.BodyCollider.bounds;
                 transform.position = bounds.center + new Vector3(face * (bounds.extents.x + .12f), bounds.extents.y * .52f, 0);
                 transform.localScale = new Vector3(face * (.85f + .55f * phase), 1.05f, 1);
                 stroke.startColor = stroke.endColor = Color.Lerp(ready,imminent,phase*phase);
                 stroke.enabled = true;
+                float reach = special ? brain.Special.WarningReach : 0f;
+                if (reach < .4f)
+                {
+                    if (lane) lane.enabled = false;
+                    return;
+                }
+                if (!lane)
+                {
+                    lane = Instantiate(stroke, actor.transform);
+                    lane.name = "Charge warning";
+                    lane.useWorldSpace = true;
+                    lane.positionCount = 5;
+                    lane.transform.localScale = Vector3.one;
+                }
+                lane.enabled = true;
+                var start = new Vector3(bounds.center.x, bounds.min.y + .2f, 0);
+                var end = start + Vector3.right * (face * reach);
+                lane.SetPosition(0, start);
+                lane.SetPosition(1, end);
+                lane.SetPosition(2, end + new Vector3(-face * .28f, .14f, 0));
+                lane.SetPosition(3, end);
+                lane.SetPosition(4, end + new Vector3(-face * .28f, -.14f, 0));
+                lane.startColor = new Color(1, .42f, .1f, .24f + phase * .4f);
+                lane.endColor = Color.Lerp(ready, imminent, phase * phase);
+                lane.widthMultiplier = .76f + .6f * phase;
             }
         }
 
@@ -2528,15 +2670,19 @@ namespace JYW.Game.ObjectMaker
             private readonly Vector2 velocity;
             private readonly int damage;
             private readonly float invulnerability,knockback,expires;
+            private readonly LayerMask terrain;
+            private readonly List<RaycastHit2D> hits = new List<RaycastHit2D>(8);
             private readonly HashSet<ObjectActor2D> contacted=new HashSet<ObjectActor2D>();
             public EnemyProjectile(ObjectActor2D owner,Vector2 position,Vector2 velocity,int damage,float invulnerability,float knockback,float lifetime,Color color)
             {
                 this.owner=owner;this.velocity=velocity;this.damage=Mathf.Max(0,damage);
+                terrain=owner.Data.movement.groundMask;
                 this.invulnerability=Mathf.Max(0,invulnerability);this.knockback=Mathf.Max(0,knockback);expires=Time.time+Mathf.Max(.1f,lifetime);
                 instance=new GameObject(owner.name+"_Projectile");instance.transform.position=position;
                 UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(instance,owner.gameObject.scene);
                 var renderer=instance.AddComponent<SpriteRenderer>();renderer.sprite=GetProjectileSprite();renderer.color=color;
                 renderer.sortingOrder=owner.SpriteRenderer ? owner.SpriteRenderer.sortingOrder+2 : 2;
+                instance.transform.right=velocity.normalized;
                 projectileBody=instance.AddComponent<Rigidbody2D>();projectileBody.bodyType=RigidbodyType2D.Kinematic;
                 projectileBody.gravityScale=0;projectileBody.collisionDetectionMode=CollisionDetectionMode2D.Continuous;
                 var collider=instance.AddComponent<CircleCollider2D>();collider.radius=.16f;collider.isTrigger=true;
@@ -2548,14 +2694,15 @@ namespace JYW.Game.ObjectMaker
                 if(!instance) return false;
                 if(Time.time>=expires) { Dispose();return false; }
                 Vector2 delta=velocity*Time.deltaTime;
-                var hits=Physics2D.CircleCastAll(projectileBody.position,.16f,delta.normalized,delta.magnitude);
-                Array.Sort(hits,(a,b)=>a.distance.CompareTo(b.distance));
+                Physics2D.CircleCast(projectileBody.position,.16f,delta.normalized,ContactFilter2D.noFilter,hits,delta.magnitude);
                 foreach(var hit in hits)
                 {
                     if(!hit.collider) continue;
                     var candidate=hit.collider.GetComponentInParent<ObjectActor2D>();
+                    if (!candidate && !hit.collider.isTrigger && (terrain.value & (1 << hit.collider.gameObject.layer)) != 0)
+                    { Dispose(); return false; }
                     if(!candidate || candidate==owner || candidate.IsDead || candidate.Kind!=ObjectKind.Player || !contacted.Add(candidate)) continue;
-                    Vector2 sourcePosition=owner ? owner.transform.position : instance.transform.position;
+                    Vector2 sourcePosition=projectileBody.position;
                     if(candidate.TryReceiveDamage(new ObjectDamageRequest(damage,owner ? owner.gameObject : instance,sourcePosition,invulnerability,knockback,ObjectDamageCause.Attack)))
                     { Dispose();return false; }
                 }
@@ -2565,17 +2712,29 @@ namespace JYW.Game.ObjectMaker
             private static Sprite GetProjectileSprite()
             {
                 if(projectileSprite) return projectileSprite;
-                const int size=16;
-                var texture=new Texture2D(size,size,TextureFormat.RGBA32,false) {name="Enemy Projectile",filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp,hideFlags=HideFlags.HideAndDontSave};
-                var pixels=new Color32[size*size];Vector2 center=new Vector2((size-1)*.5f,(size-1)*.5f);float radius=size*.46f;
-                for(int y=0;y<size;y++) for(int x=0;x<size;x++)
+                // The bright core matches the .16 m collision radius. A softer tapered tail
+                // indicates the incoming direction without enlarging the apparent danger area.
+                const int width = 64, height = 32;
+                const float radius = 10f;
+                var texture=new Texture2D(width,height,TextureFormat.RGBA32,false) {name="Enemy Projectile",filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp,hideFlags=HideFlags.HideAndDontSave};
+                var pixels=new Color32[width*height];
+                var center = new Vector2(47, 16);
+                var ember = new Color(1f, .36f, .07f);
+                var rim = new Color(.53f, .09f, .05f);
+                var core = new Color(1f, .98f, .79f);
+                for(int y=0;y<height;y++) for(int x=0;x<width;x++)
                 {
-                    float distance=Vector2.Distance(new Vector2(x,y),center);
-                    byte alpha=distance<=radius ? (byte)Mathf.RoundToInt(Mathf.Clamp01(radius-distance+.5f)*255) : (byte)0;
-                    pixels[y*size+x]=new Color32(255,255,255,alpha);
+                    Vector2 p = new Vector2(x + .5f, y + .5f) - center;
+                    float r = p.magnitude / radius;
+                    float trail = Mathf.Clamp01(1f + p.x / center.x);
+                    float tail = p.x < 0 ? Mathf.Clamp01(trail - Mathf.Abs(p.y) / radius) : 0f;
+                    Color col = r < .84f ? Color.Lerp(core, ember, Mathf.Pow(r * 1.3f, 3)) :
+                        r < 1f ? rim : ember;
+                    col.a = r < 1f ? 1f : Mathf.Max(.4f * Mathf.Clamp01((1.55f - r) * 2), tail * .83f);
+                    pixels[y*width+x]=col;
                 }
                 texture.SetPixels32(pixels);texture.Apply(false,true);
-                projectileSprite=Sprite.Create(texture,new Rect(0,0,size,size),new Vector2(.5f,.5f),size);
+                projectileSprite=Sprite.Create(texture,new Rect(0,0,width,height),new Vector2(center.x / width, .5f),radius / .16f,0,SpriteMeshType.FullRect);
                 projectileSprite.name="Enemy Projectile Sprite";projectileSprite.hideFlags=HideFlags.HideAndDontSave;return projectileSprite;
             }
         }

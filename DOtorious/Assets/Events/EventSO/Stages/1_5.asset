@@ -578,9 +578,9 @@ MonoBehaviour:
     objective: "\uAC31\uB3C4 \uC704\uC5D0\uC11C \uC528\uC557\uC9C0\uAE30\uB97C \uB9CC\uB098\uC790"
     afterClueObjective: "\uAC31\uB3C4\uB97C \uC9C0\uB098 \uC528\uC557 \uC6B4\uBC18\uB85C\uB97C
       \uCC3E\uC790"
-    passageHint: 
-    hintPosition: {x: 0, y: 0}
-    hintRadius: 0
+    passageHint: "점프한 뒤 V를 길게 눌러 위쪽 덩굴까지 이동"
+    hintPosition: {x: 183.85, y: 8.4}
+    hintRadius: 1.85
     seedKeeperFollows: 0
     keeperJoinsAfterClue: 1
     leverDoorClosed: 0

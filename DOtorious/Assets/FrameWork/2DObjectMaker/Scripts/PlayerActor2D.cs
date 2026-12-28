@@ -47,7 +47,7 @@ namespace JYW.Game.ObjectMaker
         {
             TickSkillFlipbooks();
             if (Opening != null) Opening.DrawMotion();
-            else { combat?.DrawMotion(); Footsteps.Tick(); }
+            else { combat?.DrawMotion(); mobility?.DrawTether(); Footsteps.Tick(); }
         }
 
         private enum LocomotionSoundState
@@ -73,12 +73,23 @@ namespace JYW.Game.ObjectMaker
         private ActorAudio audioController => Playback;
 
         private readonly HashSet<ObjectActor2D> damagedThisStep = new HashSet<ObjectActor2D>();
+        private readonly List<Collider2D> attackContacts = new List<Collider2D>(16);
         private readonly List<Collider2D> attachedColliders = new List<Collider2D>();
         private float moveInput;
         private bool runInput;
         private bool grounded;
         private bool wasGrounded;
         private bool jumpAscending;
+        // A step off a ledge grants one late jump. A jump or a scripted move spends it.
+        private const float LedgeGrace = .085f;
+        private float lastSupportTime = float.NegativeInfinity;
+        private Vector2 lastSupport;
+        private float bufferedJumpUntil = -1f;
+        private void ClearJumpWindow()
+        {
+            lastSupportTime = float.NegativeInfinity;
+            bufferedJumpUntil = -1f;
+        }
         private readonly RaycastHit2D[] floorHits = new RaycastHit2D[32];
         private AttackPhase attackPhase;
         private int attackIndex = -1;
@@ -91,6 +102,7 @@ namespace JYW.Game.ObjectMaker
         private LocomotionSoundState locomotionSoundState;
         private float attackDirection = 1f;
         private GameObject skillVisual;
+        private float thrustScale;
         private Vector2 lastDashPosition;
         private readonly RaycastHit2D[] dashObstacles = new RaycastHit2D[32];
 
@@ -99,6 +111,8 @@ namespace JYW.Game.ObjectMaker
         public bool IsAttacking => attackPhase != AttackPhase.None;
         public int CurrentAttackIndex => attackIndex;
         public int CurrentComboStep => comboStep;
+        public float GetAttackCooldownRemaining(int index) =>
+            index >= 0 && index < nextAttackAt.Length ? Mathf.Max(0f, nextAttackAt[index] - Time.time) : 0f;
         public float MoveInput => moveInput;
         public bool IsRunning => Opening != null ? Opening.IsRunning : runInput && Mathf.Abs(moveInput) > 0.001f &&
                                  Settings != null && Settings.runKey != Key.None;
@@ -114,6 +128,7 @@ namespace JYW.Game.ObjectMaker
                 controlsEnabled = value;
                 if (!value)
                 {
+                    ClearJumpWindow();
                     moveInput = 0f;
                     runInput = false;
                     CancelAttack();
@@ -153,6 +168,7 @@ namespace JYW.Game.ObjectMaker
 
         protected override void OnDisable()
         {
+            ClearJumpWindow();
             ClearProjectiles();
             mobility?.EndBoardTravel(false);
             combat?.Dispose();
@@ -243,7 +259,8 @@ namespace JYW.Game.ObjectMaker
         {
             moveInput = Mathf.Clamp(horizontal, -1f, 1f);
             if (Mathf.Abs(moveInput) > 0.001f && actor != null &&
-                (!IsAttacking || Settings.attacks[attackIndex].pattern == ObjectPlayerAttackPattern.Melee))
+                (!IsAttacking || (attackPhase != AttackPhase.Active &&
+                 Settings.attacks[attackIndex].pattern == ObjectPlayerAttackPattern.Melee)))
                 actor.SetFacing(moveInput);
             ApplyHorizontalMovement();
             if (!IsAttacking)
@@ -269,9 +286,11 @@ namespace JYW.Game.ObjectMaker
                 return false;
 
             RefreshGrounded();
-            if (!grounded)
+            if (!grounded && (Time.time - lastSupportTime > LedgeGrace ||
+                body.linearVelocity.y > .05f || (body.position - lastSupport).sqrMagnitude > 1f))
                 return false;
 
+            ClearJumpWindow();
             body.linearVelocity = new Vector2(body.linearVelocity.x, 0f);
             body.AddForce(Vector2.up * Settings.jumpForce, ForceMode2D.Impulse);
             jumpAscending = true;
@@ -288,7 +307,7 @@ namespace JYW.Game.ObjectMaker
 
         public bool TryStartAttack(int index)
         {
-            if (!ControlsEnabled || (ActionAllowed != null && !ActionAllowed())) return false;
+            if (!ControlsEnabled || Time.time < hitLockUntil || (ActionAllowed != null && !ActionAllowed())) return false;
             EnsureRuntimeArrays();
             if (actor == null || actor.IsDead || Settings == null || Time.timeScale <= 0f ||
                 Settings.attacks == null || index < 0 || index >= Settings.attacks.Count)
@@ -332,6 +351,11 @@ namespace JYW.Game.ObjectMaker
             grounded = Settings != null && !jumpAscending &&
                 TryFloor(LowestSolidCollider(), 0f, reach, out _, out contact);
             GroundHit = contact;
+            if (grounded && body && ControlsEnabled && body.simulated && mobility?.IsTraveling != true)
+            {
+                lastSupportTime = Time.time;
+                lastSupport = body.position;
+            }
 
             if (actor != null)
             {
@@ -449,17 +473,27 @@ namespace JYW.Game.ObjectMaker
             SetRunInput(IsPressed(keyboard, Settings.runKey));
             SetMoveInput(horizontal);
 
-            if (WasPressedThisFrame(keyboard, Settings.jumpKey))
-                TryJump();
+            bool releasedHook = mobility?.ReleasedThisFrame == true;
+            if (releasedHook) ClearJumpWindow();
+            else
+            {
+                if (WasPressedThisFrame(keyboard, Settings.jumpKey))
+                    bufferedJumpUntil = Time.time + Mathf.Max(0, Settings.combat.inputBuffer);
+                if (Time.time <= bufferedJumpUntil) TryJump();
+            }
 
             if (Settings.attacks == null)
                 return;
             for (int i = 0; i < Settings.attacks.Count; i++)
             {
                 ObjectPlayerAttack attack = Settings.attacks[i];
+                // V is also an equip slot. Consume only the hook command so Z can still strike on release.
+                if (releasedHook && attack?.key == Settings.boardAbilityKey) continue;
                 if (attack != null && WasPressedThisFrame(keyboard, attack.key))
                 {
-                    TryStartAttack(i);
+                    // Keep only the most recent press. A successful native combo input already
+                    // owns its next step and must never also enqueue another attack.
+                    Combat.BufferAttack(TryStartAttack(i) ? -1 : i);
                     break;
                 }
             }
@@ -584,7 +618,13 @@ namespace JYW.Game.ObjectMaker
 
         private void BeginSkill(ObjectPlayerAttack attack)
         {
-            if (attack.pattern == ObjectPlayerAttackPattern.Melee) { ApplyAttackHit(attack); return; }
+            if (attack.pattern == ObjectPlayerAttackPattern.Melee)
+            {
+                // Turning during the wind-up is allowed. Keep the pose and damage on the
+                // same side for the remainder of this swing.
+                attackDirection = actor.IsFacingRight ? 1f : -1f;
+                return;
+            }
             if (attack.pattern == ObjectPlayerAttackPattern.Projectile)
             { LaunchProjectile(attack, SkillOrigin(attack), attackDirection); return; }
             lastDashPosition = body.position;
@@ -597,6 +637,7 @@ namespace JYW.Game.ObjectMaker
                 var renderer = skillVisual.GetComponent<SpriteRenderer>();
                 if (renderer != null && renderer.sprite != null)
                     scale.x *= attack.range / Mathf.Max(0.01f, renderer.sprite.bounds.size.x * Mathf.Abs(scale.x));
+                thrustScale = scale.x;
             }
             skillVisual.transform.localScale = scale;
             PlaySkillFlipbook(skillVisual, attack, attack.activeSeconds);
@@ -605,11 +646,29 @@ namespace JYW.Game.ObjectMaker
         private void TickSkill(ObjectPlayerAttack attack, bool ending = false)
         {
             if (skillVisual != null) skillVisual.transform.position = SkillOrigin(attack);
-            if (attack.pattern == ObjectPlayerAttackPattern.GrowingThrust)
+            if (attack.damage <= 0 || attack.range <= 0f) return;
+            if (attack.pattern == ObjectPlayerAttackPattern.Melee)
             {
+                // Player and enemy bodies can pass through each other. Include the front half
+                // of our body at point blank without extending the outer authored reach.
+                Vector2 end = ResolveAttackHitboxCenter(attackDirection, 0f) + Vector2.right * (attackDirection * attack.range);
+                DamageBox((body.position + end) * .5f, new Vector2(Mathf.Abs(end.x - body.position.x), attack.hitboxHeight), attack);
+            }
+            else if (attack.pattern == ObjectPlayerAttackPattern.GrowingThrust)
+            {
+                Vector2 origin = SkillOrigin(attack);
+                Vector2 forward = Vector2.right * attackDirection;
+                var wall = RaycastTerrain(origin, forward, attack.range, attack.obstacleMask);
+                float reach = wall ? wall.distance : attack.range;
+                if (skillVisual)
+                {
+                    var scale = skillVisual.transform.localScale;
+                    scale.x = thrustScale * (reach / attack.range);
+                    skillVisual.transform.localScale = scale;
+                }
                 float progress = ending ? 1f : Mathf.Clamp01((Time.time - (phaseEndsAt - attack.activeSeconds)) / Mathf.Max(0.01f, attack.activeSeconds * 0.65f));
-                float length = attack.range * progress;
-                if (length > 0f) DamageBox(SkillOrigin(attack) + Vector2.right * attackDirection * length * 0.5f,
+                float length = reach * progress;
+                if (length > 0f) DamageBox(origin + forward * (length * .5f),
                     new Vector2(length, attack.hitboxHeight), attack);
             }
             else if (attack.pattern == ObjectPlayerAttackPattern.Dash)
@@ -623,13 +682,25 @@ namespace JYW.Game.ObjectMaker
 
         private void DamageBox(Vector2 center, Vector2 size, ObjectPlayerAttack attack)
         {
-            foreach (var hit in Physics2D.OverlapBoxAll(center, size, 0f))
+            int count = Physics2D.OverlapBox(center, size, 0f, ContactFilter2D.noFilter, attackContacts);
+            for (int i = 0; i < count; i++)
             {
+                var hit = attackContacts[i];
+                if (!hit) continue;
                 var target = hit.GetComponentInParent<ObjectActor2D>();
                 if (target == null || target == actor || target.IsDead || target.Kind == ObjectKind.Player ||
-                    !damagedThisStep.Add(target)) continue;
-                target.TryReceiveDamage(new ObjectDamageRequest(attack.damage, gameObject, body.position,
-                    attack.targetInvulnerabilitySeconds, attack.knockback, ObjectDamageCause.Attack));
+                    damagedThisStep.Contains(target)) continue;
+                Vector2 delta = (Vector2)hit.bounds.center - body.position;
+                if (attack.pattern == ObjectPlayerAttackPattern.Melee && delta.x * attackDirection < 0f) continue;
+                if (delta.sqrMagnitude > .0001f && RaycastTerrain(body.position, delta.normalized, delta.magnitude, attack.obstacleMask))
+                    continue;
+                if (target.TryReceiveDamage(new ObjectDamageRequest(attack.damage, gameObject, body.position,
+                        attack.targetInvulnerabilitySeconds, attack.knockback, ObjectDamageCause.Attack,
+                        Combat.ComboIndex == 3 ? ObjectImpactKind.Finisher :
+                        attack.pattern == ObjectPlayerAttackPattern.GrowingThrust ||
+                        attack.pattern == ObjectPlayerAttackPattern.Melee && Combat.ComboIndex == 0
+                            ? ObjectImpactKind.Heavy : ObjectImpactKind.Light)))
+                    damagedThisStep.Add(target);
             }
         }
 
@@ -637,37 +708,6 @@ namespace JYW.Game.ObjectMaker
         {
             if (skillVisual != null) Destroy(skillVisual);
             skillVisual = null;
-        }
-
-        private void ApplyAttackHit(ObjectPlayerAttack attack)
-        {
-            if (actor == null || body == null || attack.damage <= 0 || attack.range <= 0f)
-                return;
-
-            float direction = actor.IsFacingRight ? 1f : -1f;
-            Vector2 center = ResolveAttackHitboxCenter(direction, attack.range);
-            Collider2D[] hits = Physics2D.OverlapBoxAll(
-                center,
-                new Vector2(attack.range, attack.hitboxHeight),
-                0f);
-            for (int i = 0; i < hits.Length; i++)
-            {
-                Collider2D hit = hits[i];
-                if (hit == null || hit == bodyCollider)
-                    continue;
-                ObjectActor2D target = hit.GetComponentInParent<ObjectActor2D>();
-                if (target == null || target == actor || target.IsDead ||
-                    target.Kind == ObjectKind.Player || !damagedThisStep.Add(target))
-                    continue;
-
-                target.TryReceiveDamage(new ObjectDamageRequest(
-                    attack.damage,
-                    gameObject,
-                    body.position,
-                    attack.targetInvulnerabilitySeconds,
-                    attack.knockback,
-                    ObjectDamageCause.Attack));
-            }
         }
 
         private void FinishAttack(ObjectPlayerAttack attack)
@@ -698,7 +738,9 @@ namespace JYW.Game.ObjectMaker
 
         private void OnActorDamaged(ObjectDamageResult result)
         {
+            ClearJumpWindow();
             CancelAttack();
+            combat?.BufferAttack(-1);
             hitLockUntil = Time.time + Mathf.Max(0f, Data != null ? Data.hit.hitStopSeconds : 0f);
             StopLocomotionSound();
             SetMoveInput(0f);
@@ -706,6 +748,7 @@ namespace JYW.Game.ObjectMaker
 
         private void OnActorDied(ObjectActor2D deadActor)
         {
+            mobility?.EndBoardTravel(false);
             CancelAttack();
             moveInput = 0f;
             runInput = false;
@@ -901,7 +944,8 @@ namespace JYW.Game.ObjectMaker
             private ObjectActor2D actor;
             private PlayerActor2D controller;
             private ObjectPlayerAttack light;
-            private float baseReach, baseKnockback, lightUntil = -1, dodgeUntil = -1, jumpUntil = -1;
+            private float baseReach, baseKnockback, attackUntil = -1, dodgeUntil = -1;
+            private int bufferedAttack = -1;
             private float guardUntil = -1, lastSpeed, chaseRemaining, chaseFacing;
             private int defense, damage, lastAttack = -1, lastStep = -1;
             private bool guarding;
@@ -1033,6 +1077,12 @@ namespace JYW.Game.ObjectMaker
                 if (guarding) actor.Data.core.defense = int.MaxValue;
             }
 
+            internal void BufferAttack(int index)
+            {
+                bufferedAttack = index;
+                attackUntil = index < 0 ? -1f : Time.time + tuning.inputBuffer;
+            }
+
             public void Tick()
             {
                 // A confirmed hit briefly freezes scaled time; retain the current strike and its input buffer.
@@ -1044,11 +1094,8 @@ namespace JYW.Game.ObjectMaker
                 }
                 var attacks = actor.Data.player.attacks;
                 if (light == null && LightSlot >= 0) ApplyLoadout(actor.Data.core.defense, attacks[LightSlot].damage);
-                bool nativeStart = Observe();
+                Observe();
                 var keyboard = Keyboard.current;
-                bool pressedLight = keyboard != null && light != null && light.key != Key.None && keyboard[light.key].wasPressedThisFrame;
-                if (pressedLight && !(nativeStart && ComboIndex > 0))
-                    lightUntil = Time.time + tuning.inputBuffer;
                 PrepareBindings();
                 Key runKey = actor.Data.player.runKey;
                 bool bothShifts = runKey == Key.LeftShift || runKey == Key.RightShift;
@@ -1071,7 +1118,8 @@ namespace JYW.Game.ObjectMaker
                 controller.SetRunInput(holding && (!shiftHeld || shiftDuration >= tuning.sprintHold));
                 if (!holding) shiftHeld = false;
                 if (Time.time <= dodgeUntil && TryRoll()) dodgeUntil = -1;
-                if (LightSlot >= 0 && Time.time <= lightUntil && controller.TryStartAttack(LightSlot)) lightUntil = -1;
+                if (bufferedAttack >= 0 && (Time.time > attackUntil || controller.TryStartAttack(bufferedAttack)))
+                    BufferAttack(-1);
                 Observe();
                 if (guarding && (!IsDodging || Time.time >= guardUntil)) EndGuard();
                 if (rollVisual)
@@ -1082,11 +1130,6 @@ namespace JYW.Game.ObjectMaker
                     if (progress >= 1 || !IsDodging) EndRoll();
                 }
 
-                var jumpKey = actor.Data.player.jumpKey;
-                if (keyboard != null && jumpKey != Key.None && keyboard[jumpKey].wasPressedThisFrame &&
-                    !controller.IsGrounded && actor.Body.linearVelocity.y < -.01f)
-                    jumpUntil = Time.time + tuning.inputBuffer;
-                if (Time.time <= jumpUntil && controller.IsGrounded && controller.TryJump()) jumpUntil = -1;
             }
 
             private float RollProgress(bool rolling)
@@ -1116,12 +1159,13 @@ namespace JYW.Game.ObjectMaker
             {
                 if (!actor || !controller) return;
                 bool rolling = IsDodging;
-                bool show = controller.isActiveAndEnabled && controller.ControlsEnabled && !actor.IsDead && (!controller.IsAttacking || rolling);
+                bool grappling = controller.mobility?.IsGrappling == true;
+                bool show = controller.isActiveAndEnabled && (controller.ControlsEnabled || grappling) && !actor.IsDead && (!controller.IsAttacking || rolling);
                 if (show && actor.Animator && actor.Animator.isActiveAndEnabled)
                     show = actor.Animator.GetCurrentAnimatorStateInfo(0).shortNameHash != Animator.StringToHash(ObjectAnimatorGraph2D.HitParameter);
                 float progress = RollProgress(rolling);
                 motion.Draw(actor.SpriteRenderer, actor.Data.player.motion, controller.IsGrounded,
-                    actor.Body.linearVelocity.y, show, progress);
+                    grappling ? controller.mobility.PullSpeedY : actor.Body.linearVelocity.y, show, progress);
                 AlignBoots(actor.SpriteRenderer, show && controller.IsGrounded ? controller.GroundHit : default,
                     actor.Data.player.motion?.soleAdjustment ?? 0);
             }
@@ -1165,7 +1209,7 @@ namespace JYW.Game.ObjectMaker
                 artwork.localPosition += visualFootOffset;
             }
 
-            private static Vector2[] SoleOutline(Sprite sprite)
+            internal static Vector2[] SoleOutline(Sprite sprite)
             {
                 var texture = sprite.texture;
                 // Packed or non-readable third-party artwork still uses its authored mesh.
@@ -1183,10 +1227,10 @@ namespace JYW.Game.ObjectMaker
                 return points.ToArray();
             }
 
-            private bool Observe()
+            private void Observe()
             {
                 int attack = controller.CurrentAttackIndex, step = controller.CurrentComboStep;
-                if (attack == lastAttack && step == lastStep) return false;
+                if (attack == lastAttack && step == lastStep) return;
                 lastAttack = attack;
                 lastStep = step;
                 chaseRemaining = 0;
@@ -1215,7 +1259,6 @@ namespace JYW.Game.ObjectMaker
                     signal?.Invoke("Player.Attack" + (step + 1), actor.gameObject);
                     StrikeStarted?.Invoke(step + 1);
                 }
-                return true;
             }
 
             private void TuneStrike()
@@ -1234,14 +1277,19 @@ namespace JYW.Game.ObjectMaker
                 chaseFacing = actor.IsFacingRight ? 1 : -1;
                 float closest = float.PositiveInfinity;
                 var center = ownBounds.center;
-                foreach (var collider in Physics2D.OverlapCircleAll(center, light.range + tuning.chaseDistance + ownBounds.extents.x))
+                int count = Physics2D.OverlapCircle(center, light.range + tuning.chaseDistance + ownBounds.extents.x,
+                    ContactFilter2D.noFilter, controller.attackContacts);
+                for (int i = 0; i < count; i++)
                 {
+                    var collider = controller.attackContacts[i];
                     var target = collider.GetComponentInParent<ObjectActor2D>();
                     if (!target || target.Kind != ObjectKind.Monster || target.IsDead || !target.BodyCollider) continue;
                     var bounds = target.BodyCollider.bounds;
                     if (Mathf.Abs(bounds.center.y - center.y) > (bounds.extents.y + ownBounds.extents.y) * .65f) continue;
                     float forward = (bounds.center.x - center.x) * chaseFacing;
                     if (forward <= 0) continue;
+                    Vector2 delta = bounds.center - center;
+                    if (controller.RaycastTerrain(center, delta.normalized, delta.magnitude, light.obstacleMask)) continue;
                     float gap = forward - ownBounds.extents.x - bounds.extents.x;
                     if (gap < light.range + tuning.chaseDistance) closest = Mathf.Min(closest, gap);
                 }
@@ -1310,7 +1358,8 @@ namespace JYW.Game.ObjectMaker
                     light.range = baseReach;
                     light.knockback = baseKnockback;
                 }
-                lightUntil = dodgeUntil = jumpUntil = -1;
+                BufferAttack(-1);
+                dodgeUntil = -1;
                 chaseRemaining = lastSpeed = 0;
                 lastAttack = lastStep = -1;
             }
@@ -1380,8 +1429,16 @@ namespace JYW.Game.ObjectMaker
             private Animator introAnimator => actor.Animator;
             private readonly RaycastHit2D[] introFloorHits = new RaycastHit2D[16];
             private readonly PlayerMotionPlayback motion = new PlayerMotionPlayback();
+            private readonly Dictionary<Sprite, Vector2[]> soles = new();
+            private Transform adjustedArt;
+            private Vector3 authoredPosition, adjustedPosition;
             private float introRollDuration;
-            public bool IntroMoveAllowed { get; set; }
+            private bool moveAllowed;
+            public bool IntroMoveAllowed
+            {
+                get => moveAllowed;
+                set { moveAllowed = value; if (!value) RestoreOpeningArt(); }
+            }
             public bool IntroDashAllowed { get; set; }
             public bool IsRunning => sprinting;
             public bool IsGrounded => introBody.position.y <= OpeningFloor(introBody.position.x) + .035f && verticalSpeed <= 0;
@@ -1398,11 +1455,57 @@ namespace JYW.Game.ObjectMaker
             {
                 if (IntroAutoStep) SimulateIntroControls(Time.fixedDeltaTime);
             }
-            public void DrawMotion() => motion.Draw(actor.SpriteRenderer, actor.Data.player.motion, IsGrounded,
-                verticalSpeed, IntroMoveAllowed, rollTime > .0001f ? 1 - rollTime / Mathf.Max(.01f, introRollDuration) : -1);
+            private void RestoreOpeningArt()
+            {
+                // A timeline may already have replaced our pose. Leave its authored keys intact.
+                if (adjustedArt && adjustedArt.localPosition == adjustedPosition)
+                    adjustedArt.localPosition = authoredPosition;
+                adjustedArt = null;
+            }
+
+            public void DrawMotion()
+            {
+                RestoreOpeningArt();
+                var renderer = actor.SpriteRenderer;
+                var profile = actor.Data.player.motion;
+                bool grounded = IsGrounded;
+                motion.Draw(renderer, profile, grounded, verticalSpeed, IntroMoveAllowed,
+                    rollTime > .0001f ? 1 - rollTime / Mathf.Max(.01f, introRollDuration) : -1);
+                if (!IntroMoveAllowed || !grounded || !renderer || !renderer.sprite ||
+                    renderer.transform == actor.transform || profile == null || profile.soleAdjustment <= 0) return;
+
+                // The intro uses a kinematic player and its own physics scene. Sample the
+                // snow under each painted foot, including the sloped road into the village.
+                var art = renderer.transform;
+                if (!art.parent) return;
+                if (!soles.TryGetValue(renderer.sprite, out var points))
+                    soles[renderer.sprite] = points = CombatMotor.SoleOutline(renderer.sprite);
+                var left = new Vector2(0, float.PositiveInfinity);
+                var right = left;
+                foreach (var point in points)
+                {
+                    var local = point;
+                    if (renderer.flipX) local.x = -local.x;
+                    if (renderer.flipY) local.y = -local.y;
+                    if (local.y >= 0) continue;
+                    Vector2 world = art.TransformPoint(local);
+                    if (local.x < 0 && world.y < left.y) left = world;
+                    if (local.x >= 0 && world.y < right.y) right = world;
+                }
+                float gap = float.PositiveInfinity;
+                if (!float.IsInfinity(left.y)) gap = left.y - OpeningFloor(left.x);
+                if (!float.IsInfinity(right.y)) gap = Mathf.Min(gap, right.y - OpeningFloor(right.x));
+                if (float.IsInfinity(gap)) return;
+                float offset = Mathf.Clamp(-gap, -profile.soleAdjustment, profile.soleAdjustment);
+                adjustedArt = art;
+                authoredPosition = art.localPosition;
+                adjustedPosition = authoredPosition + art.parent.InverseTransformVector(Vector3.up * offset);
+                art.localPosition = adjustedPosition;
+            }
 
         private float introHorizontal, introFacing = 1, rollFacing, rollTime, shiftTime, verticalSpeed;
         private float previousIntroX, introFootDistance;
+        private float jumpBuffer, ledgeTime;
         private bool shiftArmed, sprinting, rollRequested, jumpRequested, lastTravel, lastDash, moved, dashed, otherFoot;
         private readonly RaycastHit2D[] introHits = new RaycastHit2D[16];
         public bool IntroAutoStep { get; set; } = true;
@@ -1443,6 +1546,13 @@ namespace JYW.Game.ObjectMaker
             previousIntroX = introBody.position.x;
             float floor = OpeningFloor(introBody.position.x);
             bool grounded = introBody.position.y <= floor + .035f && verticalSpeed <= 0;
+            if (!IntroMoveAllowed) jumpBuffer = ledgeTime = 0;
+            else
+            {
+                ledgeTime = grounded ? LedgeGrace : Mathf.Max(0, ledgeTime - dt);
+                jumpBuffer = jumpRequested ? Mathf.Max(dt, data.player.combat.inputBuffer) : Mathf.Max(0, jumpBuffer - dt);
+            }
+            bool takeOff = jumpBuffer > 0 && ledgeTime > 0;
             if (travelled > .001f) {
                 if (lastTravel && !moved) { movedCallback?.Invoke(); moved = true; }
                 if (lastDash) { ++IntroDashCount; if (!dashed) dashedCallback?.Invoke(); dashed = true; }
@@ -1483,19 +1593,20 @@ namespace JYW.Game.ObjectMaker
             lastDash = lastTravel && (rollStarted || (sprinting && !dashed));
             if (rolling) rollTime = lastTravel ? Mathf.Max(0,rollTime-dt) : 0;
             if (introAnimator && introAnimator.isActiveAndEnabled) {
-                introAnimator.SetBool("IsGrounded",grounded && !jumpRequested);
+                introAnimator.SetBool("IsGrounded",grounded && !takeOff);
                 bool rollClip = rolling && data.player.motion?.roll;
                 introAnimator.SetBool("IsRunning",sprinting || (rolling && !rollClip));
                 introAnimator.SetFloat("MoveSpeed",rollClip ? Mathf.Abs(introHorizontal)*speed : distance/dt);
             }
             if (rollTime > 0 && !data.player.motion?.roll) introVisual.Rotate(0,0,-rollFacing*dt*1800);
             else introVisual.localRotation = Quaternion.identity;
-            if (jumpRequested && grounded && IntroMoveAllowed) {
+            if (takeOff) {
+                jumpBuffer = ledgeTime = 0;
                 verticalSpeed = data.player.jumpForce; signal?.Invoke("Player.Jump",introBody.gameObject);
             }
             jumpRequested = false;
             float height = introBody.position.y;
-            if (grounded && verticalSpeed <= 0) height = nextFloor;
+            if (grounded && verticalSpeed <= 0 && floor - nextFloor < .24f) height = nextFloor;
             if (height > nextFloor+.001f || verticalSpeed > 0) {
                 float gravity = cfg.gravity * data.player.gravityScale;
                 verticalSpeed -= gravity * (verticalSpeed < 0f ? data.player.fallGravityMultiplier : 1f) * dt;
@@ -1532,6 +1643,7 @@ namespace JYW.Game.ObjectMaker
         private void ResetOpeningMotion()
         {
             introHorizontal=rollFacing=rollTime=shiftTime=verticalSpeed=previousIntroX=introFootDistance=0;
+            jumpBuffer = ledgeTime = 0;
             introFacing=1; IntroDashCount=0; IntroAutoStep=true;
             IntroMoveAllowed=IntroDashAllowed=false;
             shiftArmed=sprinting=rollRequested=jumpRequested=lastTravel=lastDash=moved=dashed=otherFoot=false;
@@ -1553,6 +1665,13 @@ namespace JYW.Game.ObjectMaker
             private readonly Func<bool> allowed;
             private LineRenderer tether;
             public bool IsTraveling => boardTravel != null;
+            public bool IsGrappling => boardTravel?.kind == MobilityKind.Grapple;
+            public bool ReleasedThisFrame => releasedFrame == Time.frameCount;
+            public bool HookObstructed => Time.time < obstructionUntil;
+            private float obstructionUntil;
+            internal float PullSpeedY { get; private set; }
+            private int releasedFrame = -1;
+            private Vector2 lastStandingPosition;
             private float chainUntil;
             public bool CanChainUp => Time.time < chainUntil && !actor.IsGrounded;
             public MobilityMotor(PlayerActor2D actor, Func<bool> allowed) { this.actor=actor; this.allowed=allowed; }
@@ -1569,7 +1688,6 @@ namespace JYW.Game.ObjectMaker
         }
         private Vector2 boardOrigin, boardTarget, boardWaypoint;
         private float boardElapsed;
-        private PlayerActor2D boardController;
         private float boardGravity;
         private int boardSpriteOrder;
         private CapsuleCollider2D boardCapsule;
@@ -1578,17 +1696,18 @@ namespace JYW.Game.ObjectMaker
 
         public bool Begin(MobilityPoint selected, LineRenderer line)
         {
-            if (IsTraveling || !actor || actor.IsDead || (allowed != null && !allowed())) return false;
+            if (selected == null || IsTraveling || !actor || actor.IsDead || !actor.Body || !actor.BodyCollider ||
+                (allowed != null && !allowed())) return false;
             chainUntil = 0;
-            tether = line;
+            obstructionUntil = 0;
             Vector2 pos = actor.Body.position;
             var shape = actor.BodyCollider.bounds;
             float sole = pos.y - shape.min.y;
             Vector2 target = selected.destination + Vector2.up * (sole + .065f);
             if (!BoardSpaceOpen(target, shape)) return false;
             boardTravel = selected;
-            boardController = actor;
-            boardOrigin = actor.Body.position;
+            tether = line;
+            boardOrigin = lastStandingPosition = pos;
             boardTarget = target;
             boardStandingBounds = shape;
             boardElapsed = 0;
@@ -1617,13 +1736,59 @@ namespace JYW.Game.ObjectMaker
                 boardWaypoint = selected.releaseInAir ? target : new Vector2(clearX, target.y + .14f);
                 if (selected.approach != Vector2.zero)
                     boardWaypoint = selected.approach + Vector2.up * (sole + .065f);
-                if (tether is LineRenderer lineRenderer)
+                actor.grounded = actor.wasGrounded = false;
+                actor.GroundHit = default;
+                actor.SetLocomotionAnimation(0, false);
+                if (Mathf.Abs(boardWaypoint.x - pos.x) > .1f) actor.SetFacing(boardWaypoint.x - pos.x);
+                PullSpeedY = (boardWaypoint - pos).normalized.y * actor.Settings.grappleSpeed;
+                if (tether)
                 {
-                    lineRenderer.enabled = true; lineRenderer.positionCount = 2;
-                    lineRenderer.SetPosition(0, pos); lineRenderer.SetPosition(1, selected.position);
+                    tether.positionCount = 9;
+                    DrawTether();
+                    tether.enabled = true;
                 }
             }
             return true;
+        }
+
+        // Read edges even while the motor owns movement. Holding the original key still chains.
+        public bool TryReleaseInput()
+        {
+            var keys = Keyboard.current;
+            if (!IsGrappling || travelPaused || keys == null || Time.timeScale <= 0 || !actor ||
+                actor.IsDead || actor.Status.IsParalyzed || (allowed != null && !allowed())) return false;
+            var settings = actor.Settings;
+            bool drop = WasPressedThisFrame(keys, settings.boardAbilityKey);
+            if (!drop && !WasPressedThisFrame(keys, settings.jumpKey)) return false;
+
+            // The jump key carries a little of the actual ascent, never a new midair jump.
+            float lift = drop || boardElapsed <= 0 ? 0 : Mathf.Clamp(PullSpeedY * .36f, 0, settings.jumpForce * .55f);
+            releasedFrame = Time.frameCount;
+            EndBoardTravel(false);
+            actor.Body.linearVelocity = Vector2.up * lift;
+            actor.jumpAscending = lift > 0;
+            actor.RefreshGrounded();
+            return true;
+        }
+
+        internal void DrawTether()
+        {
+            if (!IsGrappling || !tether) return;
+            // Render from the interpolated sprite each frame, including frames without a physics tick.
+            Vector2 anchor = tether.transform.position;
+            var bounds = actor.SpriteRenderer.bounds;
+            float grip = Mathf.Min(.36f, bounds.extents.x * .83f);
+            Vector2 hand = (Vector2)bounds.center + Vector2.right * (actor.IsFacingRight ? grip : -grip);
+            Vector2 span = anchor - hand;
+            float slack = Mathf.Min(.18f, span.magnitude * .05f) * (1 - Mathf.Clamp01(boardElapsed / .13f));
+            Vector2 normal = Vector2.Perpendicular(span.normalized);
+            int segments = tether.positionCount - 1;
+            for (int i = 0; i <= segments; ++i)
+            {
+                float t = (float)i / segments;
+                float wave = Mathf.Sin(t * Mathf.PI) * Mathf.Sin(t * Mathf.PI * 2 - boardElapsed * 28);
+                tether.SetPosition(i, Vector2.Lerp(hand, anchor, t) + normal * (slack * wave));
+            }
         }
 
         private bool BoardSolid(Collider2D collider)
@@ -1631,13 +1796,21 @@ namespace JYW.Game.ObjectMaker
             return collider && !collider.isTrigger && !collider.GetComponentInParent<ObjectActor2D>();
         }
 
-        private bool BoardSpaceOpen(Vector2 centre, Bounds shape)
+        private bool BoardSpaceOpen(Vector2 centre, Bounds shape, bool crossing = false)
         {
             // The authored destination describes feet. Test the whole capsule before committing to a tunnel.
             var size = (Vector2)shape.size - Vector2.one * .025f;
             var filter = new ContactFilter2D { useTriggers = false };
             int count = Physics2D.OverlapCapsule(centre, size, CapsuleDirection2D.Vertical, 0, filter, boardOverlaps);
-            for (int i = 0; i < count; i++) if (BoardSolid(boardOverlaps[i])) return false;
+            for (int i = 0; i < count; i++)
+            {
+                var surface = boardOverlaps[i];
+                if (!BoardSolid(surface)) continue;
+                // Passing up through a moss foothold must not count as being trapped in rock.
+                if (crossing && surface.usedByEffector && surface.TryGetComponent<PlatformEffector2D>(out var platform) &&
+                    platform.useOneWay && centre.y - shape.extents.y < surface.bounds.max.y) continue;
+                return false;
+            }
             return true;
         }
 
@@ -1650,9 +1823,10 @@ namespace JYW.Game.ObjectMaker
         private void TickBoardTravel()
         {
             if (!actor || actor.IsDead) { EndBoardTravel(false); return; }
-            // The satchel leaves the clock running, unlike the pause menu.
+            // A menu also suspends explicit physics steps in a local scene.
             if (travelPaused) return;
-            if (allowed != null && !allowed()) { EndBoardTravel(false); return; }
+            if ((allowed != null && !allowed()) || IsGrappling && actor.Status.IsParalyzed)
+            { EndBoardTravel(false); return; }
             var settings = actor.Data.player;
             var body = actor.Body;
             boardElapsed += Time.fixedDeltaTime;
@@ -1668,21 +1842,31 @@ namespace JYW.Game.ObjectMaker
             }
             Vector2 from = body.position;
             if (Vector2.Distance(from, boardWaypoint) < .06f) boardWaypoint = boardTarget;
-            Vector2 to = Vector2.MoveTowards(from, boardWaypoint, Mathf.Max(.1f, settings.grappleSpeed) * Time.fixedDeltaTime);
+            float step = Mathf.Max(.1f, settings.grappleSpeed) * Time.fixedDeltaTime;
+            Vector2 to = Vector2.MoveTowards(from, boardWaypoint, step);
             Vector2 delta = to - from;
             if (!BoardStepClear(delta))
             {
                 // A hook at a platform lip can be fired from just below it. Slide toward the open
                 // side under a ceiling, or upward alongside a wall, using the same capsule sweep.
-                var across = new Vector2(delta.x, 0);
-                var up = new Vector2(0, delta.y);
+                // Keep the pull speed along the free axis instead of slowing to a crawl at a lip.
+                var across = new Vector2(Mathf.Clamp(boardWaypoint.x - from.x, -step, step), 0);
+                var up = new Vector2(0, Mathf.Clamp(boardWaypoint.y - from.y, -step, step));
                 if (across.sqrMagnitude > .0001f && BoardStepClear(across)) to = from + across;
                 else if (up.sqrMagnitude > .0001f && BoardStepClear(up)) to = from + up;
-                else { EndBoardTravel(false); return; }
+                else
+                {
+                    obstructionUntil = Time.time + .8f;
+                    EndBoardTravel(false);
+                    return;
+                }
             }
+            PullSpeedY = (to.y - from.y) / Time.fixedDeltaTime;
+            if (Mathf.Abs(to.x - from.x) > .01f) actor.SetFacing(to.x - from.x);
             body.position = to;
             body.linearVelocity = Vector2.zero;
-            if (tether is LineRenderer line) line.SetPosition(0, to);
+            // A narrow slit may fit the tucked body only. Never rewind a manual release to launch.
+            if (boardCapsule && BoardSpaceOpen(to, boardStandingBounds, true)) lastStandingPosition = to;
             if (Vector2.Distance(to, boardTarget) < .025f) EndBoardTravel(true);
         }
 
@@ -1695,8 +1879,14 @@ namespace JYW.Game.ObjectMaker
             for (int i = 0; i < count; i++)
             {
                 var hit = boardHits[i];
-                if (BoardSolid(hit.collider) && Vector2.Dot(hit.normal, direction) < -.05f &&
-                    hit.distance < delta.magnitude + .015f) return false;
+                if (!BoardSolid(hit.collider) || Vector2.Dot(hit.normal, direction) >= -.05f ||
+                    hit.distance >= delta.magnitude + .015f) continue;
+                if (hit.collider.usedByEffector && hit.collider.TryGetComponent<PlatformEffector2D>(out var platform) && platform.useOneWay)
+                {
+                    Vector2 up = Quaternion.AngleAxis(platform.rotationalOffset, Vector3.forward) * platform.transform.up;
+                    if (Vector2.Dot(direction, up) >= 0) continue;
+                }
+                return false;
             }
             return true;
         }
@@ -1708,35 +1898,38 @@ namespace JYW.Game.ObjectMaker
             boardTravel = null;
             travelPaused = false;
             if (tether) tether.enabled = false;
+            tether = null;
             if (!actor || !actor.Body) return;
             var body = actor.Body;
             bool burrow = point.kind == MobilityKind.Burrow;
             if (boardCapsule)
             {
-                if (!reached && !BoardSpaceOpen(body.position, boardStandingBounds))
+                if (!BoardSpaceOpen(body.position, boardStandingBounds, !reached))
                 {
-                    actor.transform.position = boardOrigin;
-                    body.position = boardOrigin;
+                    reached = false;
+                    actor.transform.position = lastStandingPosition;
+                    body.position = lastStandingPosition;
                 }
                 boardCapsule.size = boardCapsuleSize;
                 boardCapsule = null;
             }
-            if (burrow)
-            {
-                actor.SpriteRenderer.sortingOrder = boardSpriteOrder;
-                actor.transform.position = reached ? boardTarget : boardOrigin;
-            }
-            body.simulated = !!(allowed == null || allowed()) && !actor.IsDead;
-            if (burrow) body.position = reached ? boardTarget : boardOrigin;
+            if (burrow) actor.SpriteRenderer.sortingOrder = boardSpriteOrder;
+            // The interpolated transform can lag behind the last physics step. Re-enabling
+            // simulation from that transform must not undo a pull or move a manual drop.
+            Vector2 exit = burrow ? (reached ? boardTarget : boardOrigin) : body.position;
+            bool simulate = (allowed == null || allowed()) && !actor.IsDead;
+            if (body.simulated != simulate) body.simulated = simulate;
+            actor.transform.position = exit;
+            body.position = exit;
             body.gravityScale = boardGravity;
             if (!body.simulated) return;
-            boardController.ControlsEnabled = allowed == null || allowed();
+            actor.ControlsEnabled = !actor.Status.IsParalyzed;
             if (!reached) return;
             if (burrow)
             {
                 body.linearVelocity = Vector2.up * Mathf.Min(4.5f, actor.Data.player.jumpForce * .48f);
                 int damage = actor.Data.player.burrowDamage;
-                foreach (var enemy in UnityEngine.Object.FindObjectsByType<EnemyActor2D>(FindObjectsSortMode.None))
+                foreach (var enemy in UnityEngine.Object.FindObjectsByType<EnemyActor2D>())
                     if (damage > 0 && enemy && enemy.isActiveAndEnabled && !enemy.IsDead && Vector2.Distance(enemy.BodyCollider.ClosestPoint(body.position), body.position) <= 1.35f)
                         enemy.TryReceiveDamage(new ObjectDamageRequest(damage, actor.gameObject, body.position, .15f, 1.5f, ObjectDamageCause.Attack));
             }
@@ -1927,6 +2120,7 @@ namespace JYW.Game.ObjectMaker
         {
             private readonly GameObject instance;
             private readonly ObjectPlayerAttack settings;
+            private readonly List<RaycastHit2D> hits = new List<RaycastHit2D>(8);
             private Vector2 velocity;
             private readonly float expires;
             public OwnedProjectile(GameObject instance,ObjectPlayerAttack settings,float direction)
@@ -1941,8 +2135,8 @@ namespace JYW.Game.ObjectMaker
                 if (!owner || owner.IsDead || Time.time >= expires) { Dispose();return false; }
                 velocity+=Physics2D.gravity*settings.projectileGravity*Time.fixedDeltaTime;
                 Vector2 delta=velocity*Time.fixedDeltaTime;
-                var hits=Physics2D.CircleCastAll(instance.transform.position,settings.projectileRadius,delta.normalized,delta.magnitude);
-                Array.Sort(hits,(a,b)=>a.distance.CompareTo(b.distance));
+                Physics2D.CircleCast(instance.transform.position,settings.projectileRadius,delta.normalized,
+                    ContactFilter2D.noFilter,hits,delta.magnitude);
                 foreach(var hit in hits)
                 {
                     if(!hit.collider || hit.transform.IsChildOf(owner.transform)) continue;
@@ -2057,8 +2251,10 @@ namespace JYW.Game.ObjectMaker
             var keyboard = Keyboard.current;
             var settings = Data.player;
             if ((ActionAllowed != null && !ActionAllowed()) || keyboard == null || settings.boardAbilityKey == Key.None ||
+                Time.timeScale <= 0 || Mobility.ReleasedThisFrame ||
                 Status.IsParalyzed || !ControlsEnabled || IsAttacking || IsDead || targets == null) return MobilityInputResult.None;
-            Vector2 position = transform.position;
+            Vector2 position = Body.position;
+            float feet = BodyCollider.bounds.min.y;
             bool chain = Mobility.CanChainUp;
             bool aimHigh = keyboard.upArrowKey.isPressed || chain;
             float best = float.PositiveInfinity;
@@ -2071,6 +2267,9 @@ namespace JYW.Game.ObjectMaker
                 if (burrow ? !canBurrow || !IsGrounded : !canHook || point.destination.y + 1f < position.y) continue;
                 float range = burrow ? settings.burrowRange : settings.grappleRange;
                 if (offset.sqrMagnitude > range * range) continue;
+                // At a shared ledge the nearest bud can be the one we just climbed.
+                if (!burrow && !point.releaseInAir && Mathf.Abs(feet - point.destination.y) < .15f &&
+                    Mathf.Abs(position.x - point.destination.x) < 1.2f) continue;
                 float score = offset.magnitude / Mathf.Max(.1f, range);
                 if (burrow == aimHigh) score += 1.1f;
                 // Above an aerial release, aiming up should chain to a reachable higher hook.

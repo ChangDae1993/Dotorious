@@ -82,6 +82,9 @@ namespace Dotorious.StoryIntro.Tests
                 Assert.That(actor.IntroMoveAllowed || actor.IntroDashAllowed || actor.IntroInteractAllowed || actor.IntroAttackAllowed, Is.False);
                 var camera = Named("IntroCamera").transform;
                 Assert.That(camera.position.y, Is.EqualTo(13f).Within(.02f));
+                CheckVillageGrounding(Named("IntroWorld"));
+                var artwork = player.SpriteRenderer.transform;
+                var authoredPosition = artwork.localPosition;
 
                 firstRegion.enabled = false;
                 yield return Tap(Key.Z);
@@ -92,6 +95,9 @@ namespace Dotorious.StoryIntro.Tests
                 yield return WaitFor(() => actor.IntroMoveAllowed, "Entry cinematic releases Walk", timeout: 15f);
                 Assert.That(camera.position.y, Is.EqualTo(2.7f).Within(.08f));
                 Assert.That(Named("IntroDotVisual").activeInHierarchy, Is.True);
+                yield return null; // Let the first movable pose reach LateUpdate.
+                Assert.That(artwork.localPosition.y - authoredPosition.y, Is.InRange(-.111f, -.05f),
+                    "The first playable pose should close the transparent margin under the boots.");
                 Assert.That(actor.IntroDashAllowed || actor.IntroInteractAllowed || actor.IntroAttackAllowed, Is.False);
                 Assert.That(Flag("TracksReady"), Is.False);
                 actor.RequestIntroDash();
@@ -102,6 +108,8 @@ namespace Dotorious.StoryIntro.Tests
 
                 yield return TravelUntil(() => Named("IntroResident").activeInHierarchy, 1, "Resident arrives");
                 Assert.That(actor.IntroMoveAllowed || actor.IntroInteractAllowed, Is.False);
+                Assert.That(artwork.localPosition, Is.EqualTo(authoredPosition),
+                    "The resident cinematic must regain the original artwork transform.");
                 yield return WaitFor(() => Flag("ResidentReady"), "Resident finish arrival");
                 Assert.That(actor.IntroMoveAllowed && actor.IntroInteractAllowed, Is.True);
                 yield return TravelUntil(() => body.position.x >= 25.05f, 1, "Approach resident");
@@ -252,6 +260,29 @@ namespace Dotorious.StoryIntro.Tests
         {
             if (value == null) PlayerPrefs.DeleteKey(key);
             else PlayerPrefs.SetString(key, value);
+        }
+
+        private void CheckVillageGrounding(GameObject world)
+        {
+            var props = world.GetComponentsInChildren<SpriteRenderer>(true)
+                .Where(item => item.name is "House" or "HouseDamaged" or "Well" or "Keeper" or "Villager").ToArray();
+            Assert.That(props.Length, Is.EqualTo(8), "Include both versions of the house.");
+            Physics2D.SyncTransforms();
+            foreach (var prop in props)
+            {
+                // Probe both ends of the foundation. Its centre alone can sit
+                // perfectly on a slope even when half the house hangs in the air.
+                var bounds = prop.sprite.bounds;
+                foreach (float side in new[] { -.8f, 0f, .8f })
+                {
+                    Vector2 foot = prop.transform.TransformPoint(bounds.center.x + side * bounds.extents.x,
+                        bounds.min.y, 0);
+                    var hit = physics.Raycast(foot + Vector2.up, Vector2.down, 2, LayerMask.GetMask("Ground"));
+                    Assert.That(hit.collider, Is.Not.Null, $"{prop.name} at {foot} has no footing");
+                    Assert.That(foot.y - hit.point.y, Is.InRange(-.15f, .02f),
+                        $"{prop.name} at {foot} doesn't meet the snow surface");
+                }
+            }
         }
 
         private void Step()

@@ -10,6 +10,10 @@ namespace JYW.Game.ObjectMaker
         Script
     }
 
+    // Carried with the hit so a projectile still has its own impact when its owner
+    // has already switched to a different attack.
+    public enum ObjectImpactKind { Light, Heavy, Finisher }
+
     public readonly struct ObjectDamageRequest
     {
         public readonly int Amount;
@@ -18,6 +22,7 @@ namespace JYW.Game.ObjectMaker
         public readonly float InvulnerabilitySeconds;
         public readonly float Knockback;
         public readonly ObjectDamageCause Cause;
+        public readonly ObjectImpactKind Impact;
 
         public ObjectDamageRequest(
             int amount,
@@ -25,7 +30,8 @@ namespace JYW.Game.ObjectMaker
             Vector2 sourcePosition,
             float invulnerabilitySeconds,
             float knockback,
-            ObjectDamageCause cause)
+            ObjectDamageCause cause,
+            ObjectImpactKind impact = ObjectImpactKind.Light)
         {
             Amount = amount;
             Source = source;
@@ -33,6 +39,7 @@ namespace JYW.Game.ObjectMaker
             InvulnerabilitySeconds = invulnerabilitySeconds;
             Knockback = knockback;
             Cause = cause;
+            Impact = impact;
         }
     }
 
@@ -42,17 +49,20 @@ namespace JYW.Game.ObjectMaker
         public readonly int AppliedDamage;
         public readonly int RemainingHealth;
         public readonly bool IsDead;
+        public readonly Vector2 ContactPoint;
 
         public ObjectDamageResult(
             ObjectDamageRequest request,
             int appliedDamage,
             int remainingHealth,
-            bool isDead)
+            bool isDead,
+            Vector2 contactPoint = default)
         {
             Request = request;
             AppliedDamage = appliedDamage;
             RemainingHealth = remainingHealth;
             IsDead = isDead;
+            ContactPoint = contactPoint;
         }
     }
 

@@ -38,6 +38,8 @@ namespace JYW.Game.ObjectMaker
         private Coroutine blinkCoroutine;
         private Color originalColor = Color.white;
         private SpriteRenderer[] facingRenderers = Array.Empty<SpriteRenderer>();
+        private RuntimeAnimatorController parameterSource;
+        private AnimatorControllerParameter[] animatorParameters = Array.Empty<AnimatorControllerParameter>();
         // A disabled actor component can still have a simulated body. Keep physical
         // actors until destruction, independently from the enabled gameplay registry.
         private static readonly List<ObjectActor2D> physicalActors = new List<ObjectActor2D>();
@@ -285,11 +287,14 @@ namespace JYW.Game.ObjectMaker
 
             invulnerableUntil = Time.time + Mathf.Max(0f, request.InvulnerabilitySeconds);
             currentHealth = Mathf.Max(0, currentHealth - appliedDamage);
+            // Sample the near surface before recoil displaces it or death disables the body.
+            Vector2 contact = bodyCollider && bodyCollider.enabled
+                ? bodyCollider.ClosestPoint(request.SourcePosition) : (Vector2)transform.position;
             ApplyKnockback(request);
             StartBlink();
 
             bool isDead = currentHealth <= 0;
-            var result = new ObjectDamageResult(request, appliedDamage, currentHealth, isDead);
+            var result = new ObjectDamageResult(request, appliedDamage, currentHealth, isDead, contact);
             SetAnimatorTrigger(ObjectAnimatorGraph2D.HitParameter);
             if (!isDead)
                 { if (UsesPrefabData) Playback.PlayOneShot(Data.hit.sound); else AudioController?.PlayOneShot(Data.hit.sound); }
@@ -555,7 +560,12 @@ namespace JYW.Game.ObjectMaker
                 string.IsNullOrWhiteSpace(parameter))
                 return false;
 
-            AnimatorControllerParameter[] parameters = animator.parameters;
+            if (parameterSource != animator.runtimeAnimatorController)
+            {
+                parameterSource = animator.runtimeAnimatorController;
+                animatorParameters = animator.parameters;
+            }
+            var parameters = animatorParameters;
             for (int i = 0; i < parameters.Length; i++)
             {
                 if (parameters[i].type == expectedType &&
@@ -576,9 +586,24 @@ namespace JYW.Game.ObjectMaker
             if (knockback <= 0f)
                 return;
 
-            float direction = Mathf.Sign(body.position.x - request.SourcePosition.x);
-            if (Mathf.Approximately(direction, 0f))
-                direction = facingRight ? -1f : 1f;
+            float dx = body.position.x - request.SourcePosition.x;
+            float direction = Mathf.Abs(dx) > .001f ? Mathf.Sign(dx) : facingRight ? -1f : 1f;
+            if (UsesPrefabData && body.simulated && bodyCollider && bodyCollider.enabled)
+            {
+                var filter = new ContactFilter2D { useTriggers = false };
+                filter.SetLayerMask(Physics2D.GetLayerCollisionMask(gameObject.layer));
+                float skin = Physics2D.defaultContactOffset;
+                int count = bodyCollider.Cast(Vector2.right * direction, filter, terrainRayHits, knockback + skin);
+                for (int i = 0; i < count; i++)
+                {
+                    var obstacle = terrainRayHits[i];
+                    if (!obstacle.collider || obstacle.normal.x * direction >= -.05f ||
+                        obstacle.collider.GetComponentInParent<ObjectActor2D>() ||
+                        Physics2D.GetIgnoreCollision(bodyCollider, obstacle.collider)) continue;
+                    knockback = Mathf.Max(0f, obstacle.distance - skin);
+                    break;
+                }
+            }
             body.position += Vector2.right * direction * knockback;
         }
 
@@ -596,7 +621,13 @@ namespace JYW.Game.ObjectMaker
                 return;
             }
             int segment = Mathf.FloorToInt(elapsed * Mathf.Max(1, settings.blinkCount) * 2f / settings.blinkSeconds);
-            SetVisualAlpha((segment & 1) == 0 ? .2f : 1f);
+            // The original art should remain readable during the impact freeze.
+            if (UsesPrefabData && segment == 0 && spriteRenderer)
+            {
+                var tint = Kind == ObjectKind.Player ? new Color(1f, .47f, .38f) : new Color(1f, .78f, .48f);
+                spriteRenderer.color = originalColor * tint;
+            }
+            else SetVisualAlpha((segment & 1) != 0 ? 1f : UsesPrefabData ? .48f : .2f);
         }
 
         private void StartBlink()
@@ -604,7 +635,7 @@ namespace JYW.Game.ObjectMaker
             if (spriteRenderer == null || Data == null || Data.hit.blinkSeconds <= 0f)
                 return;
 
-            if (ManagedWorld != null)
+            if (ManagedWorld != null || UsesPrefabData)
             {
                 if (managedBlinkStart < 0f) originalColor = spriteRenderer.color;
                 managedBlinkStart = Time.realtimeSinceStartup;
@@ -612,7 +643,10 @@ namespace JYW.Game.ObjectMaker
                 return;
             }
             if (blinkCoroutine != null)
+            {
                 StopCoroutine(blinkCoroutine);
+                RestoreVisualColor();
+            }
             blinkCoroutine = StartCoroutine(BlinkRoutine());
         }
 

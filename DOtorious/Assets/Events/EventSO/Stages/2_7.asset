@@ -81,7 +81,7 @@ MonoBehaviour:
       fuse: 1.65
       radius: 1.95
       damage: 2
-    position: {x: 24.3, y: 2.9628105}
+    position: {x: 23.58, y: 4.65719}
   decor:
   - sprite: {fileID: 21300000, guid: 955d2e91b21714b6aee3033d12ed7d32, type: 3}
     position: {x: 4.7999997, y: 1.6}

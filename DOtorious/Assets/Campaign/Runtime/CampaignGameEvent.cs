@@ -22,6 +22,7 @@ namespace Dotorious.Campaign
     {
         public CampaignMobilityKind kind;
         public Vector2 position;
+        [Tooltip("표식과 줄 끝의 표시 위치 보정. 사거리와 이동 경로는 그대로 유지")] public Vector2 markerOffset;
         [Tooltip("도착할 발밑의 월드 좌표")] public Vector2 destination;
         [Tooltip("후킹 중 바위 모서리를 지나는 발밑 좌표. (0, 0)이면 자동")] public Vector2 approach;
         [Range(0, 1), Tooltip("좁은 틈에서 몸을 모을 때의 너비 비율. 0은 평소 크기")] public float tuckWidth;

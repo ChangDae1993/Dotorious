@@ -130,7 +130,7 @@ MonoBehaviour:
     releaseInAir: 0
   - kind: 1
     position: {x: 77.4062, y: 8.2865}
-    destination: {x: 78.336, y: 8.958}
+    destination: {x: 77.98, y: 8.958}
     approach: {x: 0, y: 0}
     tuckWidth: 0
     releaseInAir: 0
@@ -148,7 +148,7 @@ MonoBehaviour:
     releaseInAir: 0
   - kind: 1
     position: {x: 119.9635, y: 18.7188}
-    destination: {x: 119.034, y: 19.375}
+    destination: {x: 119.28, y: 19.375}
     approach: {x: 0, y: 0}
     tuckWidth: 0
     releaseInAir: 0
@@ -183,8 +183,14 @@ MonoBehaviour:
     tuckWidth: 0
     releaseInAir: 0
   - kind: 1
+    position: {x: 161.625, y: 14.625}
+    destination: {x: 162.36, y: 15.292}
+    approach: {x: 161.083, y: 15.41}
+    tuckWidth: 0.72
+    releaseInAir: 0
+  - kind: 1
     position: {x: 160.54, y: 21.54}
-    destination: {x: 161.5, y: 22.208}
+    destination: {x: 161.075, y: 22.208}
     approach: {x: 159.54, y: 22.36}
     tuckWidth: 0
     releaseInAir: 0
@@ -233,6 +239,7 @@ MonoBehaviour:
     releaseInAir: 0
   - kind: 1
     position: {x: 227.8958, y: 9.724}
+    markerOffset: {x: 0, y: -1}
     destination: {x: 233.45, y: 10.917}
     approach: {x: 231.25, y: 11.05}
     tuckWidth: 0

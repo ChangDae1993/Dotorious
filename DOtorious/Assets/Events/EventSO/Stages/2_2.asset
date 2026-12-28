@@ -53,7 +53,7 @@ MonoBehaviour:
       fuse: 1.65
       radius: 1.95
       damage: 2
-    position: {x: 7.28, y: 1.9224479}
+    position: {x: 10.65, y: 4.11578}
   - enemy: {fileID: 0}
     prefab: {fileID: 8088334951527158083, guid: 45db91eb3efc5dc46b7fb93aebd50d6b, type: 3}
     special:

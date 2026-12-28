@@ -81,7 +81,7 @@ MonoBehaviour:
       fuse: 1.65
       radius: 1.95
       damage: 2
-    position: {x: 23.49, y: 2.6719642}
+    position: {x: 19.72, y: 4.90696}
   decor:
   - sprite: {fileID: 21300000, guid: 955d2e91b21714b6aee3033d12ed7d32, type: 3}
     position: {x: 4.64, y: 1.8000001}
@@ -110,9 +110,9 @@ MonoBehaviour:
     grappleAvailable: 0
     objective: 
     afterClueObjective: 
-    passageHint: 
-    hintPosition: {x: 0, y: 0}
-    hintRadius: 0
+    passageHint: "C 점프로 위쪽 발판에 올라가자"
+    hintPosition: {x: 12, y: 2.1}
+    hintRadius: 2.5
     seedKeeperFollows: 0
     keeperJoinsAfterClue: 0
     leverDoorClosed: 0

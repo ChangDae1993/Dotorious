@@ -206,6 +206,92 @@ namespace Dotorious.StoryIntro.Tests
         }
 
         [UnityTest]
+        public IEnumerator TitleNavigationKeepsSelectionAndReturnsFromSettings()
+        {
+            var logo = GameObject.Find("IntroLogo").GetComponent<Image>();
+            Assert.That(logo.sprite, Is.Not.Null);
+            Assert.IsTrue(logo.preserveAspect);
+            var title = GameObject.Find("IntroTitle").transform;
+            var cursor = title.Find("IntroNewGameHighlight");
+            var settings = title.Find("IntroOtherMenu/Settings");
+            var events = UnityEngine.EventSystems.EventSystem.current;
+            var resume = title.Find("IntroOtherMenu/Continue").GetComponent<Button>();
+            yield return Press(new[] { Key.DownArrow });
+            if (resume.IsInteractable())
+            {
+                Assert.AreEqual(resume.gameObject, events.currentSelectedGameObject);
+                yield return Press(new[] { Key.DownArrow });
+            }
+            Assert.AreEqual(settings.gameObject, events.currentSelectedGameObject);
+            yield return null;
+            yield return null;
+            Assert.That(cursor.position.y, Is.EqualTo(settings.position.y).Within(1));
+            yield return Press(Confirm);
+            Assert.IsFalse(cursor.gameObject.activeInHierarchy);
+            Assert.AreEqual("Volume", events.currentSelectedGameObject.name);
+            yield return Press(new[] { Key.Escape });
+            Assert.AreEqual(settings.gameObject, events.currentSelectedGameObject);
+            Assert.IsTrue(cursor.gameObject.activeInHierarchy);
+            Assert.IsFalse(Flag("NewGame"));
+        }
+
+        [UnityTest]
+        public IEnumerator ContinueAtTheLeverPausesAndReleasesTheHookWithoutCastingTheHammer()
+        {
+            // Setup and TearDown preserve the player's existing checkpoint and equipment.
+            PlayerPrefs.SetString(Checkpoint, "{\"stage\":4}");
+            yield return SceneManager.LoadSceneAsync(Intro, LoadSceneMode.Single);
+            yield return WaitFor(() => (manager = AllinOneManager.Instance) && GameObject.Find("IntroTitle"), "Continue title");
+            var resume = GameObject.Find("IntroOtherMenu/Continue").GetComponent<Button>();
+            Assert.That(resume.IsInteractable(), Is.True);
+            UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(resume.gameObject);
+            yield return Press(Confirm);
+            yield return WaitFor(() => manager.ActiveStage && manager.ActiveStage.number == "1-4" &&
+                manager.Player && !manager.IsBusy, "Resume lever checkpoint");
+            var hero = manager.Player.GetComponent<PlayerActor2D>();
+            yield return WaitFor(() => hero.IsGrounded && hero.ControlsEnabled, "Lever route ready");
+            yield return Press(new[] { Key.I });
+            Assert.IsTrue(manager.IsBusy);
+            Assert.AreEqual(0, Time.timeScale);
+            yield return Press(new[] { Key.Escape });
+            Assert.IsFalse(manager.IsBusy, "Closing the satchel must not also open pause.");
+            Assert.AreEqual(1, Time.timeScale);
+            yield return WaitFor(() => hero.ControlsEnabled, "Satchel releases input");
+            var hook = new[] { hero.Data.player.boardAbilityKey };
+            // Use a fixed number of frames for the short pull, even on a slow test runner.
+            Time.captureDeltaTime = 1f / 60f;
+            IEnumerator TapFrame(Key[] command)
+            {
+                Keys(command);
+                yield return null;
+                Keys(Released);
+                yield return null;
+            }
+            yield return TapFrame(hook);
+            Assert.IsTrue(hero.Mobility.IsGrappling);
+            yield return TapFrame(new[] { Key.Escape });
+            Vector2 suspended = hero.Body.position;
+            Assert.AreEqual(0, Time.timeScale);
+            yield return TapFrame(hook);
+            Assert.IsTrue(hero.Mobility.IsGrappling);
+            Assert.AreEqual(suspended, hero.Body.position);
+            var menu = UnityEngine.EventSystems.EventSystem.current;
+            Assert.AreEqual("계속하기", menu.currentSelectedGameObject.name);
+            yield return TapFrame(new[] { Key.UpArrow });
+            Assert.AreEqual("타이틀로", menu.currentSelectedGameObject.name);
+            yield return TapFrame(new[] { Key.DownArrow });
+            Assert.AreEqual("계속하기", menu.currentSelectedGameObject.name);
+            yield return TapFrame(Confirm);
+            Assert.AreEqual(1, Time.timeScale);
+            Assert.IsTrue(hero.Mobility.IsGrappling);
+            yield return TapFrame(hook);
+            Assert.IsFalse(hero.Mobility.IsTraveling);
+            Assert.IsTrue(hero.ControlsEnabled && hero.Body.simulated);
+            Assert.IsFalse(hero.IsAttacking);
+            Assert.AreEqual(1, Time.timeScale);
+        }
+
+        [UnityTest]
         public IEnumerator EmbeddedManagerDoesNotReloadItsOwnScene()
         {
             yield return new WaitForSecondsRealtime(.5f);
@@ -239,6 +325,10 @@ namespace Dotorious.StoryIntro.Tests
 
             var hero = manager.Player;
             var boss = manager.CampaignRoot.GetComponentsInChildren<ObjectActor2D>().Single(a => a != hero && !a.IsDead);
+            yield return WaitFor(() => GameObject.Find("CampaignHUD/Encounter/Boss/Fill") &&
+                GameObject.Find("CampaignHUD/Status/Skills/Skill 1"), "Campaign meters");
+            var skill = GameObject.Find("CampaignHUD/Status/Skills/Skill 1").GetComponent<Text>();
+            Assert.That(skill.text, Does.StartWith(hero.Data.player.attacks[1].key.ToString()));
             Assert.That(boss.SpriteRenderer.sprite, Is.SameAs(revealSprite),
                 "SB006's revealed unit must be the same artwork as the boss actually spawned for SG001.");
             var bossScale = boss.SpriteRenderer.transform.lossyScale;
@@ -254,6 +344,15 @@ namespace Dotorious.StoryIntro.Tests
             int initialHealth = boss.CurrentHealth;
             Assert.AreEqual(boss.MaxHealth, initialHealth, "SG-001 starts the duel at full health");
             int previousHealth = initialHealth, contacts = 0;
+            bool sawContactFlash = false, sawCameraImpact = false;
+            boss.Damaged += hit =>
+            {
+                if (hit.AppliedDamage <= 0 || hit.Request.Source != hero.gameObject) return;
+                sawCameraImpact |= manager.cameraFeel != null && manager.cameraFeel.ImpactWeight > 0f;
+                sawContactFlash |= manager.CampaignRoot.GetComponentsInChildren<SpriteRenderer>()
+                    .Any(renderer => renderer.enabled && renderer.sprite && renderer.name == "Impact" &&
+                        Vector2.Distance(renderer.transform.position, hit.ContactPoint) < .05f);
+            };
             bool melee = false;
             float nextAttack = 0;
             yield return WaitFor(() => !boss || boss.IsDead, "SG001 defeated", () =>
@@ -270,6 +369,8 @@ namespace Dotorious.StoryIntro.Tests
                 return move ? new[] { direction[0], attack[0] } : attack;
             });
             Assert.Greater(contacts, 0, "Normal keyboard attacks must wound a full-health boss before killing it.");
+            Assert.IsTrue(sawContactFlash, "The shipped combat cue should flash on the struck surface.");
+            Assert.IsTrue(sawCameraImpact, "The campaign camera must react on a confirmed strike.");
 
             var bridge = manager.CampaignRoot.GetComponentsInChildren<Transform>(true).Single(t => t.name == "TutorialBridge");
             float top = hero.Body.position.y, bottom = top;
