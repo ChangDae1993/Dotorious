@@ -197,6 +197,11 @@ namespace JYW.Game.ObjectMaker.Editor
             if (source == null)
                 throw new ArgumentNullException(nameof(source));
 
+            // A typed SO can be referenced directly by campaign assets. Changing its script
+            // would break those references, and FixedKind would silently undo a kind change
+            // after the animator had already been rewritten for the opposite role.
+            if (existingDefinition is PlayerSO or EnemySO && existingDefinition.Data.kind != source.kind)
+                throw new InvalidOperationException("PlayerSO와 EnemySO의 종류는 고정되어 있습니다. 다른 종류는 새로 만들어 주세요.");
             string applyBlocker = ObjectPrefabCatalog.ApplyBlocker(existingDefinition);
             if (!string.IsNullOrEmpty(applyBlocker)) throw new InvalidOperationException(applyBlocker);
             ObjectMakerPaths.EnsureStructure();
@@ -227,7 +232,9 @@ namespace JYW.Game.ObjectMaker.Editor
             {
                 definitionPath = AssetDatabase.GenerateUniqueAssetPath(
                     ObjectMakerPaths.GeneratedDefinitions + "/" + safeName + ".asset");
-                definition = ObjectDefinitionSO.CreateFor(data.kind);
+                // This legacy builder supports changing the role on the same definition,
+                // prefab and controller. The single-component MakePrefab path has no SO.
+                definition = ScriptableObject.CreateInstance<ObjectDefinitionSO>();
                 definition.ReplaceData(data);
                 AssetDatabase.CreateAsset(definition, definitionPath);
             }

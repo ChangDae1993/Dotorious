@@ -28,11 +28,11 @@ MonoBehaviour:
   place: "\uBCF4\uAD00\uC18C \uC785\uAD6C"
   terrain: {fileID: 100000, guid: f17a87200aad11f721cfe1517c0741dd, type: 3}
   backdrop: {fileID: 21300000, guid: e812d28cb21d4bccaddb3466df59510d, type: 3}
-  clueSprite: {fileID: 21300000, guid: 8b985c60dd363e474688878323567087, type: 3}
+  clueSprite: {fileID: 21300000, guid: f5a53b5e37df45c0b84ff0388e6a3842, type: 3}
   gateSprite: {fileID: 0}
   width: 341.33334
   terrainHeight: 30.875
-  start: {x: 282.15, y: 7.1}
+  start: {x: 282.15, y: 7.04}
   exit: {x: 290.3, y: 7.1}
   clue: {x: 283.8, y: 6.15}
   clueName: "\uBCF4\uAD00\uC18C"
@@ -47,8 +47,8 @@ MonoBehaviour:
   bridgeCollapse: {fileID: 0}
   faceLeftOnEntry: 0
   role: 0
-  keepClueVisible: 0
-  clueHeight: 1.38
+  keepClueVisible: 1
+  clueHeight: 1.12
   routeSection:
     enabled: 1
     allowExitWithEnemies: 0

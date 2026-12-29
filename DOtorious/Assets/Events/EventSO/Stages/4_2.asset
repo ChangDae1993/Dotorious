@@ -27,9 +27,9 @@ MonoBehaviour:
   number: 4-2
   place: "\uAC10\uC2DC \uAD6C\uC5ED"
   terrain: {fileID: 5435055092589368982, guid: f6293bcdefc42834e82f594de6f44727, type: 3}
-  backdrop: {fileID: 21300000, guid: a9757ffc24464d24adae06e6e97835e6, type: 3}
+  backdrop: {fileID: 21300000, guid: e40a0e6a543b4ec8a8fa3936bd25749e, type: 3}
   clueSprite: {fileID: 0}
-  gateSprite: {fileID: 21300000, guid: 215dd7cc91e931a83e6c731d115cd33a, type: 3}
+  gateSprite: {fileID: 21300000, guid: 9c83db90b0e04c31ad7e229bf51f9ebb, type: 3}
   width: 20
   terrainHeight: 8
   start: {x: 1.5, y: 2}
@@ -55,15 +55,18 @@ MonoBehaviour:
       damage: 2
     position: {x: 13.200001, y: 2.043705}
   decor:
-  - sprite: {fileID: 21300000, guid: dff1e7e242bcb926275e64b588415f0b, type: 3}
-    position: {x: 3.1999998, y: 1.3236074}
-    scale: 0.85
-  - sprite: {fileID: 21300000, guid: 08262ccf2d21478e50a8fcaf8a953ce9, type: 3}
-    position: {x: 9.4, y: 1.2428391}
-    scale: 0.68
   - sprite: {fileID: 21300000, guid: 955d2e91b21714b6aee3033d12ed7d32, type: 3}
-    position: {x: 15.6, y: 1.6}
-    scale: 0.85
+    position: {x: 3.87, y: 1.782}
+    scale: 1.04
+  - sprite: {fileID: 21300000, guid: d5530e9accd0451490a9bf3b5ef30bf5, type: 3}
+    position: {x: 5.08, y: 1.4072}
+    scale: 0.72
+  - sprite: {fileID: 21300000, guid: 1b7c0a124966481992d2dd13a6315a80, type: 3}
+    position: {x: 16.06, y: 1.5047}
+    scale: 0.86
+  - sprite: {fileID: 21300000, guid: 955d2e91b21714b6aee3033d12ed7d32, type: 3}
+    position: {x: 17.3, y: 1.558}
+    scale: 0.76
   arrival: {fileID: 11400000, guid: f3c9cf1cd0366b3a7bde688eb292dec9, type: 2}
   investigation: {fileID: 0}
   victory: {fileID: 0}

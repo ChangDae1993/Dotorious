@@ -41,9 +41,12 @@ namespace Dotorious.Campaign
             chain = Caption(health.transform.parent,"Hit chain",30,166,52,0,-152);
             chain.alignment=TextAnchor.MiddleLeft;
             streak=JourneyHud.Bar(chain.transform,"Chain time",3,-47,124,3,Amber);
-            plate=JourneyHud.Bar(objective.transform.parent,"Attack window",154,-70,246,43,Ink);
-            timeBar=JourneyHud.Bar(plate.transform,"Timing",0,-39,246,4,Red);
-            window=Caption(plate.transform,"Opening",21,246,37,0,0);
+            plate=JourneyHud.Bar(objective.transform.parent,"Attack window",64,-70,336,43,Ink);
+            timeBar=JourneyHud.Bar(plate.transform,"Timing",0,-39,336,4,Red);
+            window=Caption(plate.transform,"Opening",22,336,37,0,0);
+            window.resizeTextForBestFit=true;
+            window.resizeTextMinSize=16;
+            window.resizeTextMaxSize=22;
             sfx=health.gameObject.AddComponent<AudioSource>();
             sfx.playOnAwake=false;
             sfx.spatialBlend=0;
@@ -94,7 +97,6 @@ namespace Dotorious.Campaign
                 lastCrack=Time.unscaledTime;
                 sfx.PlayOneShot(crack, move==ObjectCombatMove.Counter ? .65f : .46f);
             }
-            if (move==ObjectCombatMove.Launcher) sawLauncher=true;
             hits=Time.time<chainUntil ? hits+1 : 1;
             chainUntil=Time.time+1.35f;
             pulse=Time.unscaledTime;
@@ -152,6 +154,8 @@ namespace Dotorious.Campaign
             bool duel=play && boss && !boss.IsDead;
             bool counter=play && hero.Combat.CounterReady;
             bool chase=play && hero.Combat.ChaseReady;
+            // A buffered C can consume the opportunity before the HUD gets its first tick.
+            if (chase || (play && hero.Combat.IsChasing)) sawLauncher=true;
             bool warn=duel && boss.IsTelegraphing;
             bool punish=duel && boss.IsExposed;
             if (punish && (!wasExposed || boss.ExposureRemaining > exposureDuration))
@@ -165,14 +169,16 @@ namespace Dotorious.Campaign
                 string caption;
                 float progress;
                 Color tint;
-                if(counter) {caption="절묘한 회피   Z 반격";progress=hero.Combat.CounterRemaining/.85f;tint=Mint;}
-                else if(chase){caption="C  공중 추격";progress=1f;tint=Amber;}
-                else if(warn)
+                // A new boss wind-up must stay readable during a pending counter or aerial follow-up.
+                if(warn)
                 {
-                    caption=Warning(boss) + (boss.GuardsFront ? "  ·  정면 방어" : "");
+                    caption=(string.IsNullOrEmpty(boss.AttackCue) ? Warning(boss) : boss.AttackCue) +
+                            (boss.GuardsFront ? "  ·  정면 방어" : "");
                     progress=boss.TelegraphProgress;
                     tint=progress>=.82f ? Amber : Red;
                 }
+                else if(counter) {caption="절묘한 회피   Z 반격";progress=hero.Combat.CounterRemaining/.85f;tint=Mint;}
+                else if(chase){caption="C  공중 추격";progress=hero.Combat.ChaseRemainingFraction;tint=Amber;}
                 else{caption="빈틈   피해 +1";progress=boss.ExposureRemaining/exposureDuration;tint=Mint;}
                 if(window.text!=caption)window.text=caption;
                 window.color=timeBar.color=tint;

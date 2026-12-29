@@ -28,8 +28,8 @@ MonoBehaviour:
   place: "\uC554\uC0C1\uC778\uC758 \uAE38 1"
   terrain: {fileID: 6166983423386977446, guid: 75b5ce36bfe467443bf7d32cfc02b2f8, type: 3}
   backdrop: {fileID: 21300000, guid: 301a0157836a405abb37b4837ab38548, type: 3}
-  clueSprite: {fileID: 21300000, guid: 4bc1714fe5ac626f515f58969123818d, type: 3}
-  gateSprite: {fileID: 21300000, guid: 215dd7cc91e931a83e6c731d115cd33a, type: 3}
+  clueSprite: {fileID: 21300000, guid: 7b257ff3f1114e928cee97b08c4fa7a4, type: 3}
+  gateSprite: {fileID: 21300000, guid: cba4d467fd8844a3b7d6aca5b7172bc7, type: 3}
   width: 30
   terrainHeight: 8
   start: {x: 1.5, y: 2}
@@ -86,11 +86,11 @@ MonoBehaviour:
   - sprite: {fileID: 21300000, guid: 955d2e91b21714b6aee3033d12ed7d32, type: 3}
     position: {x: 4.7999997, y: 1.6}
     scale: 0.85
-  - sprite: {fileID: 21300000, guid: be4eb3b11de3cc275f158a5d1886e450, type: 3}
-    position: {x: 14.1, y: 2.003601}
+  - sprite: {fileID: 21300000, guid: d5530e9accd0451490a9bf3b5ef30bf5, type: 3}
+    position: {x: 14.1, y: 1.87226}
     scale: 0.68
-  - sprite: {fileID: 21300000, guid: 4bc1714fe5ac626f515f58969123818d, type: 3}
-    position: {x: 23.4, y: 1.4150755}
+  - sprite: {fileID: 21300000, guid: 9ab430eb41934c9cb35f75cbe40444ad, type: 3}
+    position: {x: 23.4, y: 1.52416}
     scale: 0.85
   arrival: {fileID: 0}
   investigation: {fileID: 11400000, guid: 5bfcad97851c8249be192a105485fe36, type: 2}
@@ -98,8 +98,8 @@ MonoBehaviour:
   bridgeCollapse: {fileID: 0}
   faceLeftOnEntry: 0
   role: 0
-  keepClueVisible: 0
-  clueHeight: 1.05
+  keepClueVisible: 1
+  clueHeight: 1.8
   routeSection:
     enabled: 0
     allowExitWithEnemies: 0

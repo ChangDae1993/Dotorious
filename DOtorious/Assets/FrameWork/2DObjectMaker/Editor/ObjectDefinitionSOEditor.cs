@@ -17,6 +17,8 @@ namespace JYW.Game.ObjectMaker.Editor
                 EditorGUILayout.LabelField("체력", source.Data.core.maxHealth.ToString());
                 using (new EditorGUI.DisabledScope(true))
                     EditorGUILayout.ObjectField("프리팹", source.GeneratedPrefab, typeof(GameObject), false);
+                if (GUILayout.Button(target is PlayerSO ? "플레이어 설정 열기" : "적 설정 열기", GUILayout.Height(28)))
+                    ActorSettingsMenu.Open(source);
                 using (new EditorGUI.DisabledScope(!ObjectPrefabCatalog.InspectEditablePrefab(source.GeneratedPrefab).Supported))
                     if (GUILayout.Button("연결된 프리팹 편집", GUILayout.Height(28))) ObjectMakerWindow.Open(source.GeneratedPrefab);
                 return;
@@ -31,7 +33,12 @@ namespace JYW.Game.ObjectMaker.Editor
             }
 
             GUILayout.Space(8f);
-            if (GUILayout.Button("Open AllinOneEditor (Modify)", GUILayout.Height(28f)))
+            if (ActorSettingsMenu.CanOpen(target))
+            {
+                if (GUILayout.Button(ActorSettingsMenu.IsPlayer(target) ? "플레이어 설정 열기" : "적 설정 열기", GUILayout.Height(28f)))
+                    ActorSettingsMenu.Open(target);
+            }
+            else if (GUILayout.Button("Open AllinOneEditor (Modify)", GUILayout.Height(28f)))
                 ObjectMakerWindow.Open((ObjectDefinitionSO)target);
 
             if (GUILayout.Button("Modify Generated Prefab", GUILayout.Height(28f)))

@@ -154,7 +154,9 @@ internal sealed class EventStepListModel
         if ((checks & ConditionChecks.CollisionAB) != 0)
         {
             string collisionMode = group.CollisionMode == CollisionCheckMode.CurrentContact2D ? "현재 2D 접촉" : "충돌 이력";
-            parts.Add(Name(group.CollisionObjectA) + " ↔ " + Name(group.CollisionObjectB) + " " + collisionMode);
+            string action = group.CollisionMode == CollisionCheckMode.CurrentContact2D && group.ContactEvent
+                ? " → " + group.ContactEvent.name : "";
+            parts.Add(Name(group.CollisionObjectA) + " ↔ " + Name(group.CollisionObjectB) + " " + collisionMode + action);
         }
         if ((checks & ConditionChecks.ObjectState) != 0) parts.Add(Name(group.ObjectStateTarget) + " " + ObjectState(group.ObjectState));
         if ((checks & ConditionChecks.Distance) != 0) parts.Add(Name(group.DistanceObjectA) + " ↔ " + Name(group.DistanceObjectB) +

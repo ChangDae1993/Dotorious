@@ -7,6 +7,7 @@ namespace Dotorious.StoryIntro
     internal sealed class WinterTitleGraphic : MaskableGraphic
     {
         private RectTransform selection;
+        private Text instructions;
         private float selectionAge;
         private float clock;
         private bool leaving;
@@ -22,6 +23,22 @@ namespace Dotorious.StoryIntro
             rect.anchorMax = Vector2.one;
             rect.offsetMin = rect.offsetMax = Vector2.zero;
             rect.SetSiblingIndex(1); // Above the veil, below the logo and the buttons.
+            var face = Resources.Load<Font>("Fonts/GothicA1-SemiBold");
+            if (face)
+            {
+                var hint = new GameObject("Keyboard", typeof(RectTransform), typeof(Text), typeof(Shadow)).GetComponent<Text>();
+                hint.rectTransform.SetParent(rect, false);
+                hint.rectTransform.anchoredPosition = new Vector2(0, -173);
+                hint.rectTransform.sizeDelta = new Vector2(352, 28);
+                hint.alignment = TextAnchor.MiddleCenter;
+                hint.font = face;
+                hint.fontSize = 16;
+                hint.raycastTarget = false;
+                hint.color = new Color32(228, 235, 239, 255);
+                hint.GetComponent<Shadow>().effectColor = new Color32(0, 12, 26, 220);
+                hint.text = "↑ ↓   이동        Z   선택";
+                graphic.instructions = hint;
+            }
             return graphic;
         }
 
@@ -35,6 +52,7 @@ namespace Dotorious.StoryIntro
         {
             leaving = true;
             CrossFadeAlpha(0, .35f, true);
+            if (instructions) instructions.CrossFadeAlpha(0, .22f, true);
         }
 
         private void Update()

@@ -201,6 +201,38 @@ namespace JYW.Game.ObjectMaker.Tests
             Assert.Throws<InvalidOperationException>(() => ObjectMakerPrefabBuilder.Make(data, result.Definition));
             CollectionAssert.AreEqual(before, File.ReadAllBytes(result.PrefabPath)); CollectionAssert.AreEqual(graph, File.ReadAllBytes(Folder + "/User.controller"));
         }
+        [TestCase("Assets/Enemies/오일 수확 기계.prefab")]
+        [TestCase("Assets/Player/AcornPlayer.prefab")]
+        public void ReopeningActorSettingsRefreshesCleanCopiesAndPreservesDrafts(string path)
+        {
+            const string copy = Folder + "/Settings.prefab";
+            Assert.IsTrue(AssetDatabase.CopyAsset(path, copy));
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(copy);
+            var actor = prefab.GetComponent<ObjectActor2D>();
+            Assert.IsTrue(ActorSettingsMenu.Open(prefab));
+            var editor = Resources.FindObjectsOfTypeAll<EditorWindow>().Single(w => w.GetType().Name == "AllinOneEditor");
+            var draft = Current(editor);
+            Assert.IsFalse(draft.IsDirty);
+            int baseline = actor.Data.core.maxHealth;
+            using var serialized = new SerializedObject(actor);
+            void SetExternalHealth(int value)
+            {
+                serialized.Update();
+                serialized.FindProperty("embeddedData.core.maxHealth").intValue = value;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+            }
+            SetExternalHealth(baseline + 19);
+            Assert.IsTrue(ActorSettingsMenu.Open(actor));
+            Assert.AreSame(draft, Current(editor));
+            Assert.AreEqual(baseline + 19, draft.Data.core.maxHealth);
+            Assert.IsFalse(draft.HasConflict);
+            draft.Data.core.maxHealth += 3;
+            SetExternalHealth(baseline + 55);
+            Assert.IsTrue(ActorSettingsMenu.Open(actor));
+            Assert.AreEqual(baseline + 22, Current(editor).Data.core.maxHealth);
+            Assert.AreEqual(baseline + 55, actor.Data.core.maxHealth);
+            Assert.IsTrue(draft.HasConflict);
+        }
         [Test] public void FourAreasScopeDocumentsAndKeepDraftSelectionAndSearch()
         {
             var type = Find("AllinOneEditor"); var window = (EditorWindow)Call(type, "OpenDocument", new object[] { null });
@@ -234,6 +266,51 @@ namespace JYW.Game.ObjectMaker.Tests
             Instance(window, "NewObject", ObjectKind.Monster); var draft = Current(window); draft.Data.core.maxHealth = 123;
             Assert.IsFalse((bool)Instance(window, "TryOpenInArea", result.Prefab));
             Assert.AreSame(draft, Current(window)); Assert.AreEqual(123, Current(window).Data.core.maxHealth);
+        }
+        [TestCase("AcornPlayer")]
+        [TestCase("OpeningDot")]
+        public void ReopeningActorSettingsRestoresEverySpriteSubassetAndUnsavedSlot(string name)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Player/" + name + ".prefab");
+            var doc = ObjectWorkspaceDocument.CreatePrefab(prefab); temporary.Add(doc);
+            var original = prefab.GetComponent<PlayerActor2D>().Data.player.attacks;
+            int attack = original.FindIndex(a => a.visualFrames.Length >= 2);
+            Assert.GreaterOrEqual(attack, 0);
+            var record = ObjectWorkspaceRecovery.Capture(doc);
+            StringAssert.Contains($"player.attacks[{attack}].visualFrames[0]", record.json);
+            var restored = ObjectWorkspaceRecovery.Restore(record); temporary.Add(restored);
+            Assert.IsFalse(restored.IsDirty);
+            Assert.IsFalse(restored.HasConflict);
+            for (int i = 0; i < original.Count; i++)
+                CollectionAssert.AreEqual(original[i].visualFrames, restored.Data.player.attacks[i].visualFrames);
+
+            var frames = original[attack].visualFrames;
+            var changed = new[] { frames[1], null, frames[0], frames[1] };
+            doc.Data.player.attacks[attack].visualFrames = changed;
+            var unsaved = ObjectWorkspaceRecovery.Restore(ObjectWorkspaceRecovery.Capture(doc)); temporary.Add(unsaved);
+            Assert.IsTrue(unsaved.IsDirty);
+            Assert.IsFalse(unsaved.HasConflict);
+            CollectionAssert.AreEqual(changed, unsaved.Data.player.attacks[attack].visualFrames);
+            Assert.AreSame(frames[0], original[attack].visualFrames[0]);
+        }
+        [Test] public void ReopeningActorSettingsRefreshesOnlyUneditedLegacyFrameArrays()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Player/AcornPlayer.prefab");
+            var doc = ObjectWorkspaceDocument.CreatePrefab(prefab); temporary.Add(doc);
+            foreach (var attack in doc.Data.player.attacks)
+                attack.visualFrames = new Sprite[attack.visualFrames.Length];
+            var record = ObjectWorkspaceRecovery.Capture(doc);
+            record.sourceBaseline = record.baseline = record.json;
+            var restored = ObjectWorkspaceRecovery.Restore(record); temporary.Add(restored);
+            Assert.IsFalse(restored.IsDirty);
+            Assert.IsFalse(restored.HasConflict);
+            Assert.IsTrue(restored.Data.player.attacks.Any(a => a.visualFrames.Any(f => f != null)));
+            doc.Data.core.maxHealth += 17;
+            record.json = ObjectMakerJson.Export(doc.Data);
+            var changed = ObjectWorkspaceRecovery.Restore(record); temporary.Add(changed);
+            Assert.AreEqual(doc.Data.core.maxHealth, changed.Data.core.maxHealth);
+            Assert.IsTrue(changed.IsDirty);
+            Assert.IsFalse(changed.Data.player.attacks.Any(a => a.visualFrames.Any(f => f != null)));
         }
         [Test] public void EmptyReloadedStatusStillCapturesCompleteUnsavedDraft()
         {

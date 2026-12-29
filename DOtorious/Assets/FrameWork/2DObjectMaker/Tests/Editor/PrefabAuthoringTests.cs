@@ -62,6 +62,91 @@ namespace JYW.Game.ObjectMaker.Tests
             string yaml = File.ReadAllText(original.PrefabPath);
             Assert.That(yaml, Does.Contain("maxHealth: 47")); Assert.That(yaml, Does.Contain("gravityScale: 2.75"));
         }
+
+        [TestCase(ObjectKind.Player)]
+        [TestCase(ObjectKind.Monster)]
+        public void RoleSwitchKeepsLegacyDefinitionAndPrefabReferences(ObjectKind initial)
+        {
+            var data = Data(initial);
+            data.movement.groundWalker = false;
+            var built = ObjectMakerPrefabBuilder.Make(data);
+            paths.AddRange(new[] { built.PrefabPath, built.AnimatorControllerPath, built.DefinitionPath });
+            string[] guids = paths.Select(AssetDatabase.AssetPathToGUID).ToArray();
+            var original = built.Definition;
+            var opposite = initial == ObjectKind.Player ? ObjectKind.Monster : ObjectKind.Player;
+            foreach (var kind in new[] { opposite, initial })
+            {
+                var modified = original.Data.Clone();
+                modified.kind = kind;
+                built = ObjectMakerPrefabBuilder.Make(modified, original);
+                Assert.AreSame(original, built.Definition);
+                var next = new[] { built.PrefabPath, built.AnimatorControllerPath, built.DefinitionPath };
+                CollectionAssert.AreEqual(guids, next.Select(AssetDatabase.AssetPathToGUID).ToArray());
+                Assert.AreSame(built.Prefab, original.GeneratedPrefab);
+                Assert.AreEqual(kind, original.Data.kind);
+                Assert.AreSame(original, built.Prefab.GetComponent<ObjectActor2D>().Definition);
+                Assert.AreSame(original, ActorSettingsMenu.ResolveTarget(built.Prefab));
+                Assert.AreEqual(kind == ObjectKind.Player, ActorSettingsMenu.IsPlayer(original));
+                Assert.AreEqual(kind == ObjectKind.Player, built.Prefab.GetComponent<ObjectPlayerController2D>() != null);
+                Assert.AreEqual(kind == ObjectKind.Monster, built.Prefab.GetComponent<ObjectMonsterBrain2D>() != null);
+                Assert.AreEqual(kind == ObjectKind.Player ? 1f : 0f, built.Prefab.GetComponent<Rigidbody2D>().gravityScale);
+            }
+        }
+
+        [TestCase(ObjectKind.Player)]
+        [TestCase(ObjectKind.Monster)]
+        public void RoleSwitchOnExplicitTypedAssetLeavesAllLinkedAssetsIntact(ObjectKind kind)
+        {
+            ObjectMakerPaths.EnsureGeneratedStructure();
+            var definition = ObjectDefinitionSO.CreateFor(kind);
+            string path = ObjectMakerPaths.GeneratedDefinitions + "/" + Name + ".asset";
+            AssetDatabase.CreateAsset(definition, path);
+            paths.Add(path);
+            var built = ObjectMakerPrefabBuilder.Make(Data(kind), definition);
+            paths.AddRange(new[] { built.PrefabPath, built.AnimatorControllerPath });
+            Assert.AreSame(definition, built.Definition);
+            Assert.AreSame(definition, ActorSettingsMenu.ResolveTarget(built.Prefab));
+            string prefabGuid = AssetDatabase.AssetPathToGUID(built.PrefabPath);
+            var modified = definition.Data.Clone();
+            modified.core.maxHealth += 8;
+            // The successful rebuild forces a reimport and may replace Unity's managed wrapper.
+            built = ObjectMakerPrefabBuilder.Make(modified, definition);
+            Assert.AreEqual(prefabGuid, AssetDatabase.AssetPathToGUID(built.PrefabPath));
+            Assert.AreSame(built.Prefab, definition.GeneratedPrefab);
+            Assert.AreEqual(modified.core.maxHealth, definition.Data.core.maxHealth);
+            var contents = paths.Select(File.ReadAllText).ToArray();
+            modified.kind = kind == ObjectKind.Player ? ObjectKind.Monster : ObjectKind.Player;
+            Assert.Throws<InvalidOperationException>(() => ObjectMakerPrefabBuilder.Make(modified, definition));
+            Assert.AreEqual(kind, definition.Data.kind);
+            Assert.AreSame(built.Prefab, definition.GeneratedPrefab);
+            Assert.AreSame(definition, built.Prefab.GetComponent<ObjectActor2D>().Definition);
+            CollectionAssert.AreEqual(contents, paths.Select(File.ReadAllText).ToArray());
+        }
+
+        [TestCase(ObjectKind.Player)]
+        [TestCase(ObjectKind.Monster)]
+        public void RoleSwitchOnSingleActorPrefabKeepsItsAssetAndOneMatchingActor(ObjectKind initial)
+        {
+            var built = Build(initial);
+            var guid = AssetDatabase.AssetPathToGUID(built.PrefabPath);
+            var opposite = initial == ObjectKind.Player ? ObjectKind.Monster : ObjectKind.Player;
+            foreach (var kind in new[] { opposite, initial })
+            {
+                var modified = built.Prefab.GetComponent<ObjectActor2D>().Data.Clone();
+                modified.kind = kind;
+                built = ObjectMakerPrefabBuilder.MakePrefab(modified, built.Prefab);
+                paths.Add(built.AnimatorControllerPath);
+                Assert.IsNull(built.Definition);
+                Assert.AreEqual(guid, AssetDatabase.AssetPathToGUID(built.PrefabPath));
+                Assert.AreEqual(1, built.Prefab.GetComponentsInChildren<MonoBehaviour>(true).Length);
+                var actor = built.Prefab.GetComponent<ObjectActor2D>();
+                Assert.AreEqual(kind, actor.Kind);
+                Assert.AreEqual(kind == ObjectKind.Player, actor is PlayerActor2D);
+                Assert.AreEqual(kind == ObjectKind.Monster, actor is EnemyActor2D);
+                Assert.AreSame(actor, ActorSettingsMenu.ResolveTarget(built.Prefab));
+            }
+        }
+
         [Test] public void DuplicatedPrefabIsAnIndependentEditingTarget()
         {
             var source = Build(ObjectKind.Player);

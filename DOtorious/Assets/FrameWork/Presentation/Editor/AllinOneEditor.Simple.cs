@@ -28,7 +28,7 @@ public sealed partial class AllinOneEditor
 
     private void SetDetailed(bool value)
     {
-        EventSceneTargetField.Cancel(); detailedMode = value; creatingEvent = false; simpleFingerprint = null;
+        EventSceneTargetField.Cancel(); detailedMode = value; contactPanel = false; creatingEvent = false; simpleFingerprint = null;
         RefreshModeVisibility(); RefreshSimpleWorkspace(); Repaint();
     }
     private void RefreshModeVisibility()
@@ -36,8 +36,11 @@ public sealed partial class AllinOneEditor
         if (simplePage == null) return;
         bool graph = IsEventArea && currentEventSO != null && !creatingEvent;
         if (graph) nodeEditor.Open(currentEventSO);
-        nodeEditor.style.display = graph && !detailedMode ? DisplayStyle.Flex : DisplayStyle.None;
-        simplePage.style.display = detailedMode || graph ? DisplayStyle.None : DisplayStyle.Flex;
+        bool showContact = graph && contactPanel && !detailedMode;
+        contactButton.style.display = graph ? DisplayStyle.Flex : DisplayStyle.None;
+        contactButton.text = showContact ? "← 노드 편집" : "접촉 조건";
+        nodeEditor.style.display = graph && !showContact && !detailedMode ? DisplayStyle.Flex : DisplayStyle.None;
+        simplePage.style.display = detailedMode || (graph && !showContact) ? DisplayStyle.None : DisplayStyle.Flex;
         advancedWorkspace.style.display = detailedMode ? DisplayStyle.Flex : DisplayStyle.None;
         modeButton.text = detailedMode ? (graph ? "← 노드 편집" : "← 기본 편집") : (graph ? "타임라인 · 상세" : "상세 편집");
         modeButton.tooltip = detailedMode ? "필수 설정으로 돌아가기" : "타임라인 · 전체 구조 · 세부 설정";

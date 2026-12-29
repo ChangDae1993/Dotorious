@@ -28,6 +28,7 @@ namespace JYW.Game.ObjectMaker
             if (boss) UpdateCombatPose();
             EnsureTell();
             if (Tell != null && Tell.Alive) Tell.Draw();
+            field?.Draw();
         }
 
         public SpecialMotor Special { get; private set; }
@@ -186,6 +187,7 @@ namespace JYW.Game.ObjectMaker
         {
             RestoreCombatPose();
             Tell?.Hide();
+            field?.Hide();
             Special?.Dispose();
             Special = null;
             base.OnDisable();
@@ -274,7 +276,8 @@ namespace JYW.Game.ObjectMaker
             contactTargetsThisStep.Clear();
             PollPlayerBodyContact();
             PhysicsTick();
-            if (BrainEnabled && !Reacting && !phaseRetreat) Special?.PhysicsTick();
+            if (BrainEnabled && !Reacting && !phaseRetreat && (!PhasePending || Special?.OwnsAction == true))
+                Special?.PhysicsTick();
             if (BrainEnabled && !IsDead) EnforceTravelLimits();
         }
 
@@ -299,6 +302,7 @@ namespace JYW.Game.ObjectMaker
             if (!BrainEnabled || actor == null || Data == null || actor.IsDead || body == null || Time.timeScale <= 0f)
                 return;
             if (Special?.OwnsAction == true) return;
+            if (campaignCombat && GiveGroundOnRecovery()) return;
             if (Reacting)
             {
                 if (!launched) StopHorizontalMovement();
@@ -497,6 +501,7 @@ namespace JYW.Game.ObjectMaker
                 return false;
 
             Vector2 delta = candidate.transform.position - transform.position;
+            if (SeesRangedAttacker(candidate)) return true;
             float facing = actor.IsFacingRight ? 1f : -1f;
             float forward = delta.x * facing;
             bool inside;
@@ -1044,6 +1049,10 @@ namespace JYW.Game.ObjectMaker
             }
 
             FaceTarget();
+            // A confirmed hit can come from beyond both the ordinary 7 m
+            // give-up distance and the 8 m patrol radius. Let the boss close
+            // while the shooter is visible. Terrain and room limits still apply.
+            if (SeesRangedAttacker(target)) return;
             if (activeSettings.maxDistanceFromSpawn > 0f &&
                 Vector2.Distance(body.position, spawnPosition) > activeSettings.maxDistanceFromSpawn)
             {
@@ -1565,8 +1574,7 @@ namespace JYW.Game.ObjectMaker
 
         private void ApplySniperAttack(ObjectAIActionParameters settings)
         {
-            if (target == null || target.IsDead ||
-                Vector2.Distance(transform.position, target.transform.position) > settings.attackRange)
+            if (target == null || target.IsDead || !InSniperLane(settings.attackRange))
                 return;
             int damage = Mathf.Max(Data.core.attackPower, settings.damage);
             target.TryReceiveDamage(new ObjectDamageRequest(
@@ -2338,8 +2346,19 @@ namespace JYW.Game.ObjectMaker
             private ObjectActor2D guard;
             private bool Enraged => actor.CurrentHealthRatio <= .5f;
             internal bool OwnsAction => signalled || motionTime > 0f;
-            internal bool IsWarning => signalled;
-            internal float Progress => Mathf.Clamp01(1f - clock / Mathf.Max(.01f, rules.warning));
+            internal bool InFlight => actor.boss && technique == SpecialTechnique.CrowDive &&
+                motionTime > 0f && flightTime > 0f;
+            internal bool IsWarning => signalled || InFlight;
+            internal bool WarningEnraged => enragedAtWarning;
+            internal float Progress
+            {
+                get
+                {
+                    float prep = Mathf.Clamp01(1f - clock / Mathf.Max(.01f, rules.warning));
+                    if (!actor.boss || technique != SpecialTechnique.CrowDive) return prep;
+                    return signalled ? .25f * prep : .25f + .75f * Mathf.Clamp01(1f - flightTime / .58f);
+                }
+            }
             private float ChargeDuration => enragedAtWarning ? .6f : .48f;
             internal float WarningReach
             {
@@ -2435,6 +2454,8 @@ namespace JYW.Game.ObjectMaker
                     aim = toHero.sqrMagnitude > 0 ? toHero.normalized : Vector2.right * direction;
                     actor.SetFacing(direction);
                     actor.StopHorizontalMovement();
+                    if (actor.boss && technique == SpecialTechnique.CrowDive)
+                        actor.MarkLanding(.58f * 2.2f, .58f * 2.2f + .36f * rules.dashSpeed + ChargeReach);
                     signal?.Invoke(technique == SpecialTechnique.CaptainAlert ? "Enemy.Alert" : "Enemy.BossTell",actor.gameObject);
                     signalled = true;
                     clock = rules.warning;
@@ -2488,6 +2509,7 @@ namespace JYW.Game.ObjectMaker
                 actor.SetAnimatorFloat(ObjectAnimatorGraph2D.SpeedParameter, Mathf.Abs(velocity.x));
                 float forward = toHero.x * direction;
                 if (flightTime > 0 || struck || forward < 0 || forward > ChargeReach || Mathf.Abs(toHero.y) > 1.5f) return;
+                if (actor.boss && technique == SpecialTechnique.CrowDive && !actor.InLandingLane(Hero.Body.position.x)) return;
                 if (toHero.sqrMagnitude > .0001f && actor.RaycastTerrain(actor.Body.position, toHero.normalized,
                     toHero.magnitude, actor.Data.movement.groundMask)) return;
                 struck = true;
@@ -2568,7 +2590,7 @@ namespace JYW.Game.ObjectMaker
 
 
         [SerializeField] public GameObject tellPrefab;
-        public sealed class TellMotor
+        public sealed partial class TellMotor
         {
             public LineRenderer stroke;
             public Color ready = new Color(1f,.74f,.22f,.9f), imminent = new Color(1f,.95f,.77f);
@@ -2590,10 +2612,28 @@ namespace JYW.Game.ObjectMaker
             {
                 if (stroke) stroke.enabled = false;
                 if (lane) lane.enabled = false;
+                if (branches) branches.enabled = false;
                 shown = false;
             }
             public void Draw()
             {
+                if (branches) branches.enabled = false;
+                if (brain && brain.UsingField) { Hide(); return; }
+                if (brain && brain.boss && brain.BrainEnabled && brain.IsTelegraphing &&
+                    (brain.TelegraphPattern == ObjectAttackPattern.LeapStrike ||
+                     brain.Special?.IsWarning == true && brain.specialAttack.technique == SpecialTechnique.CrowDive))
+                {
+                    DrawLanding();
+                    return;
+                }
+                if (brain && brain.boss && brain.BrainEnabled && !brain.IsDead &&
+                    brain.state == ObjectBrainState.AttackActive)
+                {
+                    if (brain.activeAttackPattern == ObjectAttackPattern.SniperBeam) DrawBeam();
+                    else if (Ranged(brain.activeAttackPattern)) Hide();
+                    else DrawSweep();
+                    return;
+                }
                 if (brain && brain.campaignCombat && brain.BrainEnabled && brain.IsExposed)
                 {
                     DrawOpening();
@@ -2630,17 +2670,20 @@ namespace JYW.Game.ObjectMaker
                     return;
                 }
                 bool shot = !special && Ranged(brain.activeAttackPattern);
+                bool beam = !special && brain.boss && brain.activeAttackPattern == ObjectAttackPattern.SniperBeam;
                 bool pulse = !special && brain.activeAttackPattern == ObjectAttackPattern.AreaPulse;
-                Vector3 start = shot ? bounds.center :
+                Vector3 start = beam ? (Vector3)brain.beamOrigin : shot ? bounds.center :
                     new Vector3(bounds.center.x, bounds.min.y + .15f, 0);
                 var direction = new Vector3(face, shot ? brain.shotSlope : 0f, 0f);
-                if (!special)
+                if (!special && !beam)
                 {
                     var wall = brain.RaycastTerrain(start, direction.normalized, reach * direction.magnitude,
                         brain.Data.movement.groundMask);
                     if (wall) reach = wall.distance / direction.magnitude;
                 }
-                var end = start + direction * reach;
+                var end = beam ? (Vector3)brain.BeamEnd : start + direction * reach;
+                if (shot && brain.boss && brain.activeAttackPattern == ObjectAttackPattern.TripleProjectile)
+                    DrawFan(start, phase);
                 if (pulse) start -= direction * reach;
                 if (!special && brain.activeAttackPattern == ObjectAttackPattern.HeavySmash)
                 {
@@ -2697,6 +2740,7 @@ namespace JYW.Game.ObjectMaker
                 lane.SetPosition(2, tip + new Vector3(.14f, .11f, 0));
                 lane.startColor = lane.endColor = new Color(.24f, 1f, .82f, fade);
                 lane.widthMultiplier = brain.boss ? 1.35f : .94f;
+                if (brain.boss && brain.counterRecoil > 0f) DrawCounterBreak(bounds);
             }
         }
 
@@ -2759,7 +2803,7 @@ namespace JYW.Game.ObjectMaker
 
         private sealed class EnemyProjectile
         {
-            private static Sprite projectileSprite;
+            private static readonly Sprite[] sprites = new Sprite[(int)ShotTone.Thorn + 1];
             private readonly ObjectActor2D owner;
             private readonly GameObject instance;
             private readonly Rigidbody2D projectileBody;
@@ -2779,7 +2823,9 @@ namespace JYW.Game.ObjectMaker
                 // Shots outlive their shooters, but not the room or board section.
                 if (owner is EnemyActor2D { UsesCampaignCombat: true })
                     instance.transform.SetParent(owner.transform.parent, true);
-                var renderer=instance.AddComponent<SpriteRenderer>();renderer.sprite=GetProjectileSprite();renderer.color=color;
+                var renderer=instance.AddComponent<SpriteRenderer>();
+                renderer.sprite=GetProjectileSprite(owner is EnemyActor2D enemy ? enemy.Ammunition : ShotTone.Ember);
+                renderer.color=color;
                 renderer.sortingOrder=owner.SpriteRenderer ? owner.SpriteRenderer.sortingOrder+2 : 2;
                 instance.transform.right=velocity.normalized;
                 projectileBody=instance.AddComponent<Rigidbody2D>();projectileBody.bodyType=RigidbodyType2D.Kinematic;
@@ -2808,9 +2854,9 @@ namespace JYW.Game.ObjectMaker
                 projectileBody.position+=delta;return true;
             }
 
-            private static Sprite GetProjectileSprite()
+            private static Sprite GetProjectileSprite(ShotTone tone)
             {
-                if(projectileSprite) return projectileSprite;
+                if(sprites[(int)tone]) return sprites[(int)tone];
                 // The bright core matches the .16 m collision radius. A softer tapered tail
                 // indicates the incoming direction without enlarging the apparent danger area.
                 const int width = 64, height = 32;
@@ -2818,8 +2864,9 @@ namespace JYW.Game.ObjectMaker
                 var texture=new Texture2D(width,height,TextureFormat.RGBA32,false) {name="Enemy Projectile",filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp,hideFlags=HideFlags.HideAndDontSave};
                 var pixels=new Color32[width*height];
                 var center = new Vector2(47, 16);
-                var ember = new Color(1f, .36f, .07f);
-                var rim = new Color(.53f, .09f, .05f);
+                var ember = Tone(tone);
+                var rim = tone == ShotTone.Ember ? new Color(.53f, .09f, .05f) :
+                    Color.Lerp(new Color(.11f, .04f, .13f), ember, .29f);
                 var core = new Color(1f, .98f, .79f);
                 for(int y=0;y<height;y++) for(int x=0;x<width;x++)
                 {
@@ -2833,8 +2880,9 @@ namespace JYW.Game.ObjectMaker
                     pixels[y*width+x]=col;
                 }
                 texture.SetPixels32(pixels);texture.Apply(false,true);
-                projectileSprite=Sprite.Create(texture,new Rect(0,0,width,height),new Vector2(center.x / width, .5f),radius / .16f,0,SpriteMeshType.FullRect);
-                projectileSprite.name="Enemy Projectile Sprite";projectileSprite.hideFlags=HideFlags.HideAndDontSave;return projectileSprite;
+                var sprite=Sprite.Create(texture,new Rect(0,0,width,height),new Vector2(center.x / width, .5f),radius / .16f,0,SpriteMeshType.FullRect);
+                sprite.name="Enemy Projectile Sprite";sprite.hideFlags=HideFlags.HideAndDontSave;
+                return sprites[(int)tone]=sprite;
             }
         }
 

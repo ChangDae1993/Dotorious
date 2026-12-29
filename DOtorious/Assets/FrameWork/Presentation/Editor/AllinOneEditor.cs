@@ -149,6 +149,10 @@ public sealed partial class AllinOneEditor : ObjectMakerWindow
         var spacer = new VisualElement(); spacer.style.flexGrow = 1; bar.Add(spacer);
         var undo = ActionButton("↶", () => Undo.PerformUndo(), "ew-icon-button"); undo.tooltip = "실행 취소 · Ctrl+Z"; bar.Add(undo);
         var redo = ActionButton("↷", () => Undo.PerformRedo(), "ew-icon-button"); redo.tooltip = "다시 실행 · Ctrl+Y"; bar.Add(redo);
+        contactButton = ActionButton("접촉 조건", () => ShowContactPanel(!contactPanel));
+        contactButton.name = "editor-contact-mode";
+        contactButton.tooltip = "씬의 플레이어와 시작 구역을 연결합니다.";
+        bar.Add(contactButton);
         modeButton = ActionButton("상세 편집", () => SetDetailed(!detailedMode)); modeButton.name = "editor-detail-mode"; bar.Add(modeButton);
         var options = new ToolbarMenu { text = "더 보기" }; options.AddToClassList("ew-file-menu");
         options.menu.AppendAction("지형 그리기", _ => SwitchArea(WorkspaceArea.Map));
@@ -350,6 +354,13 @@ public sealed partial class AllinOneEditor : ObjectMakerWindow
         creatingEvent = false; simpleFingerprint = null;
         if (simplePage != null) simplePage.scrollOffset = Vector2.zero;
         EventSceneTargetField.Cancel(); ActivateEventArea();
+        if (currentEventSO != asset)
+        {
+            conditionRegion = null;
+            conditionActor = null;
+            conditionBranch = 0;
+            contactPanel = false;
+        }
         objectActive = false;
         if (asset != null && !eventDocuments.Contains(asset)) eventDocuments.Add(asset);
         PersistWorkspace();

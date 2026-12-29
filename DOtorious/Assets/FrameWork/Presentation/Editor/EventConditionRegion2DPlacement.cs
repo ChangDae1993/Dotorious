@@ -26,7 +26,10 @@ public static class EventConditionRegion2DPlacement
             Undo.RegisterCompleteObjectUndo(binding, label);
             if (asset.Conditions == null) asset.Conditions = Array.Empty<EventSO.ConditionGroupData>();
             if (conditionIndex == asset.Conditions.Length) Array.Resize(ref asset.Conditions, conditionIndex + 1);
-            var condition = asset.Conditions[conditionIndex] ?? (asset.Conditions[conditionIndex] = new EventSO.ConditionGroupData());
+            // New branches must not inherit the empty CheckValue default. The
+            // scheduler quite correctly ignores an unfinished variable check.
+            var condition = asset.Conditions[conditionIndex] ?? (asset.Conditions[conditionIndex] =
+                new EventSO.ConditionGroupData { Checks = EventSO.ConditionChecks.CollisionAB });
             condition.Checks |= EventSO.ConditionChecks.CollisionAB;
             condition.CollisionObjectA = a;
             condition.CollisionObjectB = b;

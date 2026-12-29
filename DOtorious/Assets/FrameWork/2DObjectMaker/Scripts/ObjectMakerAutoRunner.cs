@@ -73,15 +73,27 @@ namespace JYW.Game.ObjectMaker
 
         internal static void TransferTo(ManagedObjectWorld world, HashSet<string> registered)
         {
-            if (SceneOwner != null && SceneOwner != world) throw new InvalidOperationException("A manager already owns scene spawning.");
+            if (SceneOwner == world) return;
+            if (SceneOwner != null) throw new InvalidOperationException("A manager already owns scene spawning.");
             SceneOwner = world;
             if (!instance) return;
+            // An additive manager can be unloaded while the original standalone scenes
+            // continue. Suspend their existing runner and hand off the spawn history.
             registered.UnionWith(instance.spawnedRuleKeys);
-            instance.enabled = false;
-            Destroy(instance.gameObject);
+            instance.gameObject.SetActive(false);
         }
 
-        internal static void Release(ManagedObjectWorld world) { if (SceneOwner == world) SceneOwner = null; }
+        internal static void Release(ManagedObjectWorld world, HashSet<string> registered)
+        {
+            if (SceneOwner != world) return;
+            SceneOwner = null;
+            // A directly loaded campaign never had a standalone runner. Do not create one
+            // on scene changes or shutdown. Re-enable only a runner that was handed over.
+            if (!instance || !Application.isPlaying) return;
+            instance.spawnedRuleKeys.Clear();
+            instance.spawnedRuleKeys.UnionWith(registered);
+            instance.gameObject.SetActive(true);
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()

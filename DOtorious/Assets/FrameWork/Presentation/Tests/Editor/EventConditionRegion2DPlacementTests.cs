@@ -28,6 +28,7 @@ namespace JYW.Game.EventPlay.Tests
         EventSO asset;
         EditorWindow window;
         string recoveryBackupDirectory;
+        string temporaryRegionPrefab;
         readonly Dictionary<string, string> recoveryBackups = new Dictionary<string, string>();
         static Type Find(string name) => AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetType(name)).First(t => t != null);
         static EventConditionRegion2D Place(string name, params object[] args) => (EventConditionRegion2D)Find("EventConditionRegion2DPlacement").GetMethod(name, All).Invoke(null, args);
@@ -121,7 +122,12 @@ namespace JYW.Game.EventPlay.Tests
             {
                 window = null;
                 try { RestoreRecoveryFiles(); }
-                finally { RestoreScenesAndDeleteAssets(); }
+                finally
+                {
+                    if (!string.IsNullOrEmpty(temporaryRegionPrefab)) AssetDatabase.DeleteAsset(temporaryRegionPrefab);
+                    temporaryRegionPrefab = null;
+                    RestoreScenesAndDeleteAssets();
+                }
             }
         }
 
@@ -185,6 +191,7 @@ namespace JYW.Game.EventPlay.Tests
         {
             var actor = New("Actor").AddComponent<BoxCollider2D>();
             var binding = Place("Create", asset, actor, new Vector3(5, 6, 0), new Vector2(2, 3), 0);
+            temporaryRegionPrefab = PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(binding);
             Assert.AreEqual(new Vector3(5, 6, 0), binding.transform.position);
             AssetDatabase.SaveAssets();
             string path = folder + "/Placement.unity"; Assert.IsTrue(EditorSceneManager.SaveScene(scene, path));
@@ -202,6 +209,135 @@ namespace JYW.Game.EventPlay.Tests
             finally { EditorSceneManager.ClosePreviewScene(preview); }
             Undo.FlushUndoRecordObjects(); Undo.PerformUndo(); Assert.IsTrue(binding == null);
             Undo.PerformRedo(); Assert.AreEqual(1, scene.GetRootGameObjects().Count(g => g.GetComponent<EventConditionRegion2D>() != null));
+        }
+
+        [Test] public void RightClickUsesExactPointAndNativeConditionWithoutChangingTheSelectedEvent()
+        {
+            var player = New("Hero").AddComponent<BoxCollider2D>();
+            player.tag = "Player";
+            var manager = New("Presentation").AddComponent<AllinOneManager>();
+            var menu = Find("SceneEventMenu");
+            Assert.AreSame(player, menu.GetMethod("FindPlayer", All).Invoke(null, new object[] { scene, null }));
+            var point = new Vector3(14.375f, -1.25f, 0);
+            var source = EditorJsonUtility.ToJson(asset);
+            var zone = (EventConditionRegion2D)menu.GetMethod("CreateContact", All)
+                .Invoke(null, new object[] { player, point, folder });
+            Assert.AreEqual(point, zone.transform.position);
+            Assert.AreEqual(scene, zone.gameObject.scene);
+            Assert.AreSame(player, zone.Actor);
+            Assert.IsTrue(zone.GetComponent<BoxCollider2D>().isTrigger);
+            Assert.IsTrue(zone.Event.UseCondition);
+            Assert.AreEqual(1, zone.Event.Conditions.Length);
+            var condition = zone.Event.Conditions[0];
+            Assert.AreEqual(EventSO.ConditionChecks.CollisionAB, condition.Checks);
+            Assert.AreEqual(EventSO.CollisionCheckMode.CurrentContact2D, condition.CollisionMode);
+            Assert.AreEqual(player.name, condition.CollisionObjectA);
+            Assert.AreEqual(zone.name, condition.CollisionObjectB);
+            var registered = new SerializedObject(manager).FindProperty("authoredEvents");
+            Assert.AreEqual(1, registered.arraySize);
+            var documents = registered.GetArrayElementAtIndex(0).FindPropertyRelative("events");
+            Assert.AreSame(zone.Event, documents.GetArrayElementAtIndex(0).objectReferenceValue);
+            var choose = menu.GetMethod("SetEvent", All);
+            Assert.Throws<TargetInvocationException>(() => choose.Invoke(null, new object[] { zone, zone.Event }));
+            Undo.IncrementCurrentGroup();
+            choose.Invoke(null, new object[] { zone, asset });
+            Assert.AreSame(asset, zone.Event.Conditions[0].ContactEvent);
+            Assert.AreEqual(source, EditorJsonUtility.ToJson(asset));
+            Undo.FlushUndoRecordObjects();
+            Undo.PerformUndo();
+            Assert.IsNull(zone.Event.Conditions[0].ContactEvent);
+            Undo.PerformRedo();
+            Assert.AreSame(asset, zone.Event.Conditions[0].ContactEvent);
+            AssetDatabase.SaveAssetIfDirty(zone.Event);
+            Assert.IsTrue(EditorSceneManager.SaveScene(scene));
+            var preview = EditorSceneManager.OpenPreviewScene(scene.path);
+            try
+            {
+                var stored = preview.GetRootGameObjects().Single(o => o.name == zone.name).GetComponent<EventConditionRegion2D>();
+                Assert.AreEqual(point, stored.transform.position);
+                Assert.AreEqual(preview, stored.Actor.gameObject.scene);
+                Assert.AreSame(asset, stored.Event.Conditions[0].ContactEvent);
+            }
+            finally { EditorSceneManager.ClosePreviewScene(preview); }
+            Undo.PerformUndo();
+            Undo.PerformUndo();
+            Assert.IsTrue(zone == null);
+            Assert.IsTrue(player);
+            Undo.PerformRedo();
+            var restored = scene.GetRootGameObjects().Select(o => o.GetComponent<EventConditionRegion2D>()).Single(item => item);
+            Assert.IsTrue(restored.GetComponent<BoxCollider2D>().isTrigger);
+            Assert.AreSame(player, restored.Actor);
+            Assert.AreEqual(point, restored.transform.position);
+            Assert.AreEqual(source, EditorJsonUtility.ToJson(asset));
+        }
+
+        [Test] public void ActorHitAreaWinsOverBackgroundAndAnOverlappingEventRegion()
+        {
+            var background = New("Snow");
+            var hero = New("Hero");
+            var body = hero.AddComponent<BoxCollider2D>();
+            hero.AddComponent(Find("JYW.Game.ObjectMaker.PlayerActor2D"));
+            var trigger = New("Gate");
+            trigger.AddComponent<BoxCollider2D>().size = new Vector2(4, 3);
+            trigger.AddComponent<EventConditionRegion2D>();
+            var point = new Vector3(2.5f, 1.375f, 0);
+            hero.transform.position = trigger.transform.position = point;
+            Physics2D.SyncTransforms();
+
+            var picker = Find("SceneEventMenu").GetMethod("ObjectAtPoint", All);
+            GameObject Pick(Vector3 p) => (GameObject)picker.Invoke(null, new object[] { scene, p, background });
+            Assert.AreSame(hero, Pick(point));
+            Assert.AreSame(trigger, Pick(point + Vector3.right * 1.6f));
+            Assert.AreSame(background, Pick(point + Vector3.right * 3));
+            Assert.IsTrue(body);
+            hero.SetActive(false);
+            Assert.AreSame(trigger, Pick(point));
+        }
+
+        [Test] public void RightClickFindsAnUntaggedSharedPlayerDefinitionFromTerrainOrAnEnemy()
+        {
+            var hero = New("LegacyHero");
+            var player = hero.AddComponent<BoxCollider2D>();
+            var actorType = Find("JYW.Game.ObjectMaker.ObjectActor2D");
+            var actor = hero.AddComponent(actorType);
+            var definition = ScriptableObject.CreateInstance(Find("JYW.Game.ObjectMaker.PlayerSO"));
+            AssetDatabase.CreateAsset(definition, folder + "/Hero.asset");
+            var serialized = new SerializedObject(actor);
+            serialized.FindProperty("definition").objectReferenceValue = definition;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            var sprite = New("Visual");
+            sprite.transform.SetParent(hero.transform);
+            var enemy = New("Opponent");
+            enemy.AddComponent<BoxCollider2D>();
+            enemy.AddComponent(Find("JYW.Game.ObjectMaker.EnemyActor2D"));
+            var resolve = Find("SceneEventMenu").GetMethod("FindPlayer", All);
+            Collider2D Pick(GameObject target) => (Collider2D)resolve.Invoke(null, new object[] { scene, target });
+            Assert.IsTrue(hero.CompareTag("Untagged"));
+            Assert.AreSame(player, Pick(null));
+            Assert.AreSame(player, Pick(enemy));
+            var other = New("SecondHero");
+            other.AddComponent<BoxCollider2D>();
+            other.AddComponent(Find("JYW.Game.ObjectMaker.PlayerActor2D"));
+            Assert.IsNull(Pick(null));
+            Assert.AreSame(player, Pick(sprite));
+        }
+
+        [Test] public void RightClickRejectsAmbiguityAndRollsBackInvalidPositions()
+        {
+            var one = New("First").AddComponent<BoxCollider2D>();
+            var two = New("Second").AddComponent<BoxCollider2D>();
+            one.tag = two.tag = "Player";
+            var menu = Find("SceneEventMenu");
+            Assert.IsNull(menu.GetMethod("FindPlayer", All).Invoke(null, new object[] { scene, null }));
+            int count = scene.rootCount;
+            var create = menu.GetMethod("CreateContact", All);
+            Assert.Throws<TargetInvocationException>(() =>
+                create.Invoke(null, new object[] { one, new Vector3(float.NaN, 2, 0), folder }));
+            one.name = "Duplicate";
+            two.name = "Duplicate";
+            Assert.Throws<TargetInvocationException>(() => create.Invoke(null, new object[] { one, Vector3.zero, folder }));
+            Assert.AreEqual(count, scene.rootCount);
+            Assert.AreEqual(1, AssetDatabase.FindAssets("t:EventSO", new[] { folder }).Length);
         }
 
         [Test] public void InvalidOrAmbiguousTargetsNeverMutateAssetOrScene()

@@ -82,12 +82,12 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 4
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 21300000, guid: 8b985c60dd363e474688878323567087, type: 3}
-  m_Color: {r: 1, g: 0.9, b: 0.58, a: 1}
+  m_Sprite: {fileID: 21300000, guid: 9b96f0b924754f09a4eb4d174aac0a7f, type: 3}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
-  m_Size: {x: 0.442, y: 0.606}
+  m_Size: {x: 1.79, y: 0.9}
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
@@ -104,7 +104,7 @@ GameObject:
   - component: {fileID: 6201}
   - component: {fileID: 6301}
   m_Layer: 0
-  m_Name: Ring
+  m_Name: Direction
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -172,65 +172,12 @@ LineRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 3
+  m_SortingOrder: 5
   m_MaskInteraction: 0
   m_Positions:
-  - {x: 0.6800, y: 0.0000, z: 0}
-  - {x: 0.6757, y: 0.0761, z: 0}
-  - {x: 0.6630, y: 0.1513, z: 0}
-  - {x: 0.6418, y: 0.2246, z: 0}
-  - {x: 0.6127, y: 0.2950, z: 0}
-  - {x: 0.5758, y: 0.3618, z: 0}
-  - {x: 0.5316, y: 0.4240, z: 0}
-  - {x: 0.4808, y: 0.4808, z: 0}
-  - {x: 0.4240, y: 0.5316, z: 0}
-  - {x: 0.3618, y: 0.5758, z: 0}
-  - {x: 0.2950, y: 0.6127, z: 0}
-  - {x: 0.2246, y: 0.6418, z: 0}
-  - {x: 0.1513, y: 0.6630, z: 0}
-  - {x: 0.0761, y: 0.6757, z: 0}
-  - {x: 0.0000, y: 0.6800, z: 0}
-  - {x: -0.0761, y: 0.6757, z: 0}
-  - {x: -0.1513, y: 0.6630, z: 0}
-  - {x: -0.2246, y: 0.6418, z: 0}
-  - {x: -0.2950, y: 0.6127, z: 0}
-  - {x: -0.3618, y: 0.5758, z: 0}
-  - {x: -0.4240, y: 0.5316, z: 0}
-  - {x: -0.4808, y: 0.4808, z: 0}
-  - {x: -0.5316, y: 0.4240, z: 0}
-  - {x: -0.5758, y: 0.3618, z: 0}
-  - {x: -0.6127, y: 0.2950, z: 0}
-  - {x: -0.6418, y: 0.2246, z: 0}
-  - {x: -0.6630, y: 0.1513, z: 0}
-  - {x: -0.6757, y: 0.0761, z: 0}
-  - {x: -0.6800, y: 0.0000, z: 0}
-  - {x: -0.6757, y: -0.0761, z: 0}
-  - {x: -0.6630, y: -0.1513, z: 0}
-  - {x: -0.6418, y: -0.2246, z: 0}
-  - {x: -0.6127, y: -0.2950, z: 0}
-  - {x: -0.5758, y: -0.3618, z: 0}
-  - {x: -0.5316, y: -0.4240, z: 0}
-  - {x: -0.4808, y: -0.4808, z: 0}
-  - {x: -0.4240, y: -0.5316, z: 0}
-  - {x: -0.3618, y: -0.5758, z: 0}
-  - {x: -0.2950, y: -0.6127, z: 0}
-  - {x: -0.2246, y: -0.6418, z: 0}
-  - {x: -0.1513, y: -0.6630, z: 0}
-  - {x: -0.0761, y: -0.6757, z: 0}
-  - {x: -0.0000, y: -0.6800, z: 0}
-  - {x: 0.0761, y: -0.6757, z: 0}
-  - {x: 0.1513, y: -0.6630, z: 0}
-  - {x: 0.2246, y: -0.6418, z: 0}
-  - {x: 0.2950, y: -0.6127, z: 0}
-  - {x: 0.3618, y: -0.5758, z: 0}
-  - {x: 0.4240, y: -0.5316, z: 0}
-  - {x: 0.4808, y: -0.4808, z: 0}
-  - {x: 0.5316, y: -0.4240, z: 0}
-  - {x: 0.5758, y: -0.3618, z: 0}
-  - {x: 0.6127, y: -0.2950, z: 0}
-  - {x: 0.6418, y: -0.2246, z: 0}
-  - {x: 0.6630, y: -0.1513, z: 0}
-  - {x: 0.6757, y: -0.0761, z: 0}
+  - {x: -0.153, y: 0.223, z: 0}
+  - {x: 0.128, y: 0, z: 0}
+  - {x: -0.153, y: -0.223, z: 0}
   m_Parameters:
     serializedVersion: 3
     widthMultiplier: 1
@@ -248,7 +195,7 @@ LineRenderer:
         outWeight: 0.33333334
       - serializedVersion: 3
         time: 1
-        value: 0.032
+        value: 0.075
         inSlope: 0
         outSlope: 0
         tangentMode: 0
@@ -296,5 +243,5 @@ LineRenderer:
     shadowBias: 0.5
     generateLightingData: 0
   m_UseWorldSpace: 0
-  m_Loop: 1
+  m_Loop: 0
   m_ApplyActiveColorSpace: 1

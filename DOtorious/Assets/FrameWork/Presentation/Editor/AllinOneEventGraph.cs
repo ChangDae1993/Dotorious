@@ -546,6 +546,29 @@ public sealed partial class AllinOneEventGraph : VisualElement
         }
         RefreshCaption();
         Fill();
+        if (owner.parent == null)
+        {
+            // Only root EventSO conditions start actions. WaitUntil and inline
+            // branches must not advertise a contact action they cannot execute.
+            var response = group.FindPropertyRelative("ContactEvent");
+            var mode = group.FindPropertyRelative("CollisionMode");
+            if (response != null && mode != null)
+            {
+                var action = new PropertyField(response, "접촉 시 실행 이벤트") { name = "graph-field-ContactEvent" };
+                box.Add(action);
+                action.BindProperty(response);
+                action.RegisterCallback<SerializedPropertyChangeEvent>(_ => AssetDatabase.SaveAssetIfDirty(so.targetObject));
+                void ShowForContact()
+                {
+                    bool visible = (checks.intValue & (int)EventSO.ConditionChecks.CollisionAB) != 0 &&
+                                   mode.intValue == (int)EventSO.CollisionCheckMode.CurrentContact2D;
+                    action.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+                }
+                box.TrackPropertyValue(mode, _ => ShowForContact());
+                box.TrackPropertyValue(checks, _ => ShowForContact());
+                ShowForContact();
+            }
+        }
         box.Add(new Button(()=>{
             Prepare("조건 분기 삭제");
             var groups=owner.Conditions.ToList(); var steps=owner.Steps.ToList();

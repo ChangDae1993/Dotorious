@@ -37,9 +37,8 @@ namespace JYW.Game.ObjectMaker.Editor
             if (source == null) throw new ArgumentNullException(nameof(source));
             ObjectDefinitionData copy = source.Clone();
             var references = new List<AssetReference>();
-            VisitObjects(copy, "", (owner, field, path) =>
+            VisitObjects(copy, "", (path, type, asset, set) =>
             {
-                Object asset = field.GetValue(owner) as Object;
                 if (asset != null)
                 {
                     string assetPath = AssetDatabase.GetAssetPath(asset);
@@ -53,7 +52,7 @@ namespace JYW.Game.ObjectMaker.Editor
                     });
                 }
                 // Unity instance IDs only survive one Editor session; never put them in portable JSON.
-                field.SetValue(owner, null);
+                set(null);
             });
             return JsonUtility.ToJson(new Document
             {
@@ -84,11 +83,13 @@ namespace JYW.Game.ObjectMaker.Editor
 
             var fields = new Dictionary<string, Action<Object>>();
             var types = new Dictionary<string, Type>();
-            VisitObjects(document.data, "", (owner, field, path) =>
+            VisitObjects(document.data, "", (path, type, asset, set) =>
             {
-                field.SetValue(owner, null);
-                fields[path] = value => field.SetValue(owner, value);
-                types[path] = field.FieldType;
+                // Older v1 documents held frame arrays inline. Keep references which still
+                // resolve in that session. A portable reference below always takes precedence.
+                if (path[path.Length - 1] != ']') set(null);
+                fields[path] = set;
+                types[path] = type;
             });
             var messages = new List<string>();
             var seen = new HashSet<string>();
@@ -141,15 +142,25 @@ namespace JYW.Game.ObjectMaker.Editor
             return null;
         }
 
-        private static void VisitObjects(object value, string path, Action<object, FieldInfo, string> visit)
+        private static void VisitObjects(object value, string path, Action<string, Type, Object, Action<Object>> visit)
         {
             if (value == null) return;
             Type type = value.GetType();
             if (type.IsValueType || value is string) return;
             if (value is IList list)
             {
+                // Element type must come from the container. Empty sprite slots are intentional
+                // and all slots are null in the JSON payload before asset resolution.
+                Type element = type.IsArray ? type.GetElementType() :
+                    type.IsGenericType ? type.GetGenericArguments()[0] : null;
+                bool assets = element != null && typeof(Object).IsAssignableFrom(element);
                 for (int i = 0; i < list.Count; i++)
-                    VisitObjects(list[i], path + "[" + i + "]", visit);
+                {
+                    string itemPath = path + "[" + i + "]";
+                    if (!assets) { VisitObjects(list[i], itemPath, visit); continue; }
+                    int index = i;
+                    visit(itemPath, element, list[index] as Object, asset => list[index] = asset);
+                }
                 return;
             }
             foreach (FieldInfo field in type.GetFields(BindingFlags.Public | BindingFlags.Instance))
@@ -157,7 +168,7 @@ namespace JYW.Game.ObjectMaker.Editor
                 if (field.IsNotSerialized) continue;
                 string childPath = string.IsNullOrEmpty(path) ? field.Name : path + "." + field.Name;
                 if (typeof(Object).IsAssignableFrom(field.FieldType))
-                    visit(value, field, childPath);
+                    visit(childPath, field.FieldType, field.GetValue(value) as Object, asset => field.SetValue(value, asset));
                 else
                     VisitObjects(field.GetValue(value), childPath, visit);
             }

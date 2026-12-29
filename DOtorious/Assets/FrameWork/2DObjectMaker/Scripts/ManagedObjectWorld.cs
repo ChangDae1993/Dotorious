@@ -110,7 +110,7 @@ namespace JYW.Game.ObjectMaker
             foreach (var shot in enemyProjectiles) if (shot) UnityEngine.Object.Destroy(shot.gameObject);
             foreach (var shot in playerProjectiles) if (shot) UnityEngine.Object.Destroy(shot.gameObject);
             foreach (var visual in visuals) if (visual) UnityEngine.Object.Destroy(visual.gameObject);
-            ObjectMakerAutoRunner.Release(this);
+            ObjectMakerAutoRunner.Release(this, sceneSpawnKeys);
             sceneSpawnKeys.Clear();
             actors.Clear(); playerProjectiles.Clear(); enemyProjectiles.Clear(); visuals.Clear();
             Jumped = null; ProjectileThrown = null; ActorDied = null;

@@ -27,9 +27,9 @@ MonoBehaviour:
   number: 3-6
   place: "\uB78C\uCE74\uC758 \uCC3D\uACE0"
   terrain: {fileID: 2046697639181722085, guid: 31f778ca806b30f4ebcb7cbcebe8067a, type: 3}
-  backdrop: {fileID: 21300000, guid: c4c34bbc94ae4f94b5ce6f805c31289d, type: 3}
+  backdrop: {fileID: 21300000, guid: 040bfa4f83f449cf85bec2fbbdc5854c, type: 3}
   clueSprite: {fileID: 0}
-  gateSprite: {fileID: 21300000, guid: 215dd7cc91e931a83e6c731d115cd33a, type: 3}
+  gateSprite: {fileID: 21300000, guid: cba4d467fd8844a3b7d6aca5b7172bc7, type: 3}
   width: 22
   terrainHeight: 8
   start: {x: 1.5, y: 2}
@@ -55,14 +55,14 @@ MonoBehaviour:
       damage: 2
     position: {x: 14.52, y: 2.0383186}
   decor:
-  - sprite: {fileID: 21300000, guid: 4bc1714fe5ac626f515f58969123818d, type: 3}
-    position: {x: 3.52, y: 1.3241667}
+  - sprite: {fileID: 21300000, guid: 9ab430eb41934c9cb35f75cbe40444ad, type: 3}
+    position: {x: 3.52, y: 1.43325}
     scale: 0.85
-  - sprite: {fileID: 21300000, guid: 955d2e91b21714b6aee3033d12ed7d32, type: 3}
-    position: {x: 10.34, y: 1.464}
+  - sprite: {fileID: 21300000, guid: d5530e9accd0451490a9bf3b5ef30bf5, type: 3}
+    position: {x: 10.34, y: 1.33380}
     scale: 0.68
-  - sprite: {fileID: 21300000, guid: be4eb3b11de3cc275f158a5d1886e450, type: 3}
-    position: {x: 17.16, y: 1.6014246}
+  - sprite: {fileID: 21300000, guid: 955d2e91b21714b6aee3033d12ed7d32, type: 3}
+    position: {x: 17.16, y: 1.58200}
     scale: 0.85
   arrival: {fileID: 11400000, guid: 9d10073f150ac88aeef5b000bf29125c, type: 2}
   investigation: {fileID: 0}

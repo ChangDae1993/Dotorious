@@ -10,6 +10,53 @@ public sealed partial class AllinOneEditor
     [SerializeField] private BoxCollider2D conditionRegion;
     [SerializeField] private Collider2D conditionActor;
     [SerializeField] private int conditionBranch;
+    private bool contactPanel;
+    private Button contactButton;
+
+    public static void OpenContact(EventConditionRegion2D region)
+    {
+        if (!region || !region.Event) return;
+        var editor = OpenDocument(region.Event);
+        editor.conditionRegion = region.GetComponent<BoxCollider2D>();
+        editor.conditionActor = region.Actor;
+        editor.conditionBranch = region.ConditionIndex;
+        editor.ShowContactPanel(true);
+    }
+
+    private void ShowContactPanel(bool value)
+    {
+        if (!currentEventSO) return;
+        detailedMode = false;
+        creatingEvent = false;
+        contactPanel = value;
+        if (value && !conditionRegion)
+        {
+            var selected = Selection.activeGameObject?.GetComponent<EventConditionRegion2D>();
+            if (!selected || selected.Event != currentEventSO)
+                selected = Array.Find(UnityEngine.Object.FindObjectsByType<EventConditionRegion2D>(FindObjectsInactive.Include),
+                    zone => zone.Event == currentEventSO);
+            if (selected)
+            {
+                conditionRegion = selected.GetComponent<BoxCollider2D>();
+                conditionActor = selected.Actor;
+                conditionBranch = selected.ConditionIndex;
+            }
+        }
+        simpleFingerprint = null;
+        RefreshModeVisibility();
+        RefreshSimpleWorkspace();
+        if (value) ScrollToContact();
+        Repaint();
+    }
+
+    private void ScrollToContact()
+    {
+        simplePage.schedule.Execute(() =>
+        {
+            var section = simplePage.Q("collision-condition-placement");
+            if (section != null && contactPanel) simplePage.ScrollTo(section);
+        });
+    }
 
     private void DrawCollisionStartCondition()
     {
@@ -29,6 +76,14 @@ public sealed partial class AllinOneEditor
         {
             conditionRegion = e.newValue as BoxCollider2D ?? (e.newValue as GameObject)?.GetComponent<BoxCollider2D>();
             region.SetValueWithoutNotify(conditionRegion);
+            // A picked region belongs to the contact panel even when the
+            // selection came from the Scene view while the node editor was open.
+            if (conditionRegion && !contactPanel && !detailedMode)
+            {
+                contactPanel = true;
+                RefreshModeVisibility();
+                ScrollToContact();
+            }
             var binding = conditionRegion != null ? conditionRegion.GetComponent<EventConditionRegion2D>() : null;
             if (binding != null) { conditionActor = binding.Actor; actor.SetValueWithoutNotify(conditionActor); conditionBranch = binding.ConditionIndex; branch.SetValueWithoutNotify(conditionBranch + 1); }
             describe();
@@ -72,5 +127,14 @@ public sealed partial class AllinOneEditor
         var connect = ActionButton("선택 분기에 접촉 조건 연결", () => apply(false)); connect.name = "condition-start-assign"; buttons.Add(connect);
         var make = ActionButton("새 시작 구역 + 접촉 조건", () => apply(true)); make.name = "condition-start-create"; buttons.Add(make);
         section.Add(note); describe();
+        var editZone = ActionButton("실행 이벤트 선택", () =>
+        {
+            var link = conditionRegion ? conditionRegion.GetComponent<EventConditionRegion2D>() : null;
+            if (link && link.Event == currentEventSO && link.ConditionIndex == conditionBranch)
+                EventContactWindow.Edit(link);
+            else note.text = "현재 분기에 시작 구역을 연결한 뒤 실행 이벤트를 선택하세요.";
+        });
+        editZone.name = "condition-start-action";
+        section.Add(editZone);
     }
 }

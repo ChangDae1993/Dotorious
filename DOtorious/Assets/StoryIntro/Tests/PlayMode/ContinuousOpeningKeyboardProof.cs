@@ -61,6 +61,8 @@ namespace Dotorious.StoryIntro.Tests
             keyboard = InputSystem.AddDevice<Keyboard>();
             keyboard.MakeCurrent();
             yield return WaitFor(() => (manager = AllinOneManager.Instance) && GameObject.Find("IntroTitle"), "Title");
+            Assert.AreEqual(1, Resources.FindObjectsOfTypeAll<AllinOneManager>().Count(m => m.gameObject.scene.IsValid() && m.isActiveAndEnabled));
+            Assert.IsNull(GameObject.Find("2DObjectMakerAutoRunner"), "The campaign owns scene spawning.");
             dot = GameObject.Find("IntroDot").GetComponent<Rigidbody2D>();
         }
 
@@ -289,6 +291,54 @@ namespace Dotorious.StoryIntro.Tests
             Assert.IsTrue(hero.ControlsEnabled && hero.Body.simulated);
             Assert.IsFalse(hero.IsAttacking);
             Assert.AreEqual(1, Time.timeScale);
+        }
+
+        [UnityTest]
+        public IEnumerator CampaignMusicUsesOneVoiceDuringBattleAndInterruptedTransitions()
+        {
+            // The lever checkpoint has living enemies and previously started an
+            // independent percussion loop when its opening dialogue finished.
+            PlayerPrefs.SetString(Checkpoint, "{\"stage\":4}");
+            yield return SceneManager.LoadSceneAsync(Intro, LoadSceneMode.Single);
+            yield return WaitFor(() => (manager = AllinOneManager.Instance) && GameObject.Find("IntroTitle"), "Title");
+            GameObject.Find("IntroOtherMenu/Continue").GetComponent<Button>().onClick.Invoke();
+            yield return WaitFor(() => manager.Player && !manager.IsBusy, "Lever encounter");
+            Assert.Greater(manager.LivingCount, 0);
+            var voices = new System.Collections.Generic.List<AudioSource>();
+            AudioSource LiveScore()
+            {
+                manager.GetComponentsInChildren(false, voices);
+                AudioSource active = null;
+                foreach (var voice in voices)
+                {
+                    if (!voice.isPlaying || !voice.loop || !voice.clip ||
+                        (voice.name != "Music" && voice.name != "Ambience")) continue;
+                    Assert.IsNull(active, "Concurrent campaign loops at " + voice.clip.name);
+                    active = voice;
+                }
+                return active;
+            }
+            yield return WaitFor(() => LiveScore() && LiveScore().volume > .01f, "Chapter music");
+            AudioSource score = LiveScore();
+            Assert.AreEqual("WinterPrelude", score.clip.name);
+            float finish = Time.realtimeSinceStartup + .6f;
+            while (Time.realtimeSinceStartup < finish)
+            {
+                Assert.AreSame(score, LiveScore());
+                yield return null;
+            }
+            int position = score.timeSamples;
+            manager.EmitGameSignal("Chapter.1", manager.Player.gameObject);
+            yield return null;
+            Assert.GreaterOrEqual(score.timeSamples, position, "Same chapter restarted the track");
+            manager.EmitGameSignal("Boss.1", manager.Player.gameObject);
+            yield return WaitFor(() => LiveScore() && score.clip.name == "SawtoothOverture", "Boss music");
+            manager.EmitGameSignal("Chapter.1", manager.Player.gameObject);
+            yield return null;
+            manager.EmitGameSignal("Chapter.2", manager.Player.gameObject);
+            yield return WaitFor(() => LiveScore() && score.clip.name == "SummerCurrent" && score.volume > .5f,
+                "Only the last transition should finish");
+            Assert.AreSame(score, LiveScore());
         }
 
         [UnityTest]

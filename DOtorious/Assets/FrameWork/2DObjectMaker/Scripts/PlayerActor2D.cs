@@ -258,6 +258,7 @@ namespace JYW.Game.ObjectMaker
         public void SetMoveInput(float horizontal)
         {
             moveInput = Mathf.Clamp(horizontal, -1f, 1f);
+            if (Mathf.Abs(moveInput) > .001f) combat?.ForgetGateRecoil();
             if (Mathf.Abs(moveInput) > 0.001f && actor != null &&
                 (!IsAttacking || (attackPhase != AttackPhase.Active && combat?.CurrentMove != ObjectCombatMove.Counter &&
                  Settings.attacks[attackIndex].pattern == ObjectPlayerAttackPattern.Melee)))
@@ -293,6 +294,7 @@ namespace JYW.Game.ObjectMaker
                 return false;
 
             if (combat?.ChaseReady == true) combat.BeginChase();
+            combat?.ForgetGateRecoil();
             ClearJumpWindow();
             body.linearVelocity = new Vector2(body.linearVelocity.x, 0f);
             body.AddForce(Vector2.up * Settings.jumpForce, ForceMode2D.Impulse);
@@ -323,11 +325,16 @@ namespace JYW.Game.ObjectMaker
                 return false;
 
             bool link = false;
+            float earliestContact = 0f;
             if (IsAttacking && Combat.CanCancelInto(index, move))
             {
                 // A skill still on cooldown must never spend the current hit.
                 if (Time.time < nextAttackAt[index] && move != ObjectCombatMove.Counter) return false;
                 link = Combat.IsSkillLink(index);
+                // A projectile has a single chance to connect at point-blank range. Allow
+                // skill-to-throw cancels to use the same protection timing as punch links.
+                if (link || attack.pattern == ObjectPlayerAttackPattern.Projectile)
+                    earliestContact = Combat.LinkSafeAt;
                 FinishAttack(Settings.attacks[attackIndex]);
                 if (index == Combat.BasicIndex) nextAttackAt[index] = Time.time;
             }
@@ -351,6 +358,7 @@ namespace JYW.Game.ObjectMaker
                 return false;
 
             StartAttackStep(index, 0, move, link);
+            phaseEndsAt = Mathf.Max(phaseEndsAt, earliestContact);
             TickAttack();
             return true;
         }
@@ -485,7 +493,7 @@ namespace JYW.Game.ObjectMaker
                 horizontal -= 1f;
             if (IsPressed(keyboard, Settings.moveRightKey))
                 horizontal += 1f;
-            SetRunInput(IsPressed(keyboard, Settings.runKey));
+            Combat.ReadRunInput(keyboard);
             SetMoveInput(horizontal);
 
             bool releasedHook = mobility?.ReleasedThisFrame == true;
@@ -509,7 +517,7 @@ namespace JYW.Game.ObjectMaker
                     // Keep only the most recent press. A successful native combo input already
                     // owns its next step and must never also enqueue another attack.
                     var move = Combat.CommandFor(i, keyboard);
-                    Combat.BufferAttack(TryStartAttack(i, move) ? -1 : i, move);
+                    Combat.BufferAttack(!Combat.RollPending && TryStartAttack(i, move) ? -1 : i, move);
                     break;
                 }
             }
@@ -637,6 +645,7 @@ namespace JYW.Game.ObjectMaker
 
         private void BeginSkill(ObjectPlayerAttack attack)
         {
+            Combat.FaceCounterTarget();
             StrikeStarted?.Invoke(attackIndex, comboStep, Combat.CurrentMove);
             if (attack.pattern == ObjectPlayerAttackPattern.Melee)
             {
@@ -901,10 +910,117 @@ namespace JYW.Game.ObjectMaker
             private float airborneSeconds, contactSeconds, phaseStarted;
             private bool airborne, rose;
             private AnimationClip previous;
+            private readonly Dictionary<Sprite, (Vector2[] soles, Vector2 center)> footprints = new();
+            private Vector2 center, steadyCenter, centerVelocity;
+            private bool tracking, mirrored;
+            private Transform adjusted;
+            private float originalHeight, drawnHeight, pivotAboveSole;
+
+            public void RestoreHeight()
+            {
+                if (adjusted && Mathf.Approximately(adjusted.localScale.y, drawnHeight))
+                {
+                    var scale = adjusted.localScale;
+                    scale.y = originalHeight;
+                    adjusted.localScale = scale;
+                }
+                adjusted = null;
+            }
+
+            // A change of painted stride can move the middle of the body by several pixels even
+            // on level ground. Measure each pose once. Keep the individual toes for slope tests.
+            public Vector2[] Footprint(Sprite sprite)
+            {
+                if (!footprints.TryGetValue(sprite, out var pose))
+                {
+                    pose = Measure(sprite);
+                    footprints.Add(sprite, pose);
+                }
+                center = pose.center;
+                pivotAboveSole = 0;
+                foreach (var p in pose.soles) pivotAboveSole = Mathf.Max(pivotAboveSole, -p.y);
+                return pose.soles;
+            }
+
+            private static (Vector2[], Vector2) Measure(Sprite sprite)
+            {
+                var texture = sprite.texture;
+                if (!texture.isReadable || sprite.packed) return (sprite.vertices, Vector2.zero);
+                var rect = sprite.rect;
+                var pivot = sprite.pivot;
+                var points = new List<Vector2>();
+                Vector2 sum = Vector2.zero;
+                int count = 0;
+                for (int x = 2; x < rect.width; x += 5)
+                {
+                    bool bottom = false;
+                    for (int y = 0; y < rect.height; y += 4)
+                    {
+                        if (texture.GetPixel((int)rect.x + x, (int)rect.y + y).a < .5f) continue;
+                        sum += new Vector2(x + .5f, y + .5f);
+                        ++count;
+                        if (bottom || y >= pivot.y) continue;
+                        int toe = y;
+                        while (toe > 0 && texture.GetPixel((int)rect.x + x, (int)rect.y + toe - 1).a >= .5f) --toe;
+                        points.Add((new Vector2(x + .5f, toe) - pivot) / sprite.pixelsPerUnit);
+                        bottom = true;
+                    }
+                }
+                return (points.ToArray(), count > 0 ? (sum / count - pivot) / sprite.pixelsPerUnit : Vector2.zero);
+            }
+
+            public Vector3 FootOffset(SpriteRenderer renderer, float lift, float limit, float slope = 0)
+            {
+                var art = renderer.transform;
+                Vector2 offset = Vector2.up * lift;
+                if (previous == null && center != Vector2.zero)
+                {
+                    var point = center;
+                    if (renderer.flipX) point.x = -point.x;
+                    if (renderer.flipY) point.y = -point.y;
+                    Vector2 target = (Vector2)art.TransformVector(point) + offset;
+                    bool facing = renderer.flipX ^ (art.lossyScale.x < 0f);
+                    if (!tracking || mirrored != facing)
+                    {
+                        centerVelocity = Vector2.zero;
+                        steadyCenter = target;
+                    }
+                    tracking = true;
+                    mirrored = facing;
+                    if (Time.deltaTime > 0f)
+                        steadyCenter = Vector2.SmoothDamp(steadyCenter, target, ref centerVelocity, .089f);
+                    Vector2 delta = steadyCenter - target;
+                    // Preserve the contact at ledges and on inclines. Only the artwork follows
+                    // the pose correction, never the rigidbody, hitboxes, camera or input.
+                    offset.x = Mathf.Clamp(delta.x, -limit, limit);
+                    // The drawn head-to-boot distance also changes between poses. Register that
+                    // height around the sole rather than pushing the entire boot into the floor.
+                    float soleDepth = pivotAboveSole * Mathf.Abs(art.lossyScale.y);
+                    float height = soleDepth + target.y - lift;
+                    if (height > .1f && !renderer.flipY && Mathf.Abs(delta.y) > .0001f)
+                    {
+                        float stretch = Mathf.Clamp(delta.y / height, -.052f, .052f);
+                        var scale = art.localScale;
+                        adjusted = art;
+                        originalHeight = scale.y;
+                        drawnHeight = originalHeight * (1f + stretch);
+                        scale.y = drawnHeight;
+                        art.localScale = scale;
+                        offset.y += soleDepth * stretch;
+                        delta.y -= height * stretch;
+                    }
+                    // Alternate feet on a slope straddle different heights. Let the trailing
+                    // foot leave the slope briefly, while keeping flat-ground contact tight.
+                    float stride = Mathf.Min(.05f, Mathf.Abs(slope) * .24f);
+                    offset.y += Mathf.Clamp(delta.y, -.024f - .5f * stride, .015f + stride);
+                }
+                return art.parent.InverseTransformVector(offset);
+            }
 
             public void Draw(SpriteRenderer renderer, ObjectPlayerMotionSettings profile, bool grounded,
                 float verticalSpeed, bool show, float rollProgress)
             {
+                RestoreHeight();
                 if (!renderer || profile == null) return;
                 if (!grounded)
                 {
@@ -945,6 +1061,7 @@ namespace JYW.Game.ObjectMaker
 
                 if (previous != clip) phaseStarted = Time.time;
                 previous = clip;
+                if (!grounded || !show || clip) tracking = false;
                 if (clip)
                 {
                     float seconds = progress >= 0 ? Mathf.Clamp01(progress) * clip.length : Time.time - phaseStarted;
@@ -977,7 +1094,6 @@ namespace JYW.Game.ObjectMaker
             private float shiftDuration;
             private Key rollKey;
             private readonly PlayerMotionPlayback motion = new PlayerMotionPlayback();
-            private readonly Dictionary<Sprite, Vector2[]> footOutlines = new Dictionary<Sprite, Vector2[]>();
             private Vector3 visualFootOffset;
             private readonly Vector2[] bootCandidates = new Vector2[3];
             private readonly float[] bootDistances = new float[3];
@@ -1105,21 +1221,13 @@ namespace JYW.Game.ObjectMaker
                 attackUntil = index < 0 ? -1f : Time.time + tuning.inputBuffer;
             }
 
-            public void Tick()
+            // Sample a tap before the native attack scan. On a shared release frame, let Z
+            // wait in its usual buffer so it can turn into a counter only after real contact.
+            internal bool RollPending => Time.time <= dodgeUntil && !IsDodging && DodgeSlot >= 0 &&
+                controller.GetAttackCooldownRemaining(DodgeSlot) <= dodgeUntil - Time.time;
+
+            internal void ReadRunInput(Keyboard keyboard)
             {
-                // A confirmed hit briefly freezes scaled time; retain the current strike and its input buffer.
-                if (Time.timeScale <= 0 && (allowed == null || allowed()) && actor && !actor.IsDead && controller.isActiveAndEnabled && controller.ControlsEnabled) return;
-                if (!CanAct)
-                {
-                    ResetAction();
-                    return;
-                }
-                var attacks = actor.Data.player.attacks;
-                if (light == null && LightSlot >= 0) ApplyLoadout(actor.Data.core.defense, attacks[LightSlot].damage);
-                if (controller.IsGrounded) airSustains = 0;
-                Observe();
-                var keyboard = Keyboard.current;
-                PrepareBindings();
                 Key runKey = actor.Data.player.runKey;
                 bool bothShifts = runKey == Key.LeftShift || runKey == Key.RightShift;
                 bool holding = keyboard != null && runKey != Key.None && (bothShifts
@@ -1140,8 +1248,25 @@ namespace JYW.Game.ObjectMaker
                 // A held key can outlive a room or dialogue. Only a fresh press can arm a tap.
                 controller.SetRunInput(holding && (!shiftHeld || shiftDuration >= tuning.sprintHold));
                 if (!holding) shiftHeld = false;
+            }
+
+            public void Tick()
+            {
+                // A confirmed hit briefly freezes scaled time; retain the current strike and its input buffer.
+                if (Time.timeScale <= 0 && (allowed == null || allowed()) && actor && !actor.IsDead && controller.isActiveAndEnabled && controller.ControlsEnabled) return;
+                if (!CanAct)
+                {
+                    ResetAction();
+                    return;
+                }
+                var attacks = actor.Data.player.attacks;
+                if (light == null && LightSlot >= 0) ApplyLoadout(actor.Data.core.defense, attacks[LightSlot].damage);
+                if (controller.IsGrounded) airSustains = 0;
+                Observe();
                 if (Time.time <= dodgeUntil && TryRoll()) dodgeUntil = -1;
-                if (bufferedAttack >= 0 && (Time.time > attackUntil || controller.TryStartAttack(bufferedAttack, BufferedCommand())))
+                // Observe the new roll before testing its counter window on the next frame.
+                else if (bufferedAttack >= 0 && (Time.time > attackUntil ||
+                    !RollPending && controller.TryStartAttack(bufferedAttack, BufferedCommand())))
                     BufferAttack(-1);
                 Observe();
                 if (guarding && (!IsDodging || Time.time >= guardUntil)) EndGuard();
@@ -1202,9 +1327,7 @@ namespace JYW.Game.ObjectMaker
                 artwork.localPosition -= visualFootOffset;
                 visualFootOffset = Vector3.zero;
                 if (!support || limit <= 0 || !renderer.sprite || !artwork.parent || support.normal.y < .1f) return;
-                var sprite = renderer.sprite;
-                if (!footOutlines.TryGetValue(sprite, out var vertices))
-                    footOutlines[sprite] = vertices = SoleOutline(sprite);
+                var vertices = motion.Footprint(renderer.sprite);
                 for (int i = 0; i < bootDistances.Length; i++) bootDistances[i] = float.PositiveInfinity;
                 float gap = float.PositiveInfinity;
                 foreach (var vertex in vertices)
@@ -1228,26 +1351,8 @@ namespace JYW.Game.ObjectMaker
                 }
                 if (float.IsInfinity(gap)) return;
                 float offset = Mathf.Clamp(-gap, -limit, limit);
-                visualFootOffset = artwork.parent.InverseTransformVector(Vector3.up * offset);
+                visualFootOffset = motion.FootOffset(renderer, offset, limit, support.normal.x);
                 artwork.localPosition += visualFootOffset;
-            }
-
-            internal static Vector2[] SoleOutline(Sprite sprite)
-            {
-                var texture = sprite.texture;
-                // Packed or non-readable third-party artwork still uses its authored mesh.
-                if (!texture.isReadable || sprite.packed) return sprite.vertices;
-                var rect = sprite.rect;
-                var pivot = sprite.pivot;
-                var points = new List<Vector2>();
-                for (int x = 2; x < rect.width; x += 5)
-                    for (int y = 0; y < pivot.y; y++)
-                    {
-                        if (texture.GetPixel((int)rect.x + x, (int)rect.y + y).a < .5f) continue;
-                        points.Add((new Vector2(x + .5f, y) - pivot) / sprite.pixelsPerUnit);
-                        break;
-                    }
-                return points.ToArray();
             }
 
             private void Observe()
@@ -1404,6 +1509,7 @@ namespace JYW.Game.ObjectMaker
             {
                 RestoreStandingSize();
                 ResetAction();
+                motion.RestoreHeight();
                 if (actor && actor.SpriteRenderer) actor.SpriteRenderer.transform.localPosition -= visualFootOffset;
                 visualFootOffset = Vector3.zero;
             }
@@ -1465,7 +1571,6 @@ namespace JYW.Game.ObjectMaker
             private Animator introAnimator => actor.Animator;
             private readonly RaycastHit2D[] introFloorHits = new RaycastHit2D[16];
             private readonly PlayerMotionPlayback motion = new PlayerMotionPlayback();
-            private readonly Dictionary<Sprite, Vector2[]> soles = new();
             private Transform adjustedArt;
             private Vector3 authoredPosition, adjustedPosition;
             private float introRollDuration;
@@ -1493,6 +1598,7 @@ namespace JYW.Game.ObjectMaker
             }
             private void RestoreOpeningArt()
             {
+                motion.RestoreHeight();
                 // A timeline may already have replaced our pose. Leave its authored keys intact.
                 if (adjustedArt && adjustedArt.localPosition == adjustedPosition)
                     adjustedArt.localPosition = authoredPosition;
@@ -1514,8 +1620,7 @@ namespace JYW.Game.ObjectMaker
                 // snow under each painted foot, including the sloped road into the village.
                 var art = renderer.transform;
                 if (!art.parent) return;
-                if (!soles.TryGetValue(renderer.sprite, out var points))
-                    soles[renderer.sprite] = points = CombatMotor.SoleOutline(renderer.sprite);
+                var points = motion.Footprint(renderer.sprite);
                 var left = new Vector2(0, float.PositiveInfinity);
                 var right = left;
                 foreach (var point in points)
@@ -1535,7 +1640,7 @@ namespace JYW.Game.ObjectMaker
                 float offset = Mathf.Clamp(-gap, -profile.soleAdjustment, profile.soleAdjustment);
                 adjustedArt = art;
                 authoredPosition = art.localPosition;
-                adjustedPosition = authoredPosition + art.parent.InverseTransformVector(Vector3.up * offset);
+                adjustedPosition = authoredPosition + motion.FootOffset(renderer, offset, profile.soleAdjustment);
                 art.localPosition = adjustedPosition;
             }
 
@@ -1592,7 +1697,7 @@ namespace JYW.Game.ObjectMaker
             if (travelled > .001f) {
                 if (lastTravel && !moved) { movedCallback?.Invoke(); moved = true; }
                 if (lastDash) { ++IntroDashCount; if (!dashed) dashedCallback?.Invoke(); dashed = true; }
-                if (IntroMoveAllowed && grounded && rollTime <= 0 && travelled < 1) {
+                if (IntroMoveAllowed && grounded && !takeOff && rollTime <= 0 && travelled < 1) {
                     introFootDistance += travelled;
                     if (introFootDistance >= cfg.stride) {
                         introFootDistance %= cfg.stride; otherFoot = !otherFoot;
@@ -1647,7 +1752,12 @@ namespace JYW.Game.ObjectMaker
                 float gravity = cfg.gravity * data.player.gravityScale;
                 verticalSpeed -= gravity * (verticalSpeed < 0f ? data.player.fallGravityMultiplier : 1f) * dt;
                 height = Mathf.Max(nextFloor,height+verticalSpeed*dt);
-                if (height <= nextFloor) { verticalSpeed = 0; signal?.Invoke("Player.Land",introBody.gameObject); }
+                if (height <= nextFloor)
+                {
+                    verticalSpeed = 0;
+                    introFootDistance = 0;
+                    signal?.Invoke("Player.Land",introBody.gameObject);
+                }
             }
             if (lastTravel || !Mathf.Approximately(height,introBody.position.y))
                 introBody.MovePosition(new Vector2(introBody.position.x + face*distance,height));
@@ -2074,11 +2184,17 @@ namespace JYW.Game.ObjectMaker
                 float travelled=Mathf.Abs(x-priorX);priorX=x;
                 if (actor.IsDead || !actor.ControlsEnabled) { distance=airborne=0;priorGrounded=grounded;return; }
                 if (!grounded) airborne+=Time.deltaTime;
-                if (grounded && !priorGrounded && airborne>.065f && actor.Body.linearVelocity.y<=1f)
+                bool landed = grounded && !priorGrounded && airborne > .065f && actor.Body.linearVelocity.y <= 1f;
+                if (landed)
+                {
+                    // Ground contact is already audible. Measure a new stride from
+                    // here instead of playing the remainder of the takeoff step.
+                    distance = 0;
                     signal?.Invoke("Player.Land",actor.gameObject);
+                }
                 if (grounded) airborne=0;
                 priorGrounded=grounded;
-                if (!grounded || travelled>=1.75f || actor.Combat.IsDodging) return;
+                if (!grounded || landed || travelled>=1.75f || actor.Combat.IsDodging) return;
                 float stride=Mathf.Max(.05f,actor.IsRunning?RunStride:WalkStride);
                 distance+=travelled;
                 if (distance<stride) return;
@@ -2183,8 +2299,17 @@ namespace JYW.Game.ObjectMaker
                     if(target)
                     {
                         if(target==owner || target.IsDead || target.Kind==ObjectKind.Player) continue;
+                        Vector2 source = instance.transform.position;
+                        // The hand can already be inside an enemy on the first cast. Report
+                        // the entry side so the throw never pulls that enemy back over the hero.
+                        if (hit.distance == 0f && target is EnemyActor2D enemy && enemy.UsesCampaignCombat &&
+                            enemy.BodyCollider && (enemy.Body.position.x - source.x) * velocity.x <= 0f)
+                        {
+                            var bounds = enemy.BodyCollider.bounds;
+                            source.x = velocity.x > 0f ? bounds.min.x : bounds.max.x;
+                        }
                         if (target.TryReceiveDamage(new ObjectDamageRequest(settings.damage + CombatMotor.ExposureBonus(target),
-                            owner.gameObject,instance.transform.position, settings.targetInvulnerabilitySeconds,settings.knockback,ObjectDamageCause.Attack)))
+                            owner.gameObject,source, settings.targetInvulnerabilitySeconds,settings.knockback,ObjectDamageCause.Attack)))
                             owner.Combat.ConfirmHit(target, step);
                         Dispose();return false;
                     }

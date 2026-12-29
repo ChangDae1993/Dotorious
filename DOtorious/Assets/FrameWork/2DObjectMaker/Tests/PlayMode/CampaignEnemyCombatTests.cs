@@ -143,17 +143,19 @@ namespace JYW.Game.ObjectMaker.Tests
         }
 
         [UnityTest]
-        public IEnumerator CrossingBehindAChargeAvoidsItAndCounterStopsTheEnragedFollowUp()
+        public IEnumerator LeavingTheVentAvoidsItAndCounterStopsTheReturningSaw()
         {
             var boss = Spawn("오일 수확 기계");
             Hit(boss, ObjectCombatMove.Normal, Mathf.CeilToInt(boss.MaxHealth * .5f));
             Assert.IsTrue(boss.IsEnraged);
-            yield return Until(() => boss.IsTelegraphing, "First rush");
+            yield return Until(() => boss.IsTelegraphing, "First vent");
+            Assert.AreEqual("과열 분출", boss.AttackCue);
             hero.transform.position = hero.Body.position = origin + new Vector2(-.7f, .83f);
             Physics2D.SyncTransforms();
-            yield return Until(() => boss.State == ObjectBrainState.AttackActive, "Committed rush");
+            yield return Until(() => boss.State == ObjectBrainState.AttackActive, "Committed vent");
             Assert.IsTrue(boss.IsFacingRight, "The warning cannot pivot when the hero crosses it.");
-            yield return Until(() => boss.IsTelegraphing, "The second rush must have its own tell.");
+            yield return Until(() => boss.IsTelegraphing, "The saw must have its own tell.");
+            Assert.AreEqual("되돌아오는 톱날", boss.AttackCue);
             Assert.IsFalse(boss.IsFacingRight);
             Assert.AreEqual(hero.MaxHealth, hero.CurrentHealth);
             Hit(boss, ObjectCombatMove.Counter);
@@ -177,17 +179,84 @@ namespace JYW.Game.ObjectMaker.Tests
             Assert.IsTrue(boss.IsEnraged);
             yield return new WaitForSeconds(.55f);
             Assert.IsTrue(boss.IsExposed, "Crossing half health must not cancel a successful dodge's reward.");
-            yield return Until(() => boss.IsTelegraphing, "Second rush");
+            Assert.AreEqual(1, boss.PhaseNumber);
+            yield return Until(() => boss.IsChangingPhase, "Machine backs out after the full opening.");
+            Assert.AreEqual(2, boss.PhaseNumber);
+            Assert.IsFalse(boss.IsTelegraphing);
+            Assert.Less(boss.PhaseTransitionProgress, .2f);
+            float changed = Time.time;
+            yield return Until(() => boss.IsTelegraphing, "Overheated vent");
+            Assert.IsFalse(boss.IsChangingPhase);
+            Assert.AreEqual(1f, boss.PhaseTransitionProgress);
+            Assert.AreEqual("과열 분출", boss.AttackCue);
+            Assert.That(Time.time - changed, Is.InRange(.58f, .79f));
             Assert.Less(boss.Body.position.x, endOfPass - .45f);
-            Assert.Less(Time.time - opened, 1.4f, "Do not add a second long idle after the opening.");
+            Assert.Less(Time.time - opened, 1.7f, "Only the opening and visible phase change are expected.");
             float warning = Time.time;
             yield return Until(() => boss.State == ObjectBrainState.AttackActive, "Second phase attack");
             Assert.Greater(Time.time - warning, .48f, "The next roll needs its own readable warning.");
-            Assert.Less(Time.time - opened, 2f);
+            Assert.Less(Time.time - opened, 2.55f);
         }
 
         [UnityTest]
-        public IEnumerator EnragedFortressBossCannotChargeAnEmptyRoom()
+        public IEnumerator GroundMarksReachTheHeroAtTheEdgeOfTheBossArtMargin()
+        {
+            hero.TravelBounds = new Vector2(origin.x - 13.45f, origin.x + 13.45f);
+            hero.transform.position = hero.Body.position = origin + new Vector2(13.25f, .83f);
+            var boss = Spawn("오일 수확 기계", 8f);
+            boss.TravelBounds = new Vector2(origin.x - 11f, origin.x + 11f);
+            boss.SetFacing(1f);
+            Hit(boss, ObjectCombatMove.Normal, Mathf.CeilToInt(boss.MaxHealth * .5f));
+            yield return Until(() => boss.AttackCue == "과열 분출", "Expected a marked vent.");
+            Assert.AreEqual(hero.MaxHealth, hero.CurrentHealth);
+            yield return Until(() => hero.CurrentHealth < hero.MaxHealth, "The room edge must not hide the vent.");
+            Assert.AreEqual(ObjectBrainState.AttackActive, boss.State);
+            Assert.LessOrEqual(boss.Body.position.x, boss.TravelBounds.Value.y);
+        }
+
+        [UnityTest]
+        public IEnumerator ALongRangeAcornProvokesAPursuitBeforeARangedBossCanFire()
+        {
+            // A stationary shooter in 1-9 and 4-6 can land a throw from
+            // beyond the patrol radius plus the boss's natural firing range.
+            var boss = Spawn("라타토스크", -10.2f);
+            yield return new WaitForSeconds(.26f);
+            Assert.IsNull(boss.Target);
+            var spot = boss.Body.position;
+            var shot = new ObjectDamageRequest(boss.Data.core.defense + 1, hero.gameObject,
+                spot + Vector2.right * .51f, .1f, .04f, ObjectDamageCause.Attack);
+            Assert.IsTrue(boss.TryReceiveDamage(shot));
+            yield return new WaitForSeconds(.68f);
+            Assert.AreSame(hero, boss.Target);
+            Assert.Greater(boss.Body.position.x, spot.x + 1.55f);
+            Assert.IsFalse(boss.IsTelegraphing, "Close the gap before returning fire.");
+            yield return Until(() => boss.IsTelegraphing, "The boss stayed passive under ranged fire.");
+            Assert.Greater(boss.Body.position.x - boss.SpawnPosition.x, boss.Data.chase.maxDistanceFromSpawn);
+            Assert.Less(Mathf.Abs(boss.Body.position.x - hero.Body.position.x), 5.85f);
+            Assert.AreEqual(hero.MaxHealth, hero.CurrentHealth);
+        }
+
+        [UnityTest]
+        public IEnumerator AShotInFlightDoesNotExposeAPlayerWhoMovedBehindCover()
+        {
+            var boss = Spawn("라타토스크", -8f);
+            yield return new WaitForSeconds(.26f);
+            var wall = new GameObject("Cover") { layer = 15 };
+            wall.transform.SetParent(fixture.transform);
+            wall.transform.position = origin + new Vector2(1.4f, 1.3f);
+            wall.AddComponent<BoxCollider2D>().size = new Vector2(.26f, 2.6f);
+            Physics2D.SyncTransforms();
+            var shot = new ObjectDamageRequest(boss.Data.core.defense + 1, hero.gameObject,
+                boss.Body.position + Vector2.right * .51f, .1f, .04f, ObjectDamageCause.Attack);
+            Assert.IsTrue(boss.TryReceiveDamage(shot));
+            yield return new WaitForSeconds(.68f);
+            Assert.IsNull(boss.Target);
+            Assert.IsFalse(boss.IsTelegraphing);
+            Assert.AreEqual(hero.MaxHealth, hero.CurrentHealth);
+        }
+
+        [UnityTest]
+        public IEnumerator EnragedFortressBossCannotAttackAnEmptyRoom()
         {
             var boss = Spawn("라타토스크", -8f);
             Hit(boss, ObjectCombatMove.Normal, Mathf.CeilToInt(boss.MaxHealth * .5f));
@@ -199,20 +268,21 @@ namespace JYW.Game.ObjectMaker.Tests
             Physics2D.SyncTransforms();
             yield return Until(() => boss.IsTelegraphing, "The phase attack can start when a target arrives.");
             Assert.AreEqual(ObjectAttackPattern.Charge, boss.ActiveRule.settings.attackPattern);
-            Assert.AreEqual(ObjectAttackPattern.Charge, boss.TelegraphPattern);
+            Assert.AreEqual(ObjectAttackPattern.AreaPulse, boss.TelegraphPattern);
+            Assert.AreEqual("톱니바퀴 협공", boss.AttackCue);
             Assert.IsTrue(boss.GuardsFront);
             hero.transform.position = hero.Body.position = boss.Body.position + Vector2.left * .6f;
             Physics2D.SyncTransforms();
-            yield return Until(() => boss.State == ObjectBrainState.AttackActive, "Fortress charge");
+            yield return Until(() => boss.State == ObjectBrainState.AttackActive, "Fortress gears");
             Assert.IsFalse(boss.GuardsFront);
-            yield return Until(() => boss.IsTelegraphing, "A missed charge must lead to a distinct aimed shot.");
+            yield return Until(() => boss.IsTelegraphing, "The converging gears must lead to a distinct aimed shot.");
             Assert.AreEqual(ObjectAttackPattern.SniperBeam, boss.TelegraphPattern);
             Assert.IsFalse(boss.IsFacingRight);
             Assert.AreEqual(hero.MaxHealth, hero.CurrentHealth);
         }
 
         [UnityTest]
-        public IEnumerator PoisonHonoursTheCounterBeforeSteppingOutForAnAimedShotAndFan()
+        public IEnumerator PoisonHonoursTheCounterBeforeSteppingOutForSporeAndFan()
         {
             var boss = Spawn("독 사수 포이즌", 3.65f);
             yield return Until(() => boss.IsTelegraphing, "Opening fan");
@@ -227,6 +297,7 @@ namespace JYW.Game.ObjectMaker.Tests
             yield return Until(() => boss.IsTelegraphing, "Second phase aims before firing.");
             Assert.Less(boss.Body.position.x, before - .6f);
             Assert.AreEqual(ObjectAttackPattern.SingleProjectile, boss.TelegraphPattern);
+            Assert.AreEqual("독포자 낙하", boss.AttackCue);
             Assert.IsTrue(boss.GuardsFront);
             yield return Until(() => boss.State == ObjectBrainState.AttackActive, "Aimed shot");
             Assert.AreEqual(hero.MaxHealth, hero.CurrentHealth, "The shot cannot precede its warning.");
@@ -268,6 +339,410 @@ namespace JYW.Game.ObjectMaker.Tests
             Assert.AreEqual(ObjectAttackPattern.HitAndRun, boss.TelegraphPattern);
             Assert.IsFalse(boss.IsFacingRight);
             Assert.AreEqual(hero.MaxHealth, hero.CurrentHealth);
+        }
+
+        [UnityTest]
+        public IEnumerator TheOpeningRushKeepsItsHeadingThenLaunchesAJumpableBlade()
+        {
+            var boss = Spawn("오일 수확 기계");
+            yield return Until(() => boss.IsTelegraphing, "Rush");
+            Assert.AreEqual("전기톱 돌진", boss.AttackCue);
+            hero.transform.position = hero.Body.position = origin + new Vector2(-.7f, .83f);
+            Physics2D.SyncTransforms();
+            yield return Until(() => boss.State == ObjectBrainState.AttackActive, "Rush active");
+            Assert.IsTrue(boss.IsFacingRight);
+            yield return Until(() => boss.IsExposed, "Opening");
+            Assert.AreEqual(hero.MaxHealth, hero.CurrentHealth);
+            yield return Until(() => boss.IsTelegraphing, "Second attack");
+            Assert.AreEqual("바닥 톱날", boss.AttackCue);
+            Assert.IsFalse(boss.IsFacingRight);
+            hero.transform.position = hero.Body.position += Vector2.up * 1.3f;
+            Physics2D.SyncTransforms();
+            yield return Until(() => boss.IsExposed, "Jump over the rolling blade");
+            Assert.AreEqual(hero.MaxHealth, hero.CurrentHealth);
+            Assert.AreEqual(1, boss.PhaseNumber);
+        }
+
+        [UnityTest]
+        public IEnumerator MovingAwayFromAWarningDoesNotMoveItsImpact()
+        {
+            var boss = Spawn("오일 수확 기계");
+            Hit(boss, ObjectCombatMove.Normal, Mathf.CeilToInt(boss.MaxHealth * .5f));
+            yield return Until(() => boss.IsTelegraphing, "Vent");
+            var lockPoint = hero.Body.position;
+            hero.transform.position = hero.Body.position = lockPoint + Vector2.right * 1.7f;
+            Physics2D.SyncTransforms();
+            yield return Until(() => boss.State == ObjectBrainState.AttackActive, "Locked vent");
+            yield return new WaitForSeconds(.26f);
+            Assert.AreEqual(hero.MaxHealth, hero.CurrentHealth, "The safe side of the warning must remain safe.");
+        }
+
+        [UnityTest]
+        public IEnumerator VentAndBladeRespectNewWallsAndFloorGaps()
+        {
+            var boss = Spawn("오일 수확 기계");
+            Hit(boss, ObjectCombatMove.Normal, Mathf.CeilToInt(boss.MaxHealth * .5f));
+            yield return Until(() => boss.IsTelegraphing, "Vent");
+            var wall = new GameObject("Moving wall") { layer = 15 };
+            wall.transform.SetParent(fixture.transform);
+            wall.transform.position = origin + new Vector2(3.2f, 1f);
+            wall.AddComponent<BoxCollider2D>().size = new Vector2(.26f, 2f);
+            Physics2D.SyncTransforms();
+            yield return Until(() => boss.State == ObjectBrainState.AttackActive, "Blocked impact");
+            yield return new WaitForSeconds(.26f);
+            Assert.AreEqual(hero.MaxHealth, hero.CurrentHealth);
+            Object.DestroyImmediate(wall);
+            var floor = fixture.transform.Find("Arena").GetComponent<BoxCollider2D>();
+            floor.offset = Vector2.left * 4f;
+            floor.size = new Vector2(12f, 1f);
+            Physics2D.SyncTransforms();
+            yield return Until(() => boss.AttackCue == "되돌아오는 톱날", "Saw");
+            yield return Until(() => boss.IsExposed, "A rolling blade stops at the ledge.");
+            Assert.AreEqual(hero.MaxHealth, hero.CurrentHealth);
+        }
+
+        [UnityTest]
+        public IEnumerator ReturningBladeCanCatchTheLandingButNeverHitsTwice()
+        {
+            var boss = Spawn("오일 수확 기계");
+            Hit(boss, ObjectCombatMove.Normal, Mathf.CeilToInt(boss.MaxHealth * .5f));
+            yield return Until(() => boss.IsTelegraphing, "Vent");
+            hero.transform.position = hero.Body.position = origin + new Vector2(3.65f, 2.3f);
+            Physics2D.SyncTransforms();
+            yield return Until(() => boss.AttackCue == "되돌아오는 톱날", "Saw");
+            yield return Until(() => boss.State == ObjectBrainState.AttackActive, "First pass");
+            yield return new WaitForSeconds(.77f);
+            Assert.AreEqual(hero.MaxHealth, hero.CurrentHealth);
+            hero.transform.position = hero.Body.position = origin + new Vector2(3.65f, .83f);
+            Physics2D.SyncTransforms();
+            int hits = 0;
+            hero.Damaged += _ => ++hits;
+            yield return Until(() => boss.IsExposed, "Returning saw");
+            Assert.AreEqual(1, hits, "Landing in the return path should cost exactly one hit.");
+        }
+
+        [UnityTest]
+        public IEnumerator StaggeredBossMakesRoomForThePunchAndResumesItsAttack()
+        {
+            var standing = hero.Body.position;
+            hero.Data.player.attacks.Clear();
+            hero.Data.player.attacks.Add(new ObjectPlayerAttack
+            {
+                key = UnityEngine.InputSystem.Key.Z, pattern = ObjectPlayerAttackPattern.Melee,
+                damage = 5, inputDelaySeconds = .045f, activeSeconds = .095f, recoverySeconds = .07f,
+                range = 1.12f, hitboxHeight = 1.1f, knockback = .2f
+            });
+            foreach (string name in new[] { "오일 수확 기계", "독 사수 포이즌", "라타토스크" })
+            {
+                var boss = Spawn(name, 4.67f);
+                boss.ForceTarget(hero);
+                Hit(boss, ObjectCombatMove.Counter);
+                int hp = boss.CurrentHealth;
+                yield return new WaitForSeconds(.13f);
+                hero.ControlsEnabled = true;
+                hero.SetFacing(-1f);
+                Assert.IsTrue(hero.TryStartAttack(0), name);
+                yield return new WaitForSeconds(.21f);
+                Assert.Less(boss.CurrentHealth, hp, "The opening punch must still connect on " + name);
+                Assert.That(standing.x - boss.Body.position.x, Is.InRange(.78f, 1.23f), name);
+                Assert.AreEqual(standing, hero.Body.position, "Never move the hero to resolve body overlap.");
+                Assert.IsTrue(boss.IsExposed, name);
+                hero.ControlsEnabled = false;
+                yield return Until(() => boss.IsTelegraphing, "The next warning must follow the opening on " + name);
+                Object.DestroyImmediate(boss.gameObject);
+                yield return null;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SabelRecoilsAwayFromBothGatesAndAimsAtTheHeroAfterwards()
+        {
+            foreach (int side in new[] { -1, 1 })
+            {
+                hero.transform.position = hero.Body.position = origin + new Vector2(-side * 1.15f, .83f);
+                var boss = Spawn("속박 사벨");
+                boss.TravelBounds = new Vector2(origin.x - 2.45f, origin.x + 2.45f);
+                boss.ForceTarget(hero);
+                Hit(boss, ObjectCombatMove.Normal, Mathf.CeilToInt(boss.MaxHealth * .5f));
+                yield return Until(() => boss.IsChangingPhase, "Sabel should step away from the hero.");
+                yield return Until(() => boss.IsTelegraphing, "Sabel should warn before firing.");
+                Assert.That((boss.Body.position.x - origin.x) * side, Is.InRange(2.4f, 2.46f));
+                Assert.AreEqual(side < 0, boss.IsFacingRight);
+                var endOfRoll = new Vector2(boss.Body.position.x - side * .44f, origin.y + .83f);
+                hero.transform.position = hero.Body.position = endOfRoll;
+                hero.SetFacing(side);
+                Physics2D.SyncTransforms();
+                Hit(boss, ObjectCombatMove.Counter);
+                Assert.That((boss.Body.position.x - endOfRoll.x) * side, Is.InRange(.4f, .5f));
+                yield return new WaitForSeconds(.38f);
+                Assert.IsTrue(boss.IsExposed);
+                Assert.That((endOfRoll.x - boss.Body.position.x) * side, Is.InRange(.82f, 1f));
+                Assert.AreEqual(endOfRoll, hero.Body.position);
+                Assert.AreEqual(side > 0, hero.IsFacingRight);
+                Hit(boss, ObjectCombatMove.Normal);
+                yield return Until(() => boss.IsTelegraphing, "The next attack should follow recovery.");
+                Assert.AreEqual(side > 0, boss.IsFacingRight);
+                Object.DestroyImmediate(boss.gameObject);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SabelWallFollowupRespectsDirectionInputTimeoutAndDefeat()
+        {
+            hero.Data.player.attacks.Clear();
+            hero.Data.player.attacks.Add(new ObjectPlayerAttack
+            {
+                key = UnityEngine.InputSystem.Key.Z, pattern = ObjectPlayerAttackPattern.Melee,
+                damage = 5, inputDelaySeconds = .045f, activeSeconds = .095f, recoverySeconds = .07f,
+                range = 1.12f, hitboxHeight = 1.1f, knockback = .2f
+            });
+            hero.ControlsEnabled = true;
+            foreach (var test in new[] { "left", "right", "manual", "released", "late", "defeated" })
+            {
+                int side = test == "left" ? -1 : 1;
+                var standing = origin + new Vector2(side * 2.01f, .83f);
+                hero.transform.position = hero.Body.position = standing;
+                hero.SetFacing(side);
+                var boss = Spawn("속박 사벨", side * 2.45f);
+                boss.TravelBounds = new Vector2(origin.x - 2.45f, origin.x + 2.45f);
+                boss.ForceTarget(hero);
+                Hit(boss, ObjectCombatMove.Counter);
+                yield return new WaitForSeconds(test == "late" ? .56f : .31f);
+                Assert.AreEqual(side > 0, hero.IsFacingRight, "Do not steer a prior attack.");
+                Assert.That((standing.x - boss.Body.position.x) * side, Is.InRange(.82f, 1f));
+                int hp = boss.CurrentHealth;
+                if (test == "manual" || test == "released") hero.SetMoveInput(side);
+                if (test == "released") hero.SetMoveInput(0);
+                if (test == "defeated") Hit(boss, ObjectCombatMove.Normal, boss.MaxHealth);
+                Assert.IsTrue(hero.TryStartAttack(0), test);
+                bool turn = test == "left" || test == "right";
+                Assert.AreEqual(turn ? side < 0 : side > 0, hero.IsFacingRight, test);
+                hero.SetMoveInput(0);
+                yield return new WaitForSeconds(.3f);
+                if (turn) Assert.Less(boss.CurrentHealth, hp, "The stationary punch should connect.");
+                if (boss) Object.DestroyImmediate(boss.gameObject);
+                yield return null;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator RecoveryStepRespectsBridgeEndsWallsAndSlopes()
+        {
+            var floor = fixture.transform.Find("Arena").GetComponent<BoxCollider2D>();
+            var wall = new GameObject("Tower wall") { layer = 15 };
+            wall.transform.SetParent(fixture.transform);
+            wall.transform.position = origin + new Vector2(5.95f, 1.5f);
+            wall.AddComponent<BoxCollider2D>().size = new Vector2(.2f, 3f);
+            foreach (string terrain in new[] { "bridge", "wall", "slope" })
+            {
+                bool slope = terrain == "slope";
+                wall.SetActive(terrain == "wall");
+                floor.size = new Vector2(terrain == "bridge" ? 11.68f : 28f, 1f);
+                floor.transform.position = origin + new Vector2(slope ? 5.1f : 0, -.5f);
+                floor.transform.rotation = Quaternion.Euler(0, 0, slope ? 8f : 0);
+                var boss = Spawn("오일 수확 기계", 5.08f);
+                boss.ForceTarget(hero);
+                Hit(boss, ObjectCombatMove.Counter);
+                yield return new WaitForSeconds(.41f);
+                float dx = boss.Body.position.x - hero.Body.position.x;
+                if (slope) Assert.That(dx, Is.InRange(.7f, 1.12f), terrain);
+                else Assert.That(dx, Is.InRange(.1f, .35f), terrain);
+                Assert.Greater(boss.Body.position.y, origin.y + .8f, terrain);
+                Assert.That(hero.Body.position.x, Is.EqualTo(origin.x + 4.9f).Within(.01f));
+                Object.DestroyImmediate(boss.gameObject);
+                yield return null;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator CounterBreakKicksTheArtworkWithoutDisplacingTheBoss()
+        {
+            var boss = Spawn("오일 수확 기계");
+            Assert.AreEqual(9, boss.CounterPower);
+            yield return Until(() => boss.IsTelegraphing, "Opening attack");
+            Hit(boss, ObjectCombatMove.Counter);
+            float x = boss.Body.position.x;
+            float until = Time.time + .33f, angle = 0f;
+            while (Time.time < until)
+            {
+                yield return null;
+                angle = Mathf.Max(angle, Mathf.Abs(Mathf.DeltaAngle(0, boss.SpriteRenderer.transform.localEulerAngles.z)));
+            }
+            Assert.Greater(angle, 7f);
+            Assert.That(boss.Body.position.x, Is.EqualTo(x).Within(.03f));
+            Assert.That(boss.Body.rotation, Is.EqualTo(0f).Within(.01f));
+            Assert.Greater(boss.ExposureRemaining, .75f);
+        }
+
+        [UnityTest]
+        public IEnumerator FortressCutsCanBeCrossedAndTheFinisherInterrupted()
+        {
+            var boss = Spawn("라타토스크", 3.8f);
+            Assert.AreEqual(26, boss.CounterPower);
+            Hit(boss, ObjectCombatMove.Normal, Mathf.CeilToInt(boss.MaxHealth * .5f));
+            yield return Until(() => boss.AttackCue == "톱니바퀴 협공", "Gears");
+            Hit(boss, ObjectCombatMove.Counter);
+            hero.transform.position = hero.Body.position = boss.Body.position + Vector2.right;
+            Physics2D.SyncTransforms();
+            yield return Until(() => boss.AttackCue == "쌍검 연무", "Close sword sequence");
+            yield return Until(() => boss.AttackCue == "되베기", "Second cut");
+            int left = hero.CurrentHealth;
+            Assert.Less(left, hero.MaxHealth);
+            Assert.IsTrue(boss.IsFacingRight);
+            hero.transform.position = hero.Body.position = boss.Body.position + Vector2.left;
+            Physics2D.SyncTransforms();
+            yield return Until(() => boss.AttackCue == "관통 돌파", "Finisher has a separate warning.");
+            Assert.IsFalse(boss.IsFacingRight);
+            Assert.AreEqual(left, hero.CurrentHealth);
+            Hit(boss, ObjectCombatMove.Counter);
+            yield return new WaitForSeconds(.72f);
+            Assert.Greater(boss.ExposureRemaining, .4f);
+            Assert.AreEqual(left, hero.CurrentHealth);
+        }
+
+        [UnityTest]
+        public IEnumerator KarakaWarnsThroughTakeoffUntilItsDescendingStrike()
+        {
+            var boss = Spawn("카라카", 3.6f);
+            bool hurtWhileWarning = false;
+            hero.Damaged += _ => hurtWhileWarning |= boss.IsTelegraphing;
+            yield return Until(() => boss.AttackCue == "도약 강습", "Takeoff");
+            yield return Until(() => boss.State == ObjectBrainState.AttackActive, "Airborne");
+            Assert.That(boss.TelegraphProgress, Is.InRange(.20f, .36f));
+            Assert.IsFalse(boss.GuardsFront, "An airborne opponent cannot guard its front.");
+            yield return new WaitForSeconds(.33f);
+            Assert.Greater(boss.BodyCollider.bounds.min.y, origin.y + .45f);
+            Assert.AreEqual("도약 강습", boss.AttackCue);
+            Assert.AreEqual(hero.MaxHealth, hero.CurrentHealth);
+            yield return Until(() => boss.IsExposed, "Landing");
+            Assert.IsFalse(hurtWhileWarning);
+            Assert.Less(hero.CurrentHealth, hero.MaxHealth);
+        }
+
+        private static readonly bool[] Landings = { true, false };
+
+        [UnityTest]
+        public IEnumerator BeamHoldsItsMarkDuringRecoilButDoesNotTrackAJump([ValueSource(nameof(Landings))] bool jump)
+        {
+            var boss = Spawn("라타토스크", -.58f);
+            // 5.48 m is within the firing range but outside rear vision.
+            boss.SetFacing(1f);
+            yield return Until(() => boss.TelegraphPattern == ObjectAttackPattern.SniperBeam,
+                "Expected the opening crosscut beam.");
+            yield return null;
+            var lane = boss.transform.Find("Charge warning").GetComponent<LineRenderer>();
+            Vector3 originBeforeHit = lane.GetPosition(0);
+            Vector3 tipBeforeHit = lane.GetPosition(1);
+            Assert.IsTrue(lane.enabled);
+            boss.Body.position += Vector2.left * .48f;
+            if (jump) hero.Body.position += Vector2.up * 1.8f;
+            Physics2D.SyncTransforms();
+            yield return null;
+            yield return null;
+            Assert.AreEqual(originBeforeHit, lane.GetPosition(0));
+            Assert.AreEqual(tipBeforeHit, lane.GetPosition(1));
+            yield return Until(() => boss.IsExposed, "No opening after the beam.");
+            Assert.AreEqual(jump, hero.CurrentHealth == hero.MaxHealth);
+        }
+
+        [UnityTest]
+        public IEnumerator KarakaCrossesTheHeroOnlyWithAClearLanding([ValueSource(nameof(Landings))] bool clear)
+        {
+            if (!clear)
+            {
+                var floor = fixture.transform.Find("Arena").GetComponent<BoxCollider2D>();
+                floor.size = new Vector2(20f, 1f);
+                floor.offset = Vector2.left * 4.6f;
+            }
+            var boss = Spawn("카라카", 3.55f);
+            Hit(boss, ObjectCombatMove.Normal, Mathf.CeilToInt(boss.MaxHealth * .5f));
+            yield return Until(() => boss.IsChangingPhase, "Karaka should move before the shower.");
+            yield return new WaitForSeconds(.29f);
+            if (clear) Assert.Greater(boss.BodyCollider.bounds.min.y, origin.y + .19f);
+            yield return Until(() => boss.IsTelegraphing, "Karaka should land and announce the shower.");
+            Assert.AreEqual("검은 깃비", boss.AttackCue);
+            Assert.AreEqual(clear, boss.Body.position.x > hero.Body.position.x);
+            Assert.AreEqual(!clear, boss.IsFacingRight);
+            Assert.That(boss.BodyCollider.bounds.min.y, Is.EqualTo(origin.y).Within(.14f));
+            Assert.AreEqual(hero.MaxHealth, hero.CurrentHealth);
+        }
+
+        [UnityTest]
+        public IEnumerator TheFanShowsBothSideShotsAndDropsTheLinesOnCounter()
+        {
+            var boss = Spawn("독 사수 포이즌");
+            yield return Until(() => boss.IsTelegraphing, "Poison fan");
+            yield return null;
+            LineRenderer fan = null;
+            foreach (var line in boss.GetComponentsInChildren<LineRenderer>())
+                if (line.enabled && line.useWorldSpace && line.positionCount == 3) fan = line;
+            Assert.IsTrue(fan, "Warn about both side pellets, even if one hits terrain.");
+            Vector3 start = fan.GetPosition(1);
+            Vector3 high = fan.GetPosition(0) - start, low = fan.GetPosition(2) - start;
+            Assert.Greater(high.x, 0f);
+            Assert.Greater(low.x, 0f);
+            Assert.That(high.y / high.x - low.y / low.x, Is.EqualTo(.48f).Within(.01f));
+            Hit(boss, ObjectCombatMove.Counter);
+            yield return null;
+            Assert.IsFalse(fan.enabled && fan.positionCount == 3, "No stale pellet path during the counter flash.");
+            yield return new WaitForSeconds(.4f);
+            Assert.IsFalse(fan.enabled, "Hide the reused line after the break pulse.");
+            Assert.IsTrue(boss.IsExposed);
+        }
+
+        [UnityTest]
+        public IEnumerator OneReturningBladeCanInflictAtMostOneHit()
+        {
+            var boss = Spawn("오일 수확 기계");
+            Hit(boss, ObjectCombatMove.Normal, Mathf.CeilToInt(boss.MaxHealth * .5f));
+            yield return Until(() => boss.IsTelegraphing, "Vent");
+            hero.transform.position = hero.Body.position = origin + new Vector2(.7f, .83f);
+            Physics2D.SyncTransforms();
+            yield return Until(() => boss.AttackCue == "되돌아오는 톱날", "Saw");
+            Assert.AreEqual(hero.MaxHealth, hero.CurrentHealth);
+            int hits = 0;
+            hero.Damaged += _ => ++hits;
+            yield return Until(() => boss.State == ObjectBrainState.AttackActive, "First pass");
+            yield return new WaitForSeconds(.23f);
+            Assert.AreEqual(1, hits);
+            yield return Until(() => boss.IsExposed, "The saw returned after immunity ended.");
+            Assert.AreEqual(1, hits);
+        }
+
+        private static readonly string[] Signatures =
+        {
+            "오일 수확 기계|과열 분출", "카라카|검은 깃비", "블러핀|쌍폭탄",
+            "속박 사벨|휘감는 뿌리", "독 사수 포이즌|독포자 낙하", "마비 사수 팔라로이드|뇌전 지대",
+            "폭탄사수 탄|연쇄 폭격", "람카|그림자 협공", "스카라|창병 일제 사격",
+            "도르야마|대지 파쇄", "라타토스크|톱니바퀴 협공"
+        };
+
+        [UnityTest]
+        public IEnumerator HalfHealthHasAVisibleTransitionAndOneCommittedSignature(
+            [ValueSource(nameof(Signatures))] string signature)
+        {
+            string[] parts = signature.Split('|');
+            var boss = Spawn(parts[0], 2.9f);
+            Assert.AreEqual(1, boss.PhaseNumber);
+            Hit(boss, ObjectCombatMove.Normal, Mathf.CeilToInt(boss.MaxHealth * .5f));
+            yield return Until(() => boss.IsChangingPhase, "Phase did not start.");
+            Assert.AreEqual(2, boss.PhaseNumber);
+            Assert.IsEmpty(boss.AttackCue);
+            float started = Time.time;
+            yield return Until(() => boss.IsTelegraphing, "Phase did not announce its signature.");
+            Assert.That(Time.time - started, Is.InRange(.55f, .92f));
+            Assert.AreEqual(parts[1], boss.AttackCue);
+            Assert.IsFalse(boss.IsChangingPhase);
+            float warned = Time.time;
+            yield return Until(() => boss.State == ObjectBrainState.AttackActive, "Signature did not release.");
+            Assert.Greater(Time.time - warned, .56f);
+            Assert.AreEqual(hero.MaxHealth, hero.CurrentHealth, "A warning cannot hit.");
+            Assert.IsEmpty(boss.AttackCue);
+            int hits = 0;
+            hero.Damaged += _ => ++hits;
+            yield return Until(() => boss.State != ObjectBrainState.AttackActive, "Signature did not end.");
+            Assert.AreEqual(1, hits, "A stationary hero on the marked spot must take exactly one hit.");
+            Assert.AreEqual(2, boss.PhaseNumber);
         }
 
         [UnityTest]

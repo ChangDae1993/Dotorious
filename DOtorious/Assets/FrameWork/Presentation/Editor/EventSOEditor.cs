@@ -3005,6 +3005,8 @@ public class EventSOEditor : Editor
             SetStringRelative(added, "CollisionObjectA", string.Empty);
             SetStringRelative(added, "CollisionObjectB", string.Empty);
             SetEnumRelative(added, "CollisionMode", (int)EventSO.CollisionCheckMode.ContactHistory);
+            var contactEvent = added.FindPropertyRelative("ContactEvent");
+            if (contactEvent != null) contactEvent.objectReferenceValue = null;
             SetStringRelative(added, "ObjectStateTarget", string.Empty);
             SetEnumRelative(added, "ObjectState", (int)EventSO.ObjectStateCheck.Exists);
             SetStringRelative(added, "DistanceObjectA", string.Empty);
@@ -3201,6 +3203,11 @@ public class EventSOEditor : Editor
 
             if (collisionModeProp?.intValue == (int)EventSO.CollisionCheckMode.CurrentContact2D)
             {
+                if (condGroupProp.propertyPath.StartsWith("Conditions.Array.data[", StringComparison.Ordinal))
+                {
+                    var action = condGroupProp.FindPropertyRelative("ContactEvent");
+                    if (action != null) EditorGUILayout.PropertyField(action, new GUIContent("접촉 시 실행 이벤트"));
+                }
                 EditorGUILayout.HelpBox(
                     "지정한 오브젝트의 실제 Collider2D가 현재 접촉 중일 때만 통과합니다. " +
                     "과거 접촉을 기억하거나 임시 콜라이더를 만들지 않습니다. 각 경로는 Collider2D가 하나만 있는 정확한 오브젝트를 지정해야 합니다.",

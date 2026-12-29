@@ -23,6 +23,7 @@ namespace JYW.Game.EventPlay.Tests
         private Scene contactScene;
         private PhysicsScene2D physics;
         private bool startedWaitingEvent;
+        private Scene loadedHost;
 #if UNITY_EDITOR
         private string temporaryEventAssetPath;
 #endif
@@ -30,6 +31,15 @@ namespace JYW.Game.EventPlay.Tests
         [UnitySetUp]
         public IEnumerator GetManager()
         {
+            // Projects with the manager embedded in their gameplay scene have
+            // no separate Presentation scene for Singleton to load.
+            const string mainScene = "Dotorious_SB002_SB006";
+            if (!AllinOneManager.Instance && string.IsNullOrEmpty(AllinOneManager.OwningSceneName) &&
+                !SceneManager.GetSceneByName(mainScene).isLoaded && Application.CanStreamedLevelBeLoaded(mainScene))
+            {
+                yield return SceneManager.LoadSceneAsync(mainScene, LoadSceneMode.Additive);
+                loadedHost = SceneManager.GetSceneByName(mainScene);
+            }
             for (int frame = 0; frame < 120 && manager == null; frame++)
             {
                 manager = AllinOneManager.Instance;
@@ -68,6 +78,9 @@ namespace JYW.Game.EventPlay.Tests
             }
             contactScene = default;
             physics = default;
+            if (loadedHost.IsValid() && loadedHost.isLoaded)
+                yield return SceneManager.UnloadSceneAsync(loadedHost);
+            loadedHost = default;
 #if UNITY_EDITOR
             if (!string.IsNullOrEmpty(temporaryEventAssetPath))
             {
@@ -123,6 +136,45 @@ namespace JYW.Game.EventPlay.Tests
             player.position = OutsidePosition;
             yield return PhysicsTicks(3);
             Assert.That(Ready(asset, correct.gameObject), Is.False, "Exit clears the opt-in condition.");
+        }
+
+        [UnityTest]
+        public IEnumerator ContactPlaysChosenDocumentOnceAndNeverReentersLinkedCycles()
+        {
+            var player = CreateActor("Hero");
+            var region = CreateRegion(CorrectPosition);
+            var contact = Pair(player, region.gameObject, CollisionCheckMode.CurrentContact2D);
+            var trigger = CreateConditional(contact);
+            var response = Own(ScriptableObject.CreateInstance<EventSO>());
+            string counter = Unique("LinkedEventCount");
+            response.UseCondition = false;
+            response.ConditionSteps = new[] { new EventStep {
+                Flags = new EventStepFlags { IsSetGlobals = true },
+                SetGlobals = new SetValueData { SetValues = new[] { new SetValueSubData {
+                    valueType = EventSO.ValueType.Int, ValueName = counter, setType = SetType.Add, intValue = 1
+                } } }
+            } };
+            contact.ContactEvent = response;
+            var monitor = CreateControlledMonitor(trigger, region.gameObject, out IList pending);
+            Assert.IsTrue(monitor.MoveNext());
+            yield return PhysicsTicks(3);
+            Assert.IsTrue(monitor.MoveNext());
+            Assert.AreEqual(0, manager.GetGlobal<int>(counter));
+            player.position = CorrectPosition;
+            yield return PhysicsTicks(3);
+            contact.ContactEvent = trigger;
+            Assert.IsFalse(Ready(trigger, region.gameObject));
+            contact.ContactEvent = response;
+            Assert.IsTrue(Ready(trigger, region.gameObject));
+            for (int step = 0; step < 6; step++) { Assert.IsTrue(monitor.MoveNext()); yield return null; }
+            Assert.AreEqual(0, pending.Count);
+            Assert.AreEqual(1, manager.GetGlobal<int>(counter));
+            player.position = OutsidePosition;
+            yield return PhysicsTicks(3);
+            player.position = CorrectPosition;
+            yield return PhysicsTicks(3);
+            for (int step = 0; step < 3; step++) Assert.IsTrue(monitor.MoveNext());
+            Assert.AreEqual(1, manager.GetGlobal<int>(counter));
         }
 
         [UnityTest]

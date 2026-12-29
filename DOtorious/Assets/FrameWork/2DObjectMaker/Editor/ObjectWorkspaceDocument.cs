@@ -215,6 +215,12 @@ namespace JYW.Game.ObjectMaker.Editor
             doc.Section = record.section ?? "identity"; doc.Index = record.index;
             doc.UnresolvedJson = warnings.Length > 0 ? record.json : null;
             doc.Notice = warnings.Length > 0 ? "복구 중 찾지 못한 참조: " + string.Join(", ", warnings) : "로컬 초안을 복구했습니다.";
+            // Early v1 snapshots stored sprite arrays as session-local instance IDs. Reopen
+            // a clean tab from its own asset. Never substitute the source for a user's edits.
+            if (record.json == record.baseline && !doc.HasUnresolvedReferences && doc.SourceData != null &&
+                !record.json.Contains(".visualFrames[") && data.player?.attacks != null &&
+                data.player.attacks.Exists(a => a?.visualFrames?.Length > 0))
+                doc.ReloadSource();
             return doc;
         }
 

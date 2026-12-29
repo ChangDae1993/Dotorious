@@ -27,7 +27,7 @@ MonoBehaviour:
   number: 1-6
   place: "\uBB34\uB108\uC9C0\uB294 \uC218\uB85C"
   terrain: {fileID: 100000, guid: f17a87200aad11f721cfe1517c0741dd, type: 3}
-  backdrop: {fileID: 21300000, guid: daa8a44815d94f4983c88ae5c516532f, type: 3}
+  backdrop: {fileID: 21300000, guid: df15b8db39f046b095c979d5d280d103, type: 3}
   clueSprite: {fileID: 0}
   gateSprite: {fileID: 0}
   width: 341.33334

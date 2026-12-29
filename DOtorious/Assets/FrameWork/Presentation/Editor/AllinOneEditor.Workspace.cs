@@ -102,6 +102,7 @@ public sealed partial class AllinOneEditor
         string guid = AssetDatabase.AssetPathToGUID(entry.Path);
         var doc = objectDocuments.FirstOrDefault(d => d != null && d.SourceGuid == guid);
         if (doc == null) { doc = ObjectWorkspaceDocument.CreatePrefab(entry.Prefab); objectDocuments.Add(doc); }
+        else if (!doc.HasUnresolvedReferences && !doc.IsDirty && doc.HasConflict) doc.ReloadSource();
         ActivateObject(doc); return true;
     }
 

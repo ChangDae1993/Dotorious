@@ -28,13 +28,13 @@ MonoBehaviour:
   place: "\uC804\uCD08 \uAD6C\uC5ED"
   terrain: {fileID: 358623814588185868, guid: 8d22ff20a19609c4c8487ece012bd914, type: 3}
   backdrop: {fileID: 21300000, guid: a9757ffc24464d24adae06e6e97835e6, type: 3}
-  clueSprite: {fileID: 21300000, guid: 955d2e91b21714b6aee3033d12ed7d32, type: 3}
-  gateSprite: {fileID: 21300000, guid: 215dd7cc91e931a83e6c731d115cd33a, type: 3}
+  clueSprite: {fileID: 21300000, guid: fe4c74151685441f80615479dc1ff1ab, type: 3}
+  gateSprite: {fileID: 21300000, guid: 9c83db90b0e04c31ad7e229bf51f9ebb, type: 3}
   width: 26
   terrainHeight: 8
   start: {x: 1.5, y: 2}
   exit: {x: 24.5, y: 2.13}
-  clue: {x: 14.82, y: 2.28}
+  clue: {x: 12.56, y: 2.28}
   clueName: "\uAC10\uC2DC\uD0D1"
   boss: 0
   optionalClue: 0
@@ -83,23 +83,29 @@ MonoBehaviour:
       damage: 2
     position: {x: 21.06, y: 1.670532}
   decor:
-  - sprite: {fileID: 21300000, guid: 955d2e91b21714b6aee3033d12ed7d32, type: 3}
-    position: {x: 4.16, y: 1.6}
-    scale: 0.85
+  - sprite: {fileID: 21300000, guid: f476b3f9f18448cf8169b23d7e77ddec, type: 3}
+    position: {x: 4.25, y: 1.7266}
+    scale: 0.94
+  - sprite: {fileID: 21300000, guid: 1b7c0a124966481992d2dd13a6315a80, type: 3}
+    position: {x: 5.66, y: 1.4402}
+    scale: 0.76
   - sprite: {fileID: 21300000, guid: dff1e7e242bcb926275e64b588415f0b, type: 3}
-    position: {x: 12.22, y: 1.8928859}
-    scale: 0.68
-  - sprite: {fileID: 21300000, guid: 08262ccf2d21478e50a8fcaf8a953ce9, type: 3}
-    position: {x: 20.28, y: 1.3699775}
-    scale: 0.85
+    position: {x: 6.46, y: 3.44889}
+    scale: 0.64
+  - sprite: {fileID: 21300000, guid: 2a15fee63c194026831439abae2ffd5d, type: 3}
+    position: {x: 22.06, y: 1.592}
+    scale: 0.84
+  - sprite: {fileID: 21300000, guid: dff1e7e242bcb926275e64b588415f0b, type: 3}
+    position: {x: 23.07, y: 1.22738}
+    scale: 0.7
   arrival: {fileID: 0}
   investigation: {fileID: 11400000, guid: d8c561d708328e8e6efeb4666477f90e, type: 2}
   victory: {fileID: 0}
   bridgeCollapse: {fileID: 0}
   faceLeftOnEntry: 0
   role: 0
-  keepClueVisible: 0
-  clueHeight: 1.05
+  keepClueVisible: 1
+  clueHeight: 3.24
   routeSection:
     enabled: 0
     allowExitWithEnemies: 0

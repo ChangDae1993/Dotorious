@@ -419,6 +419,9 @@ namespace JYW.Game.EventPlay
             [Tooltip("활성 게임 카메라 화면 안/밖 여부를 확인할 오브젝트 이름 또는 Root/Child 경로입니다.")]
             [SerializeField] public string CameraViewTarget = "";
             [SerializeField] public CameraViewCheck CameraViewState = CameraViewCheck.Visible;
+
+            [Tooltip("현재 2D 접촉 분기에서 실행할 EventSO입니다. 비워 두면 이 분기에 직접 작성한 동작을 실행합니다.")]
+            [SerializeField] public EventSO ContactEvent;
         }
 
         [System.Serializable]

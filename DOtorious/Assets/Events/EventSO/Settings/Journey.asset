@@ -93,7 +93,8 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 962f2cb51e734490af9057db5b7ed7f7, type: 3}
   ailments: []
   rewardSprite: {fileID: 21300000, guid: 96f577aa081f7e7af8a0dd4a998e6653, type: 3}
-  leverDoorSprite: {fileID: 21300000, guid: 215dd7cc91e931a83e6c731d115cd33a, type: 3}
+  leverDoorSprite: {fileID: 21300000, guid: 71fbd7061a10435f874be25ce5c892ee, type: 3}
+  vaultDoorSprite: {fileID: 21300000, guid: b91cf11966aa479babfc073dde4d717d, type: 3}
   travelingKeeper: {fileID: 21300000, guid: b805b3752ab083b9d9846e2033f4af56, type: 3}
   burrowMarker: {fileID: 6000, guid: 7bb9ecc62b000b5341ec8108655bc1bd, type: 3}
   grappleMarker: {fileID: 6000, guid: 5ea1de945e8a23d7ba7ea4dbfb8e09b8, type: 3}

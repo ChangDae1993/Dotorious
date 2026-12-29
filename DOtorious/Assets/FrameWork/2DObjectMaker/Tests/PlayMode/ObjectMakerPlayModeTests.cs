@@ -197,8 +197,7 @@ namespace JYW.Game.ObjectMaker.Tests
 
             Assert.AreEqual(ObjectBrainState.Chase, brain.State);
             Assert.AreSame(player, brain.Target);
-            Assert.AreEqual(FrameWorkFeatureGate.IsEnabled(FrameWorkModule.ObjectMaker) && !FrameWorkFeatureGate.IsEnabled(FrameWorkModule.Presentation),
-                GameObject.Find("2DObjectMakerAutoRunner") != null);
+            FrameWorkFeatureGatePlayModeTests.AssertSceneOwnership();
             yield return new WaitForFixedUpdate();
             Assert.AreEqual(0.7f, monster.Body.linearVelocity.x, 0.12f);
 
@@ -1130,6 +1129,25 @@ namespace JYW.Game.ObjectMaker.Tests
 
     public sealed class FrameWorkFeatureGatePlayModeTests
     {
+        internal static void AssertSceneOwnership()
+        {
+            // Enabling the module alone does not provide a manager in the empty test scene.
+            // A separate Presentation scene can supply it, or the campaign embeds its own.
+            bool managerExpected = FrameWorkFeatureGate.IsEnabled(FrameWorkModule.Presentation) &&
+                (Application.CanStreamedLevelBeLoaded("Presentation") ||
+                    SceneManager.GetSceneByName("Dotorious_SB002_SB006").isLoaded);
+            bool standalone = FrameWorkFeatureGate.IsEnabled(FrameWorkModule.ObjectMaker) && !managerExpected;
+            int managers = 0, runners = 0;
+            foreach (var host in Resources.FindObjectsOfTypeAll<GameObject>())
+            {
+                if (!host.scene.IsValid() || !host.activeInHierarchy) continue;
+                if (host.name == "AllinOneManager") managers++;
+                if (host.name == "2DObjectMakerAutoRunner") runners++;
+            }
+            Assert.AreEqual(managerExpected ? 1 : 0, managers, "Presentation manager count");
+            Assert.AreEqual(standalone ? 1 : 0, runners, "Standalone scene spawner count");
+        }
+
         [UnityTest]
         public IEnumerator AutomaticRunnersAndComponentsRespectCurrentSettings()
         {
@@ -1139,22 +1157,31 @@ namespace JYW.Game.ObjectMaker.Tests
                 FrameWorkFeatureGate.IsEnabled(FrameWorkModule.ObjectMaker);
 
             var actorObject = new GameObject("FrameWorkGateActor");
-            actorObject.AddComponent<Rigidbody2D>().gravityScale = 0f;
-            actorObject.AddComponent<BoxCollider2D>();
-            ObjectActor2D actor = actorObject.AddComponent<ObjectActor2D>();
+            try
+            {
+                actorObject.AddComponent<Rigidbody2D>().gravityScale = 0f;
+                actorObject.AddComponent<BoxCollider2D>();
+                ObjectActor2D actor = actorObject.AddComponent<ObjectActor2D>();
+                yield return null;
+                AssertSceneOwnership();
+                Assert.AreEqual(objectMakerEnabled, actor.enabled);
+                if (!presentationEnabled)
+                    Assert.IsFalse(SceneManager.GetSceneByName("Presentation").isLoaded);
 
-            yield return null;
-
-            Assert.AreEqual(presentationEnabled,
-                GameObject.Find("AllinOneManager") != null);
-            Assert.AreEqual(objectMakerEnabled && !presentationEnabled,
-                GameObject.Find("2DObjectMakerAutoRunner") != null);
-            Assert.AreEqual(objectMakerEnabled, actor.enabled);
-
-            if (!presentationEnabled)
-                Assert.IsFalse(SceneManager.GetSceneByName("Presentation").isLoaded);
-
-            UnityEngine.Object.DestroyImmediate(actorObject);
+                var runner = GameObject.Find("2DObjectMakerAutoRunner");
+                if (runner)
+                {
+                    using (var owner = new ManagedObjectWorld())
+                    {
+                        owner.ManageSceneSpawns();
+                        yield return null;
+                        Assert.IsNull(GameObject.Find("2DObjectMakerAutoRunner"));
+                    }
+                    Assert.AreSame(runner, GameObject.Find("2DObjectMakerAutoRunner"));
+                    AssertSceneOwnership();
+                }
+            }
+            finally { UnityEngine.Object.DestroyImmediate(actorObject); }
         }
     }
 }

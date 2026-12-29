@@ -9,6 +9,45 @@ namespace JYW.Game.ObjectMaker.Tests
 {
     public sealed class ManagedObjectWorldTests
     {
+        [TestCase(true)]
+        [TestCase(false)]
+        public void TypedAndLegacyGeneratedPlayersUseTheirConfiguredGravity(bool typed)
+        {
+            using var world = new ManagedObjectWorld();
+            var source = typed ? ObjectDefinitionSO.CreateFor(ObjectKind.Player) : ScriptableObject.CreateInstance<ObjectDefinitionSO>();
+            var player = new GameObject("Generated player");
+            try
+            {
+                source.Data.kind = ObjectKind.Player;
+                source.Data.player.gravityScale = 1.5f;
+                source.Data.player.fallGravityMultiplier = 2f;
+                if (!typed) source.SetGeneratedPrefab(player);
+                player.SetActive(false);
+                player.transform.position = new Vector3(210, 100, 0);
+                var body = player.AddComponent<Rigidbody2D>();
+                var collider = player.AddComponent<BoxCollider2D>();
+                var sprite = player.AddComponent<SpriteRenderer>();
+                var actor = player.AddComponent<ObjectActor2D>();
+                player.AddComponent<ObjectAudioController2D>();
+                var controller = player.AddComponent<ObjectPlayerController2D>();
+                actor.Configure(source, body, collider, sprite.transform, sprite, null);
+                controller.Configure(actor, body, collider, player.transform);
+                player.SetActive(true);
+                world.Bind(actor);
+                body.linearVelocity = Vector2.up;
+                world.FixedTick();
+                Assert.AreEqual(1.5f, body.gravityScale);
+                body.linearVelocity = Vector2.down;
+                world.FixedTick();
+                Assert.AreEqual(3f, body.gravityScale);
+            }
+            finally
+            {
+                Object.Destroy(player);
+                Object.Destroy(source);
+            }
+        }
+
         [UnityTest]
         public IEnumerator BoundPlayerAndProjectileAdvanceOnlyOnManagerTicks()
         {

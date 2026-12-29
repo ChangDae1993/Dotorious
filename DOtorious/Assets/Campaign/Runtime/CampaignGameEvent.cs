@@ -50,7 +50,7 @@ namespace Dotorious.Campaign
         public Sprite[] inventoryIcons;
         public CampaignAilmentRule[] ailments;
         [Header("1장 지도")]
-        public Sprite rewardSprite, leverDoorSprite, travelingKeeper;
+        public Sprite rewardSprite, leverDoorSprite, vaultDoorSprite, travelingKeeper;
         public GameObject burrowMarker, grappleMarker;
         public CampaignMobilityPoint[] mobilityPoints;
         public Vector2[] rewardPositions;

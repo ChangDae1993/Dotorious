@@ -276,6 +276,8 @@ namespace JYW.Game.ObjectMaker
             initialized = true;
         }
 
+        public void ExtendInvulnerability(float seconds) => invulnerableUntil = Mathf.Max(invulnerableUntil, Time.time + seconds);
+
         public bool TryReceiveDamage(ObjectDamageRequest request)
         {
             if (dead || Data == null)

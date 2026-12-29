@@ -16,8 +16,20 @@ namespace JYW.Game.ObjectMaker.Tests
     {
         private Func<UnityEngine.Object, ObjectMakerWindow> workspaceOpener;
 
-        // These historical tests exercise the shared IMGUI controls and builder in isolation.
+        // These tests exercise the original IMGUI controls and builder in isolation.
         // AllinOneEditorTests verifies the production router and multi-document workspace.
+        private static ObjectMakerWindow OpenControls(UnityEngine.Object source = null)
+        {
+            // Open() routes to AllinOneEditor even before the workspace delegate is registered.
+            // A fresh host avoids opening or editing the current workspace draft.
+            Selection.activeObject = null;
+            var window = EditorWindow.CreateWindow<ObjectMakerWindow>();
+            window.Show();
+            window.Focus();
+            if (source) Selection.activeObject = source;
+            return window;
+        }
+
         [SetUp] public void IsolateSharedControls()
         { workspaceOpener = ObjectMakerWindow.WorkspaceOpener; ObjectMakerWindow.WorkspaceOpener = null; }
         [TearDown] public void RestoreWorkspaceRouter()
@@ -517,7 +529,7 @@ namespace JYW.Game.ObjectMaker.Tests
         [UnityTest]
         public IEnumerator WindowAcceptsTextInputAndMakeSoClick()
         {
-            if (Application.isBatchMode)
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
                 Assert.Ignore("EditorWindow 입력 검증은 그래픽 장치가 있는 Editor에서 실행합니다.");
 
             ObjectMakerWindow window = null;
@@ -529,8 +541,7 @@ namespace JYW.Game.ObjectMaker.Tests
 
             try
             {
-                Selection.activeObject = null;
-                window = ObjectMakerWindow.Open(null);
+                window = OpenControls();
                 window.position = new Rect(100f, 100f, 900f, 760f);
 
                 var windowData = new SerializedObject(window);
@@ -586,7 +597,11 @@ namespace JYW.Game.ObjectMaker.Tests
                 animatorControllerPath = AssetDatabase.GetAssetPath(
                     generated.Data.animatorController);
                 Assert.IsTrue(File.Exists(Path.GetFullPath(definitionPath)));
-                StringAssert.StartsWith(ObjectMakerPaths.GeneratedPrefabs + "/", prefabPath);
+                StringAssert.StartsWith(ObjectMakerPaths.GeneratedEnemyPrefabs + "/", prefabPath);
+                var actor = generated.GeneratedPrefab.GetComponent<ObjectActor2D>();
+                Assert.IsNotNull(actor);
+                Assert.AreSame(generated, actor.Definition);
+                Assert.IsNotNull(generated.GeneratedPrefab.GetComponent<ObjectMonsterBrain2D>());
                 StringAssert.StartsWith(ObjectMakerPaths.GeneratedAnimators + "/",
                     animatorControllerPath);
                 StringAssert.Contains(typedSuffix, File.ReadAllText(Path.GetFullPath(definitionPath)));
@@ -595,8 +610,7 @@ namespace JYW.Game.ObjectMaker.Tests
                 window = null;
                 yield return null;
 
-                Selection.activeObject = null;
-                window = ObjectMakerWindow.Open(null);
+                window = OpenControls();
                 window.position = new Rect(100f, 100f, 900f, 760f);
                 windowData = new SerializedObject(window);
                 windowData.FindProperty("followSelection").boolValue = false;
@@ -655,7 +669,7 @@ namespace JYW.Game.ObjectMaker.Tests
                 window.Close();
                 window = null;
                 yield return null;
-                window = ObjectMakerWindow.Open(generated.GeneratedPrefab);
+                window = OpenControls(generated.GeneratedPrefab);
                 yield return null;
                 Assert.AreSame(generated, window.CurrentDefinitionForTests,
                     "Modify 뒤 Prefab으로 창을 다시 열었을 때 Definition이 유지되지 않았습니다.");
@@ -678,14 +692,13 @@ namespace JYW.Game.ObjectMaker.Tests
         [UnityTest]
         public IEnumerator RuleListAddButtonCreatesReusableRuleCard()
         {
-            if (Application.isBatchMode)
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
                 Assert.Ignore("EditorWindow 입력 검증은 그래픽 장치가 있는 Editor에서 실행합니다.");
 
             ObjectMakerWindow window = null;
             try
             {
-                Selection.activeObject = null;
-                window = ObjectMakerWindow.Open(null);
+                window = OpenControls();
                 window.position = new Rect(120f, 120f, 900f, 760f);
                 var serialized = new SerializedObject(window);
                 string[] closedFoldouts =
@@ -733,14 +746,13 @@ namespace JYW.Game.ObjectMaker.Tests
         [UnityTest]
         public IEnumerator RuleDropdownsAcceptActualOptionClicks()
         {
-            if (Application.isBatchMode)
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
                 Assert.Ignore("EditorWindow 입력 검증은 그래픽 장치가 있는 Editor에서 실행합니다.");
 
             ObjectMakerWindow window = null;
             try
             {
-                Selection.activeObject = null;
-                window = ObjectMakerWindow.Open(null);
+                window = OpenControls();
                 window.position = new Rect(140f, 140f, 900f, 760f);
                 var serialized = new SerializedObject(window);
                 string[] closedFoldouts =
@@ -805,7 +817,7 @@ namespace JYW.Game.ObjectMaker.Tests
         [UnityTest]
         public IEnumerator HealthReachedConditionAndValuePersistThroughMakeAndReopen()
         {
-            if (Application.isBatchMode)
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
                 Assert.Ignore("EditorWindow 입력 검증은 그래픽 장치가 있는 Editor에서 실행합니다.");
 
             ObjectMakerWindow window = null;
@@ -814,8 +826,7 @@ namespace JYW.Game.ObjectMaker.Tests
             string animatorControllerPath = null;
             try
             {
-                Selection.activeObject = null;
-                window = ObjectMakerWindow.Open(null);
+                window = OpenControls();
                 window.position = new Rect(150f, 150f, 900f, 820f);
                 var serialized = new SerializedObject(window);
                 string[] closedFoldouts =
@@ -915,7 +926,7 @@ namespace JYW.Game.ObjectMaker.Tests
                 window.Close();
                 window = null;
                 yield return null;
-                window = ObjectMakerWindow.Open(generated.GeneratedPrefab);
+                window = OpenControls(generated.GeneratedPrefab);
                 yield return null;
                 Assert.AreSame(generated, window.CurrentDefinitionForTests);
                 Assert.AreEqual(3,
@@ -939,7 +950,7 @@ namespace JYW.Game.ObjectMaker.Tests
         [UnityTest]
         public IEnumerator PlayerTargetAndAddAttackButtonsChangeActualDraft()
         {
-            if (Application.isBatchMode)
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
                 Assert.Ignore("EditorWindow 입력 검증은 그래픽 장치가 있는 Editor에서 실행합니다.");
 
             ObjectMakerWindow window = null;
@@ -948,8 +959,7 @@ namespace JYW.Game.ObjectMaker.Tests
             string animatorControllerPath = null;
             try
             {
-                Selection.activeObject = null;
-                window = ObjectMakerWindow.Open(null);
+                window = OpenControls();
                 window.position = new Rect(160f, 160f, 900f, 820f);
                 var serialized = new SerializedObject(window);
                 serialized.FindProperty("showCore").boolValue = false;
@@ -1063,7 +1073,7 @@ namespace JYW.Game.ObjectMaker.Tests
                 window.Close();
                 window = null;
                 yield return null;
-                window = ObjectMakerWindow.Open(generated.GeneratedPrefab);
+                window = OpenControls(generated.GeneratedPrefab);
                 yield return null;
                 Assert.AreSame(generated, window.CurrentDefinitionForTests);
                 Assert.AreEqual(Key.LeftShift,

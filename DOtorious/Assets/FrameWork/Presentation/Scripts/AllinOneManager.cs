@@ -479,8 +479,14 @@ namespace JYW.Game.EventPlay
 
 
 
-        private EventSO.EventStep SelectEventStep(EventSO eventSO, GameObject caller)
+        private EventSO.EventStep SelectEventStep(EventSO eventSO, GameObject caller) =>
+            SelectBranch(eventSO, caller, null);
+
+        // A linked document remains independent of its contact region. Resolve it
+        // inside the normal event selection so one context owns input and cleanup.
+        private EventSO.EventStep SelectBranch(EventSO eventSO, GameObject caller, HashSet<EventSO> visited)
         {
+            if (!eventSO || (visited != null && !visited.Add(eventSO))) return null;
             EventSO.EventStep chosenStep = null;
 
             if (eventSO != null && !eventSO.UseCondition)
@@ -522,6 +528,10 @@ namespace JYW.Game.EventPlay
                 int condCount = eventSO.Conditions != null ? eventSO.Conditions.Length : 0;
                 if (matchedIndex >= 0)
                 {
+                    var selected = eventSO.Conditions[matchedIndex];
+                    if (UsesCurrent2DContact(selected) && selected.ContactEvent)
+                        return SelectBranch(selected.ContactEvent, caller, visited ?? new HashSet<EventSO> { eventSO });
+
                     if (eventSO.ConditionSteps != null && matchedIndex < eventSO.ConditionSteps.Length)
                     {
                         chosenStep = eventSO.ConditionSteps[matchedIndex];
@@ -1175,6 +1185,11 @@ namespace JYW.Game.EventPlay
                     continue;
 
                 matchedCondition = condition;
+                if (UsesCurrent2DContact(condition) && condition.ContactEvent)
+                {
+                    capturedStep = SelectBranch(condition.ContactEvent, caller, new HashSet<EventSO> { eventSO });
+                    return capturedStep != null;
+                }
                 if (eventSO.ConditionSteps != null && i < eventSO.ConditionSteps.Length)
                 {
                     capturedStep = eventSO.ConditionSteps[i];
@@ -2899,6 +2914,8 @@ namespace JYW.Game.EventPlay
                 fallback = legacy != KeyCode.None && EventInputReader.IsSupported(legacy) ? legacy : KeyCode.E;
             }
 
+            public string Hint => configured == null ? fallback.ToString() :
+                string.Join(" / ", Array.FindAll(configured, key => key != KeyCode.None && EventInputReader.IsSupported(key)));
             public bool Held() => Read(true);
             public bool Pressed() => Read(false);
 
@@ -3285,7 +3302,8 @@ namespace JYW.Game.EventPlay
 
             if (!uiObj.activeSelf) uiObj.SetActive(true);
             Action restoreLayout = null;
-            CampaignSpeechLayout(portraitCanvas, ref restoreLayout);
+            CampaignSpeechLayout(portraitCanvas,
+                portraitSpeech.AdvanceMode == PortraitAdvanceMode.Timed ? null : input.Hint, ref restoreLayout);
             try
             {
                 for (int lineIndex = 0; lineIndex < portraitSpeech.Lines.Length; lineIndex++)
@@ -4226,9 +4244,11 @@ namespace JYW.Game.EventPlay
                     Debug.LogWarning("[AllinOneManager] ChoiceContents 프리팹에 Button이 없어 선택 이벤트를 종료합니다.");
                     yield break;
                 }
+                Action<int, bool> paintChoice = null;
+                if (choice.KeyboardOnly) PrepareChoiceView(choice, grid, keyboardButtons, ref paintChoice);
                 yield return null;
                 if (choice.KeyboardOnly)
-                    yield return ReadKeyboardChoice(choice, keyboardButtons, index => { selectedIndex = index; selectedCandidate = choice.Candidates[index]; });
+                    yield return ReadKeyboardChoice(choice, keyboardButtons, index => { selectedIndex = index; selectedCandidate = choice.Candidates[index]; }, paintChoice);
                 else while (selectedIndex < 0) yield return null;
                 if (selectedCandidate != null)
                 {
@@ -4257,7 +4277,11 @@ namespace JYW.Game.EventPlay
         }
 
         private static readonly KeyCode[] DefaultChoiceKeys = { KeyCode.Z, KeyCode.X };
-        private static IEnumerator ReadKeyboardChoice(ChoiceData choice, List<KeyValuePair<int, Button>> buttons, Action<int> choose)
+        partial void PrepareChoiceView(ChoiceData choice, GridLayoutGroup grid, List<KeyValuePair<int, Button>> buttons,
+            ref Action<int, bool> paintChoice);
+
+        private static IEnumerator ReadKeyboardChoice(ChoiceData choice, List<KeyValuePair<int, Button>> buttons,
+            Action<int> choose, Action<int, bool> paintChoice)
         {
             var keys = choice.ConfirmKeys;
             if (keys == null || !Array.Exists(keys, IsChoiceKey)) keys = DefaultChoiceKeys;
@@ -4269,10 +4293,12 @@ namespace JYW.Game.EventPlay
                 captions[i] = buttons[i].Value.GetComponentInChildren<Text>(true);
                 originals[i] = captions[i] ? captions[i].text : string.Empty;
             }
+            bool waiting = ChoiceKeyDown(keys, false);
             void Highlight()
             {
                 for (int i = 0; i < captions.Length; i++)
                     if (captions[i]) captions[i].text = i == focus ? "▶  " + originals[i] : originals[i];
+                paintChoice?.Invoke(focus, waiting);
             }
             Highlight();
             // The input that finished a preceding line must not also choose the first option.
@@ -4295,12 +4321,21 @@ namespace JYW.Game.EventPlay
                 }
                 if (Time.unscaledTime < readyAt)
                 {
-                    if (ChoiceKeyDown(keys, false)) readyAt = Time.unscaledTime + quietTime;
+                    if (ChoiceKeyDown(keys, false))
+                    {
+                        readyAt = Time.unscaledTime + quietTime;
+                        if (!waiting) { waiting = true; paintChoice?.Invoke(focus, true); }
+                    }
                 }
                 else if (ChoiceKeyDown(keys, true))
                 {
                     choose(buttons[focus].Key);
                     yield break;
+                }
+                else if (waiting)
+                {
+                    waiting = false;
+                    paintChoice?.Invoke(focus, false);
                 }
                 yield return null;
             }
@@ -4773,7 +4808,7 @@ namespace JYW.Game.EventPlay
         partial void CampaignAfterActorsUpdate();
         partial void CampaignFixedUpdate();
         partial void CampaignLateUpdate();
-        partial void CampaignSpeechLayout(PortraitSpeechCanvas canvas, ref Action restore);
+        partial void CampaignSpeechLayout(PortraitSpeechCanvas canvas, string advance, ref Action restore);
         partial void CampaignDestroy();
         partial void CampaignSceneLoaded(Scene scene);
         partial void CampaignSceneUnloaded(Scene scene);
@@ -5003,6 +5038,15 @@ namespace JYW.Game.EventPlay
             {
                 int version = ++lane.Version;
                 if (lane.Fade != null) { StopCoroutine(lane.Fade); lane.Fade = null; }
+                if (channel == EventSO.SoundChannel.Music && sound.isLoop && PresentationSettings)
+                {
+                    // This campaign has fully arranged music, with no shared tempo
+                    // between rooms. Preserve authored crossfades on other buses.
+                    if (lane.Back) lane.Back.Stop();
+                    lane.Fade = StartCoroutine(ChangeCampaignScore(lane, sound));
+                    while (lane.Fade != null && version == lane.Version) yield return null;
+                    yield break;
+                }
                 if (sound.audioClip && lane.Front.clip == sound.audioClip && lane.Front.isPlaying)
                 {
                     lane.Front.loop = sound.isLoop;

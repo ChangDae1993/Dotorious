@@ -16,17 +16,23 @@ namespace JYW.Game.ObjectMaker
         {
             private ObjectCombatMove bufferedMove;
             private ObjectActor2D counterTarget, chaseTarget;
-            private float counterUntil = -1f, chaseUntil = -1f, followUntil = -1f, linkSafeAt;
+            private EnemyActor2D gateRecoil;
+            private float gateSide, gateRecoilUntil;
+            private float counterUntil = -1f, chaseUntil = -1f, followUntil = -1f;
             private int airSustains;
             private bool confirmed, aerialPlunge, dodgedThisRoll;
             public ObjectCombatMove CurrentMove { get; private set; }
             public bool IsPlunging { get; private set; }
             public float CounterRemaining => Mathf.Max(0, counterUntil - Time.time);
             public bool CounterReady => CounterRemaining > 0;
-            public bool ChaseReady => chaseUntil > Time.time && controller.IsGrounded;
+            private const float ChaseDuration = .32f;
+            public bool ChaseReady => chaseUntil > Time.time && controller.IsGrounded && FindChaseTarget();
+            public float ChaseRemainingFraction => ChaseReady ? Mathf.Clamp01((chaseUntil - Time.time) / ChaseDuration) : 0f;
+            public bool IsChasing => chaseTarget && !chaseTarget.IsDead && Time.time < followUntil && !controller.IsGrounded;
             public bool CanFollowUp => confirmed && !IsPlunging && controller.IsAttacking;
             internal int Step { get; private set; }
             internal int LinkBonus { get; private set; }
+            internal float LinkSafeAt { get; private set; }
             internal int BasicIndex => LightSlot;
             // A stationary, script-driven actor may have no ground probe or gravity.
             private bool Airborne => !controller.IsGrounded && actor.Body.bodyType == RigidbodyType2D.Dynamic;
@@ -87,6 +93,7 @@ namespace JYW.Game.ObjectMaker
 
             internal void StartStep(ObjectCombatMove move, bool link)
             {
+                if (gateRecoil) FaceAfterGateRecoil(move);
                 ++Step;
                 CurrentMove = move;
                 confirmed = false;
@@ -101,8 +108,7 @@ namespace JYW.Game.ObjectMaker
                 if (move == ObjectCombatMove.Counter)
                 {
                     counterUntil = -1f;
-                    if (counterTarget && !counterTarget.IsDead)
-                        actor.SetFacing(counterTarget.Body.position.x - actor.Body.position.x);
+                    FaceCounterTarget();
                 }
                 aerialPlunge = IsPlunging = move == ObjectCombatMove.Plunge && Airborne;
                 if (IsPlunging)
@@ -111,6 +117,42 @@ namespace JYW.Game.ObjectMaker
                     controller.jumpAscending = false;
                     DrivePlunge();
                 }
+            }
+
+            internal void FaceCounterTarget()
+            {
+                // A charge can cross the roll during the short wind-up. Commit to the
+                // attacker's side on the first active frame, then keep the strike locked.
+                if (CurrentMove == ObjectCombatMove.Counter && counterTarget && !counterTarget.IsDead)
+                    actor.SetFacing(counterTarget.Body.position.x - actor.Body.position.x);
+            }
+
+            // A counter can send Sabel through the hero when the wall blocks her recoil.
+            // Only the next neutral punch or throw can turn. Never steer a running attack.
+            internal void RememberGateRecoil(EnemyActor2D enemy, float wallSide)
+            {
+                if (Mathf.Abs(controller.MoveInput) > .001f || actor.IsFacingRight != (wallSide > 0f)) return;
+                gateRecoil = enemy;
+                gateSide = wallSide;
+                gateRecoilUntil = Time.time + .45f;
+            }
+
+            internal void ForgetGateRecoil() => gateRecoil = null;
+
+            private void FaceAfterGateRecoil(ObjectCombatMove move)
+            {
+                EnemyActor2D enemy = gateRecoil;
+                ForgetGateRecoil();
+                var key = controller.Settings.attacks[controller.CurrentAttackIndex].key;
+                if (move != ObjectCombatMove.Normal || (key != Key.Z && key != Key.X) ||
+                    Time.time > gateRecoilUntil || guarding || Airborne ||
+                    Mathf.Abs(controller.MoveInput) > .001f || Mathf.Abs(actor.Body.linearVelocity.x) > .25f ||
+                    actor.IsFacingRight != (gateSide > 0f) || !enemy.isActiveAndEnabled ||
+                    enemy.IsDead || !enemy.IsExposed || !enemy.Body || !enemy.Body.simulated) return;
+                Vector2 gap = enemy.Body.position - actor.Body.position;
+                if (Mathf.Abs(gap.y) > .65f || Mathf.Abs(gap.x) > 1.15f) return;
+                if (gap.x * gateSide < -.01f) actor.SetFacing(gap.x);
+                else gateRecoil = enemy; // An early link can start before she has crossed.
             }
 
             internal void EndStep()
@@ -123,6 +165,7 @@ namespace JYW.Game.ObjectMaker
 
             internal void BreakChain()
             {
+                ForgetGateRecoil();
                 counterUntil = chaseUntil = -1f;
                 counterTarget = null;
                 EndChase();
@@ -150,9 +193,7 @@ namespace JYW.Game.ObjectMaker
                 ObjectCombatMove.Counter => .025f,
                 ObjectCombatMove.AirStrike => .035f,
                 ObjectCombatMove.Plunge => aerialPlunge ? 0 : .115f,
-                // Begin the animation now, but let the previous hit's protection expire before
-                // emitting a point-blank projectile. It only has one chance to make contact.
-                _ => LinkBonus > 0 ? Mathf.Max(normal, linkSafeAt - Time.time) : normal
+                _ => normal
             };
 
             internal float Recovery(float normal) => CurrentMove switch
@@ -191,11 +232,11 @@ namespace JYW.Game.ObjectMaker
                 // A thrown acorn may arrive several swings later. It must never cancel an unrelated move.
                 if (step != Step || !controller.IsAttacking || confirmed) return;
                 confirmed = true;
-                linkSafeAt = Time.time + actor.Data.player.attacks[controller.CurrentAttackIndex].targetInvulnerabilitySeconds;
-                if (CurrentMove == ObjectCombatMove.Launcher && !target.IsDead)
+                LinkSafeAt = Time.time + actor.Data.player.attacks[controller.CurrentAttackIndex].targetInvulnerabilitySeconds;
+                if (CurrentMove == ObjectCombatMove.Launcher)
                 {
                     chaseTarget = target;
-                    chaseUntil = Time.time + .32f;
+                    chaseUntil = Time.time + ChaseDuration;
                 }
                 if (CurrentMove == ObjectCombatMove.AirStrike && airSustains < 2 && !controller.IsGrounded)
                 {
@@ -206,8 +247,22 @@ namespace JYW.Game.ObjectMaker
                 }
             }
 
+            private static bool CanChase(ObjectActor2D target) => target && target.isActiveAndEnabled &&
+                !target.IsDead && target is EnemyActor2D enemy && enemy.AllowsChase;
+
+            private ObjectActor2D FindChaseTarget()
+            {
+                if (CanChase(chaseTarget)) return chaseTarget;
+                // One sweep may also hit a boss or finish a weaker guard before lifting
+                // another. Check the actual victims of this swing, never a nearby bystander.
+                foreach (var target in controller.damagedThisStep)
+                    if (CanChase(target)) return target;
+                return null;
+            }
+
             internal void BeginChase()
             {
+                chaseTarget = FindChaseTarget();
                 chaseUntil = -1f;
                 followUntil = Time.time + .42f;
                 if (CurrentMove == ObjectCombatMove.Launcher)
@@ -224,8 +279,7 @@ namespace JYW.Game.ObjectMaker
 
             private Vector2 GuideChase(Vector2 velocity)
             {
-                if (!chaseTarget || chaseTarget.IsDead || Time.time >= followUntil || controller.IsGrounded)
-                    return velocity;
+                if (!IsChasing) return velocity;
                 Vector2 delta = chaseTarget.Body.position - actor.Body.position;
                 if (Mathf.Abs(delta.x) > 3f || Mathf.Abs(delta.y) > 3.5f) return velocity;
                 // Opposite input breaks away. Otherwise settle within punching distance without
@@ -312,7 +366,7 @@ namespace JYW.Game.ObjectMaker
             {
                 int bonus = CurrentMove switch
                 {
-                    ObjectCombatMove.Counter => 3,
+                    ObjectCombatMove.Counter => target is EnemyActor2D enemy ? enemy.CounterPower : 3,
                     ObjectCombatMove.Plunge => aerialPlunge ? 2 : 1,
                     ObjectCombatMove.Launcher or ObjectCombatMove.AirStrike => 1,
                     _ => LinkBonus

@@ -23,7 +23,10 @@ namespace Dotorious.Campaign
         private static int users;
         private readonly Trail[] pool = new Trail[12];
         private PlayerActor2D player;
-        private SpriteRenderer body, sign;
+        private SpriteRenderer body, sign, edge;
+        private Material edgeMaterial;
+        private float separation;
+        internal System.Collections.Generic.IReadOnlyList<ObjectActor2D> Opponents { get; set; }
         private Transform effects;
         private int[][] poses;
         private Vector3 lastEcho;
@@ -48,6 +51,13 @@ namespace Dotorious.Campaign
             if (!atlas) atlas = new Brush().Bake(frames);
             users++;
             sign = Layer("Guard");
+            var shader = Resources.Load<Shader>("Campaign/CloseCombat");
+            if (shader && shader.isSupported)
+            {
+                edge = Layer("Close combat");
+                edgeMaterial = new Material(shader);
+                edge.sharedMaterial = edgeMaterial;
+            }
             for (int i = 0; i < pool.Length; i++) pool[i] = new Trail { ink = Layer("Stroke") };
 
             var attacks = player.Data.player.attacks;
@@ -89,6 +99,7 @@ namespace Dotorious.Campaign
         private void OnDestroy()
         {
             if (effects) Destroy(effects.gameObject);
+            if (edgeMaterial) Destroy(edgeMaterial);
             if (--users != 0) return;
             foreach (var sprite in frames) if (sprite) Destroy(sprite);
             if (atlas) Destroy(atlas);
@@ -99,6 +110,8 @@ namespace Dotorious.Campaign
         {
             foreach (var trail in pool) trail.ink.enabled = false;
             sign.enabled = diving = perfect = false;
+            if (edge) edge.enabled = false;
+            separation = 0;
             echoUntil = 0;
         }
 
@@ -265,6 +278,40 @@ namespace Dotorious.Campaign
             if (hit.Request.Impact == ObjectImpactKind.Light) trail.ink.transform.localScale = Vector3.one * .72f;
         }
 
+        // DOT and the harvester are both brown. Bring out the player's contour
+        // only where the two silhouettes overlap, especially on a cross-through.
+        private void SeparateFighters()
+        {
+            if (!edge || Opponents == null) return;
+            var own = body.bounds;
+            float overlap = 0;
+            for (int i = 0; i < Opponents.Count; i++)
+            {
+                var opponent = Opponents[i];
+                if (!opponent || opponent.IsDead || !opponent.gameObject.activeInHierarchy ||
+                    Mathf.Abs(opponent.transform.position.x - own.center.x) > 3.6f) continue;
+                var other = opponent.SpriteRenderer;
+                if (!other || !other.isVisible || !other.enabled) continue;
+                var bounds = other.bounds;
+                if (bounds.max.y < own.min.y + .18f || own.max.y < bounds.min.y + .18f) continue;
+                float depth = own.extents.x + bounds.extents.x - Mathf.Abs(bounds.center.x - own.center.x);
+                overlap = Mathf.Max(overlap, Mathf.InverseLerp(.025f, .58f, depth));
+            }
+            separation = Mathf.MoveTowards(separation, overlap, Time.unscaledDeltaTime * (overlap > separation ? 20 : 8));
+            edge.enabled = separation > .015f && body.sortingOrder >= 0 && body.sprite;
+            if (!edge.enabled) return;
+            edge.sortingOrder = body.sortingOrder + 1;
+            edge.sprite = body.sprite;
+            edge.flipX = body.flipX;
+            edge.flipY = body.flipY;
+            edge.transform.SetPositionAndRotation(body.transform.position, body.transform.rotation);
+            edge.transform.localScale = body.transform.localScale;
+            var shade = player.Combat.CounterReady || (player.IsAttacking && player.Combat.CurrentMove == ObjectCombatMove.Counter)
+                ? new Color(.55f, 1, .89f) : new Color(1, .84f, .54f);
+            shade.a = .86f * separation * body.color.a;
+            edge.color = shade;
+        }
+
         private void LateUpdate()
         {
             if (!player.isActiveAndEnabled || player.IsDead || !player.Body.simulated || !body.enabled)
@@ -272,6 +319,7 @@ namespace Dotorious.Campaign
                 Clear();
                 return;
             }
+            SeparateFighters();
             float now = Time.time;
             var combat = player.Combat;
             if (combat.IsPlunging && !diving)

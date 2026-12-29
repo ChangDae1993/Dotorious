@@ -65,6 +65,11 @@ namespace Dotorious.Campaign
             foreach (var item in world.GetComponentsInChildren<SpriteRenderer>(true))
             {
                 if (!item.sprite) continue;
+                if (item.name.StartsWith("Winter ", System.StringComparison.Ordinal))
+                {
+                    GroundProp(item);
+                    continue;
+                }
                 switch (item.name)
                 {
                     case "House":
@@ -89,7 +94,8 @@ namespace Dotorious.Campaign
             // The lamp stands on the left side of the painting.
             if (art == "Lantern") { foot.x -= .17f * w; width = .78f; }
             int order = item.sortingOrder;
-            Accent(item.transform, order - 1, Shade, foot, new Vector2(w * width, .155f * h));
+            if (art != "CaveLamp")
+                Accent(item.transform, order - 1, Shade, foot, new Vector2(w * width, .155f * h));
             if (clue)
             {
                 var rim = new Color(.98f, .85f, .42f, .28f);
@@ -99,6 +105,11 @@ namespace Dotorious.Campaign
             switch (art)
             {
                 case "House": Light(.30f, .35f, .52f, .24f); break;
+                case "AcornTower": Light(.31f, .21f, .52f, .23f); Light(.48f,.48f,.35f,.21f); break;
+                case "NeighbourHouses": Light(.35f,.4f,.75f,.21f); break;
+                case "AcornLamp": Light(item.flipX ? .29f : .71f, .55f, 1.26f, .43f); break;
+                case "AcornCrates": Light(.33f,.86f,1.32f,.38f); break;
+                case "CaveLamp": Light(.51f,.22f,.98f,.39f); break;
                 case "HouseDamaged": Light(.22f, .34f, .42f, .16f); break;
                 case "Lantern": Light(.74f, .52f, 1.18f, .32f); break;
                 case "Gate": Light(.5f, .41f, 1.35f, .16f); break;
@@ -110,6 +121,84 @@ namespace Dotorious.Campaign
                 var glow = Accent(item.transform, order + 1, new Color(1, .64f, .19f, intensity),
                     point, Vector2.one * (h * diameter));
                 lights.Add((glow, intensity));
+            }
+        }
+
+        // All nine sections share a continuous board. Attach detail once to
+        // solid surfaces and keep the bright traversal anchors in front of it.
+        public void DressTunnels(Transform root)
+        {
+            var moss = Resources.Load<Sprite>("Art/Campaign/Objects/LichenRocks");
+            var timber = Resources.Load<Sprite>("Art/Campaign/Objects/AcornCrates");
+            var vines = Resources.Load<Sprite>("Art/Campaign/Objects/HangingRoots");
+            var lamp = Resources.Load<Sprite>("Art/Campaign/Objects/CaveLamp");
+            var layers = LayerMask.GetMask("Ground");
+            Set(moss, 19.3f, 5.4f, 1.1f);
+            Set(lamp, 27, 5.15f, 1);
+            Set(vines, 30.3f, 5.6f, 1.42f);
+            Set(moss, 37, 5.3f, .8f, true);
+            Set(vines, 50.42f, 5.1f, 1.28f, true);
+            Set(lamp, 53, 5.23f, .9f);
+            Set(moss, 64.2f, 5.6f, .92f);
+            Set(moss, 74.2f, 5.3f, .89f, true);
+            Set(vines, 79.75f, 5.22f, 1.3f);
+            Set(lamp, 82.15f, 5.04f, .88f);
+            Set(moss, 84.21f, 5.3f, .75f);
+            Set(vines, 87.75f, 5.2f, 1.12f, true);
+            Set(lamp, 91.2f, 5.26f, 1.04f);
+            Set(moss, 103, 11.95f, 1.17f);
+            Set(moss, 115, 5.3f, .92f, true);
+            Set(lamp, 128, 5.4f, .9f);
+            Set(moss, 140.1f, 6.9f, .8f);
+            Set(vines, 148.2f, 3, 1.46f);
+            Set(lamp, 155, 2.92f, .78f);
+            Set(moss, 176.4f, 25.1f, .73f);
+            Set(moss, 191, 13, 1.17f);
+            Set(lamp, 204.1f, 5.34f, .84f);
+            Set(vines, 216.17f, 5.23f, 1.15f, true);
+            Set(moss, 225.63f, 5.6f, .97f);
+            Set(vines, 232.86f, 6.1f, 1.25f);
+            Set(lamp, 242.6f, 4.21f, .91f);
+            Set(moss, 265.37f, 5.52f, .87f);
+            Set(timber, 277.46f, 6.74f, .97f);
+            Set(vines, 279.1f, 7.83f, 1.57f, true);
+            Set(lamp, 280.1f, 7.45f, .85f);
+            Set(timber, 289.56f, 7.21f, 1.23f);
+            Set(lamp, 301.31f, 7.58f, 1);
+            Set(timber, 313, 6.92f, .94f);
+            Set(moss, 322.6f, 6.8f, .86f);
+            Set(lamp, 331, 5.79f, .8f);
+            Set(timber, 339.25f, 5.71f, 1.1f);
+
+            void Set(Sprite sprite, float x, float y, float scale, bool mirrored = false)
+            {
+                if (!sprite) return;
+                bool overhead = sprite == lamp || sprite == vines;
+                var direction = overhead ? Vector2.up : Vector2.down;
+                var surface = Physics2D.Raycast(new Vector2(x, y), direction, overhead ? 5 : 3, layers);
+                if (!surface.collider || surface.distance < .03f || surface.collider.isTrigger ||
+                    Vector2.Dot(surface.normal, direction) > -.86f) return;
+                float height = sprite.bounds.size.y * scale;
+                if (overhead && surface.distance < height + .28f) return;
+                if (!overhead)
+                {
+                    float half = sprite.bounds.extents.x * scale * .78f;
+                    if (!Supported(x - half) || !Supported(x + half)) return;
+                    bool Supported(float sample)
+                    {
+                        var edge = Physics2D.Raycast(new Vector2(sample, surface.point.y + .28f), Vector2.down, .43f, layers);
+                        return edge.collider && edge.distance > .13f;
+                    }
+                }
+                var item = new GameObject(sprite.name).AddComponent<SpriteRenderer>();
+                item.transform.SetParent(root, false);
+                item.sprite = sprite;
+                item.flipX = mirrored;
+                item.transform.localScale = Vector3.one * scale;
+                item.transform.position = surface.point - direction * (height * .5f - (overhead ? .19f : .085f));
+                item.sortingOrder = -12;
+                item.color = sprite == lamp ? new Color(.91f,.88f,.87f) : new Color(.62f,.68f,.73f);
+                if (sprite != vines) GroundProp(item);
             }
         }
 

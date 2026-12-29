@@ -107,7 +107,9 @@ namespace JYW.Game.ObjectMaker
 
         private void OnValidate()
         {
-            ResolveReferences();
+            // Inspector validation may only bind existing components. Runtime
+            // initialization can supply audio for a legacy player without it.
+            ResolveReferences(false);
         }
 
         private void Update()
@@ -328,7 +330,10 @@ namespace JYW.Game.ObjectMaker
         {
             if (!body || !actor || !groundProbe || Settings == null || !body.simulated || actor.IsDead) return;
             var velocity = body.linearVelocity;
-            if (actor.Definition is PlayerSO)
+            // Legacy Make outputs a role-switchable definition. Generated players still
+            // use their configured gravity, while manual bodies may own gravity themselves.
+            var definition = actor.Definition;
+            if (definition is PlayerSO || definition && definition.GeneratedPrefab && actor.Kind == ObjectKind.Player)
                 body.gravityScale = Settings.gravityScale * (velocity.y < -.01f && !grounded ? Settings.fallGravityMultiplier : 1f);
             if (jumpAscending || !grounded || Settings.groundSnapDistance <= 0f) return;
             if (Mathf.Abs(velocity.x) < .01f && velocity.y <= .01f) return;
@@ -663,7 +668,7 @@ namespace JYW.Game.ObjectMaker
             return center;
         }
 
-        private void ResolveReferences()
+        private void ResolveReferences(bool createAudio = true)
         {
             if (actor == null)
                 actor = GetComponent<ObjectActor2D>();
@@ -678,7 +683,7 @@ namespace JYW.Game.ObjectMaker
                     groundProbe = found;
             }
             if (audioController == null && actor != null)
-                audioController = actor.AudioController;
+                audioController = createAudio ? actor.AudioController : GetComponent<ObjectAudioController2D>();
         }
 
         private void UpdateLocomotionSound(float horizontalVelocity)

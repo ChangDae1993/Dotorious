@@ -18,10 +18,20 @@ namespace JYW.Game.EventPlay.Tests
         private GameObject caller, other;
         private string key;
         private EventSO originalBindings;
+        private Scene loadedHost;
 
         [UnitySetUp]
         public IEnumerator Prepare()
         {
+            // The campaign embeds its manager. Load the real host when a prior
+            // test has unloaded it and the project has no separate owning scene.
+            const string mainScene = "Dotorious_SB002_SB006";
+            if (!AllinOneManager.Instance && string.IsNullOrEmpty(AllinOneManager.OwningSceneName) &&
+                !SceneManager.GetSceneByName(mainScene).isLoaded && Application.CanStreamedLevelBeLoaded(mainScene))
+            {
+                yield return SceneManager.LoadSceneAsync(mainScene, LoadSceneMode.Additive);
+                loadedHost = SceneManager.GetSceneByName(mainScene);
+            }
             float deadline = Time.realtimeSinceStartup + 10;
             while (!(manager = AllinOneManager.Instance) && Time.realtimeSinceStartup < deadline) yield return null;
             Assert.That(manager, Is.Not.Null);
@@ -42,6 +52,10 @@ namespace JYW.Game.EventPlay.Tests
                 if (asset) Object.Destroy(asset);
             created.Clear();
             yield return null;
+            if (loadedHost.IsValid() && loadedHost.isLoaded)
+                yield return SceneManager.UnloadSceneAsync(loadedHost);
+            loadedHost = default;
+            manager = null;
         }
 
         private EventSO Cue(EventSO.EventStep step)
