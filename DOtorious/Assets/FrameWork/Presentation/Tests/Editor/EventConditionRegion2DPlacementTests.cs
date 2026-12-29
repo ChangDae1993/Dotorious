@@ -409,7 +409,7 @@ namespace JYW.Game.EventPlay.Tests
             recoveryBackupDirectory = null;
         }
 
-        [UnityTest] public IEnumerator ActualEventWorkspaceAssignButtonBindsChosenRegionAndPlayer()
+        private IEnumerator OpenEventWorkspace()
         {
             var type = Find("AllinOneEditor");
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
@@ -420,8 +420,102 @@ namespace JYW.Game.EventPlay.Tests
             PreserveRecoveryFiles(new[] { recovery, Path.GetFullPath(ObjectWorkspaceRecovery.FilePath) });
             window = (EditorWindow)ScriptableObject.CreateInstance(type);
             window.position = new Rect(80, 80, 1200, 850); window.Show();
-            Call(window, "CreateGUI"); Call(window, "SetTarget", asset); Call(window, "SetDetailed", false);
+            if (window.rootVisualElement.Q("event-node-editor") == null) Call(window, "CreateGUI");
+            Call(window, "SetTarget", asset); Call(window, "SetDetailed", false);
+            window.Focus();
             for (int i = 0; i < 8; i++) { window.Repaint(); yield return null; }
+        }
+
+        [UnityTest] public IEnumerator CollisionNamesStayLiveAndSaveOnFieldExit()
+        {
+            asset.Conditions = new[] { new EventSO.ConditionGroupData {
+                Checks = EventSO.ConditionChecks.CollisionAB,
+                CollisionMode = EventSO.CollisionCheckMode.CurrentContact2D,
+                CollisionObjectB = "Start_Dotorious_SB002"
+            } };
+            EditorUtility.SetDirty(asset);
+            AssetDatabase.SaveAssetIfDirty(asset);
+            yield return OpenEventWorkspace();
+            string path = AssetDatabase.GetAssetPath(asset);
+            var root = window.rootVisualElement;
+            TextField Target(string side) => root.Q("event-node-start").Q("graph-field-CollisionObject" + side).Q<TextField>();
+            void Click(Vector2 point)
+            {
+                window.SendEvent(new Event { type = EventType.MouseDown, button = 0, mousePosition = point, clickCount = 1 });
+                window.SendEvent(new Event { type = EventType.MouseUp, button = 0, mousePosition = point, clickCount = 1 });
+            }
+            void ClickText(TextField input)
+            {
+                var bounds = input.worldBound;
+                // The field also contains a label on the left.
+                Click(new Vector2(bounds.xMax - 28, bounds.center.y));
+                var focus = root.focusController.focusedElement as VisualElement;
+                Assert.IsTrue(focus == input || (focus != null && input.Contains(focus)),
+                    $"Expected focus on {input.label} at {bounds}, got {focus}.");
+            }
+            var a = Target("A");
+            var b = Target("B");
+            ClickText(a);
+            yield return null;
+            var before = File.ReadAllBytes(path);
+            const string name = "Player";
+            Undo.IncrementCurrentGroup();
+            for (int i = 0; i < name.Length; ++i)
+            {
+                window.SendEvent(new Event { type = EventType.KeyDown, character = name[i] });
+                window.SendEvent(new Event { type = EventType.KeyUp, character = name[i] });
+                yield return null;
+                Assert.AreSame(a, Target("A"));
+                var focus = root.focusController.focusedElement as VisualElement;
+                Assert.IsTrue(focus == a || (focus != null && a.Contains(focus)));
+                Assert.AreEqual(name.Substring(0, i + 1), a.text);
+                Assert.AreEqual(a.text, asset.Conditions[0].CollisionObjectA);
+                Assert.IsTrue(before.SequenceEqual(File.ReadAllBytes(path)), "Saved a partial name.");
+                if (i == 3)
+                {
+                    // Pause on "Play" longer than the former 750 ms idle save.
+                    double resume = EditorApplication.timeSinceStartup + 1.2;
+                    while (EditorApplication.timeSinceStartup < resume) yield return null;
+                    Assert.IsTrue(before.SequenceEqual(File.ReadAllBytes(path)), "Saved while the input was still focused.");
+                }
+            }
+
+            ClickText(b);
+            yield return null;
+            Assert.IsFalse(EditorUtility.IsDirty(asset), "Moving to the second input should save the first.");
+            var firstSave = File.ReadAllBytes(path);
+            Assert.IsFalse(firstSave.SequenceEqual(before));
+            Undo.IncrementCurrentGroup();
+            b.value = "Start_Well";
+            Assert.IsTrue(EditorUtility.IsDirty(asset));
+            Assert.AreEqual("Start_Well", asset.Conditions[0].CollisionObjectB);
+            ClickText(b);
+            yield return null;
+            Assert.IsTrue(firstSave.SequenceEqual(File.ReadAllBytes(path)), "Repositioning the caret saved the field.");
+            var canvas = root.Q("event-wires").worldBound;
+            Click(new Vector2(canvas.xMax - 55, canvas.yMax - 55));
+            yield return null;
+            Assert.IsFalse(EditorUtility.IsDirty(asset), "Clicking the empty canvas should save the second name.");
+            var savedBytes = File.ReadAllBytes(path);
+            Undo.FlushUndoRecordObjects();
+            Undo.PerformUndo();
+            Assert.AreEqual("Start_Dotorious_SB002", asset.Conditions[0].CollisionObjectB);
+            Undo.PerformRedo();
+            Assert.AreEqual("Start_Well", asset.Conditions[0].CollisionObjectB);
+
+            // Use a new GUID to read the saved data independently of Unity's live object.
+            string copy = folder + "/Snapshot.asset";
+            File.WriteAllBytes(copy, savedBytes);
+            AssetDatabase.ImportAsset(copy, ImportAssetOptions.ForceSynchronousImport);
+            var saved = AssetDatabase.LoadAssetAtPath<EventSO>(copy).Conditions[0];
+            Assert.AreEqual(name, saved.CollisionObjectA);
+            Assert.AreEqual("Start_Well", saved.CollisionObjectB);
+            Assert.AreEqual(EventSO.CollisionCheckMode.CurrentContact2D, saved.CollisionMode);
+        }
+
+        [UnityTest] public IEnumerator ActualEventWorkspaceAssignButtonBindsChosenRegionAndPlayer()
+        {
+            yield return OpenEventWorkspace();
             var region = New("GUI region").AddComponent<BoxCollider2D>(); var player = New("GUI player").AddComponent<BoxCollider2D>();
             window.rootVisualElement.Q<ObjectField>("condition-start-region").value = region;
             window.rootVisualElement.Q<ObjectField>("condition-start-actor").value = player;

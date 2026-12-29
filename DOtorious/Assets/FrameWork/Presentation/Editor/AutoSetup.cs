@@ -66,6 +66,8 @@ namespace JYW.Game.EventPlay.Editor
 
         private static bool isRunning;
         private static bool pendingRun;
+        private static bool pendingFullSetup;
+        private static readonly HashSet<string> PendingAssets = new HashSet<string>(StringComparer.Ordinal);
         private static bool deferredUntilEditMode;
         private static bool playPreflightPending;
         private static bool playPreflightQueued;
@@ -97,7 +99,13 @@ namespace JYW.Game.EventPlay.Editor
             string[] movedFromAssetPaths)
         {
             if (!FrameWorkFeatureGate.IsEnabled(FrameWorkModule.Presentation) ||
-                isRunning || importedAssets == null || !importedAssets.Any(IsAssetPath)) return;
+                isRunning || importedAssets == null) return;
+            foreach (string path in importedAssets)
+                if (IsAssetPath(path)) PendingAssets.Add(path);
+            if (PendingAssets.Count == 0) return;
+            // A scene, prefab or move in the same batch may need wiring repair.
+            pendingFullSetup |= importedAssets.Any(path => !IsAssetPath(path)) ||
+                                deletedAssets?.Length > 0 || movedAssets?.Length > 0;
             QueueRun();
         }
 
@@ -115,6 +123,7 @@ namespace JYW.Game.EventPlay.Editor
             if (EditorApplication.isPlayingOrWillChangePlaymode)
             {
                 deferredUntilEditMode = true;
+                pendingFullSetup = true;
                 return;
             }
 
@@ -124,7 +133,20 @@ namespace JYW.Game.EventPlay.Editor
                 return;
             }
 
-            RunSetup(force: false);
+            // Several imports can share this delayCall. After initial setup, a
+            // graph-only batch needs migration checks just for those documents.
+            var changed = PendingAssets.ToArray();
+            PendingAssets.Clear();
+            bool documentsOnly = !pendingFullSetup && changed.Length > 0 && SessionState.GetBool(SessionKey, false)
+                && changed.All(IsGraphDocument);
+            pendingFullSetup = false;
+            RunSetup(force: false, documents: documentsOnly ? changed : null);
+        }
+
+        private static bool IsGraphDocument(string path)
+        {
+            var type = AssetDatabase.GetMainAssetTypeAtPath(path);
+            return type == typeof(EventGraphDraft) || typeof(EventSO).IsAssignableFrom(type);
         }
 
         private static void OnPlayModeStateChanged(PlayModeStateChange state)
@@ -230,7 +252,7 @@ namespace JYW.Game.EventPlay.Editor
             if (completed) SessionState.SetBool(SessionKey, true);
         }
 
-        private static bool RunSetup(bool force)
+        private static bool RunSetup(bool force, string[] documents = null)
         {
             if (!FrameWorkFeatureGate.IsEnabled(FrameWorkModule.Presentation)) return true;
             if (isRunning) return false;
@@ -239,10 +261,13 @@ namespace JYW.Game.EventPlay.Editor
             int migrated = 0;
             try
             {
-                if (!RegisterPresentationScene()) completed = false;
-                if (!EnsureTooltipPrefab()) completed = false;
-                if (!RepairPresentationManagerWiring()) completed = false;
-                migrated = ScanEventSOAssets(ref completed);
+                if (documents == null)
+                {
+                    if (!RegisterPresentationScene()) completed = false;
+                    if (!EnsureTooltipPrefab()) completed = false;
+                    if (!RepairPresentationManagerWiring()) completed = false;
+                }
+                migrated = ScanEventSOAssets(documents ?? AllAssetPaths(), ref completed);
 
                 // Refresh 중 발생하는 OnPostprocessAllAssets가 자기 자신을 다시 예약하지 않도록
                 // isRunning 보호 범위 안에서 갱신한다.
@@ -489,16 +514,23 @@ namespace JYW.Game.EventPlay.Editor
                 throw new BuildFailedException("Presentation 자동 설정에 실패하여 빌드를 중단했습니다.");
         }
 
-        private static int ScanEventSOAssets(ref bool completed)
+        private static IEnumerable<string> AllAssetPaths()
         {
-            int count = 0;
             string assetsRoot = Path.GetFullPath(Application.dataPath);
             foreach (string absolutePath in Directory.EnumerateFiles(assetsRoot, "*.asset", SearchOption.AllDirectories))
             {
                 string fullPath = Path.GetFullPath(absolutePath);
                 if (!IsWithin(fullPath, assetsRoot)) continue;
                 string suffix = fullPath.Substring(assetsRoot.Length).TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-                string asset = "Assets/" + suffix.Replace('\\', '/');
+                yield return "Assets/" + suffix.Replace('\\', '/');
+            }
+        }
+
+        private static int ScanEventSOAssets(IEnumerable<string> assets, ref bool completed)
+        {
+            int count = 0;
+            foreach (string asset in assets)
+            {
                 try
                 {
                     if (TryMigrateFile(asset, out _)) count++;

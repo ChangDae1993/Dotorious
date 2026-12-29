@@ -490,5 +490,10 @@ public sealed partial class AllinOneEditor
         if (mapControl != 0 && GUIUtility.hotControl == mapControl) GUIUtility.hotControl = 0;
         mapControl = 0;
     }
-    private void OnLostFocus() { FinishMapStroke(); SaveMapRecovery(); }
+    private void OnLostFocus()
+    {
+        nodeEditor?.FlushTextEdit();
+        FinishMapStroke();
+        SaveMapRecovery();
+    }
 }

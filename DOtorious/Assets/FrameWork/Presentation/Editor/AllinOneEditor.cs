@@ -74,6 +74,7 @@ public sealed partial class AllinOneEditor : ObjectMakerWindow
     }
     protected override void OnDisable()
     {
+        nodeEditor?.FlushTextEdit();
         FinishMapStroke(); SaveMapRecovery(); ReleaseMapTextures();
         if (mapSourcePreview) DestroyImmediate(mapSourcePreview); mapSourcePreview = null;
         EventSceneTargetField.Cancel();
@@ -130,7 +131,7 @@ public sealed partial class AllinOneEditor : ObjectMakerWindow
             if (IsObjectDocument) { RefreshObjectStatus(); return; }
             if (!IsEventArea || currentEventSO == null) return;
             int dirty = EditorUtility.GetDirtyCount(currentEventSO);
-            if (lastDirtyCount != dirty) RefreshDocument(); else RefreshStatus();
+            if (lastDirtyCount != dirty && !nodeEditor.HasPendingTextEdit) RefreshDocument(); else RefreshStatus();
         }).Every(350);
         RefreshDocument();
     }
@@ -319,6 +320,7 @@ public sealed partial class AllinOneEditor : ObjectMakerWindow
         rootVisualElement.Focus();
         if (IsObjectDocument) { BuildObject(); return; }
         if (!IsEventArea) return;
+        nodeEditor?.FlushTextEdit();
         if (currentEventSO != null) AssetDatabase.SaveAssetIfDirty(currentEventSO);
         RefreshStatus(); RefreshDocuments();
     }

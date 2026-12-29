@@ -25,6 +25,9 @@ public sealed partial class AllinOneEventGraph : VisualElement
     private readonly HashSet<string> expanded = new HashSet<string>();
     private int row;
     private bool rebuilding;
+    private PropertyField pendingTextField;
+    private Object pendingTextOwner;
+    internal bool HasPendingTextEdit => pendingTextOwner != null;
 
     public AllinOneEventGraph()
     {
@@ -47,12 +50,17 @@ public sealed partial class AllinOneEventGraph : VisualElement
         message = new Label("출력 핀에서 다음 노드의 입력 핀으로 드래그하세요.");
         message.style.marginLeft=8; Add(message);
         RegisterCallback<AttachToPanelEvent>(_ => Undo.undoRedoPerformed += Reopen);
-        RegisterCallback<DetachFromPanelEvent>(_ => Undo.undoRedoPerformed -= Reopen);
+        RegisterCallback<DetachFromPanelEvent>(_ =>
+        {
+            Undo.undoRedoPerformed -= Reopen;
+            FlushTextEdit();
+        });
     }
 
     public void Open(EventSO asset)
     {
         if (document == asset && canvas.childCount > 0 && (asset == null || canvas.nodes.Any())) return;
+        FlushTextEdit();
         document = asset; expanded.Clear();
         draft = asset ? AssetDatabase.LoadAssetAtPath<EventGraphDraft>(DraftPath()) : null;
         showSignals = asset && (asset.Reactions?.Length ?? 0)>0 && (asset.ConditionSteps?.Length ?? 0)==0;
@@ -577,13 +585,47 @@ public sealed partial class AllinOneEventGraph : VisualElement
             owner.Set(groups.Count>0,groups.ToArray(),steps.ToArray());Commit();
         }){text="조건 삭제"});
     }
-    private static void Field(VisualElement host,SerializedObject so,string path)
+    // The binding and Undo stay live. Only leaving this field commits to disk,
+    // even when two input fields belong to the same EventSO.
+    private void TrackTextEdit(PropertyField field, Object owner)
+    {
+        // UI Toolkit also sends property changes when binding or refreshing a field.
+        if (!(field.focusController?.focusedElement is VisualElement active) ||
+            (active != field && !field.Contains(active)) || !EditorUtility.IsDirty(owner)) return;
+        pendingTextField = field;
+        pendingTextOwner = owner;
+    }
+
+    internal void FlushTextEdit()
+    {
+        var owner = pendingTextOwner;
+        pendingTextField = null;
+        pendingTextOwner = null;
+        if (owner && EditorUtility.IsDirty(owner)) AssetDatabase.SaveAssetIfDirty(owner);
+    }
+
+    private void Field(VisualElement host,SerializedObject so,string path)
     {
         var p=so.FindProperty(path); if(p==null)return;
         var field=new PropertyField(p, FieldNames.TryGetValue(p.name,out var label) ? label : p.displayName){name="graph-field-"+p.name}; host.Add(field); field.BindProperty(p);
-        field.RegisterCallback<SerializedPropertyChangeEvent>(_=>AssetDatabase.SaveAssetIfDirty(so.targetObject));
+        var owner = so.targetObject;
+        if (p.propertyType == SerializedPropertyType.String)
+        {
+            field.RegisterCallback<SerializedPropertyChangeEvent>(_ => TrackTextEdit(field, owner));
+            field.RegisterCallback<FocusOutEvent>(evt =>
+            {
+                if (pendingTextField != field) return;
+                if (evt.relatedTarget is VisualElement next && (next == field || field.Contains(next))) return;
+                FlushTextEdit();
+            });
+            field.RegisterCallback<DetachFromPanelEvent>(_ =>
+            {
+                if (pendingTextField == field) FlushTextEdit();
+            });
+        }
+        else field.RegisterCallback<SerializedPropertyChangeEvent>(_ => AssetDatabase.SaveAssetIfDirty(owner));
     }
-    private static void Children(VisualElement host,SerializedObject so,SerializedProperty prop)
+    private void Children(VisualElement host,SerializedObject so,SerializedProperty prop)
     {
         var p=prop.Copy(); var end=p.GetEndProperty();
         for(bool enter=true;p.NextVisible(enter)&&!SerializedProperty.EqualContents(p,end);enter=false) Field(host,so,p.propertyPath);
